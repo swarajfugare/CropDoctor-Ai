@@ -79,3 +79,22 @@ export function formatErrorEnvelope(
   }
   return { error: err };
 }
+
+export function throwSupabaseDbError(
+  table: string,
+  operation: string,
+  error: { message: string; code?: string },
+): never {
+  const lower = error.message.toLowerCase();
+  if (lower.includes("fetch failed") || lower.includes("network")) {
+    throw new ServiceUnavailableError(
+      "SUPABASE_UNAVAILABLE",
+      `Database unavailable during ${operation} on ${table}.`,
+    );
+  }
+  throw new AppError(
+    500,
+    "DATABASE_ERROR",
+    `Database ${operation} on ${table} failed${error.code ? ` (${error.code})` : ""}`,
+  );
+}

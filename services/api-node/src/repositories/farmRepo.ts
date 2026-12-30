@@ -1,6 +1,6 @@
 import { NodeApiConfig } from "../config/env.js";
 import { FarmCreateInput, FarmUpdateInput } from "../schemas/api.js";
-import { NotFoundError } from "../utils/errors.js";
+import { NotFoundError, throwSupabaseDbError } from "../utils/errors.js";
 import { createUserSupabaseClient } from "./supabaseClient.js";
 
 export interface FarmRecord {
@@ -49,7 +49,7 @@ export class SupabaseFarmRepository implements FarmRepository {
       .eq("owner_id", ownerId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farms", "select", error);
     return (data as FarmRecord[]) ?? [];
   }
 
@@ -66,7 +66,7 @@ export class SupabaseFarmRepository implements FarmRepository {
       .eq("owner_id", ownerId)
       .is("deleted_at", null)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farms", "select", error);
     return (data as FarmRecord | null) ?? null;
   }
 
@@ -82,7 +82,7 @@ export class SupabaseFarmRepository implements FarmRepository {
       .insert({ ...input, owner_id: ownerId })
       .select(FARM_COLS)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farms", "insert", error);
     return data as FarmRecord;
   }
 
@@ -101,7 +101,7 @@ export class SupabaseFarmRepository implements FarmRepository {
       .is("deleted_at", null)
       .select(FARM_COLS)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farms", "update", error);
     if (!data) throw new NotFoundError("Farm");
     return data as FarmRecord;
   }
@@ -116,7 +116,7 @@ export class SupabaseFarmRepository implements FarmRepository {
       .is("deleted_at", null)
       .select("id")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farms", "update", error);
     if (!data) throw new NotFoundError("Farm");
   }
 }
