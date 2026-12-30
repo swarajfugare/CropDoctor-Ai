@@ -1,0 +1,14 @@
+{
+  "name": "cropdoctor-ai-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "npm --prefix apps/admin install --no-audit --no-fund && npm --prefix apps/admin run build && npm --prefix services/api-node install --no-audit --no-fund && npm --prefix services/api-node run build",
+    "start": "SERVE_ADMIN_UI=true node services/api-node/dist/server.js",
+    "typecheck": "npm --prefix apps/admin run typecheck && npm --prefix services/api-node run typecheck",
+    "test": "npm --prefix services/api-node run test"
+  }
+}

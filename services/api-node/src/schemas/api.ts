@@ -192,6 +192,73 @@ export const contactSubmitSchema = z
   })
   .strict();
 
+export const reviewActionEnum = z.enum([
+  "confirm_prediction",
+  "correct_classification",
+  "mark_inconclusive",
+  "flag_poor_quality",
+  "request_rescan",
+]);
+
+export const scanReviewSchema = z
+  .object({
+    action: reviewActionEnum,
+    reviewed_classification: z.string().max(200).nullable().optional(),
+    reviewer_notes: z.string().max(2000).nullable().optional(),
+    expected_review_status: z.string().max(40).nullable().optional(),
+  })
+  .strict();
+
+export const diseaseCreateSchema = z
+  .object({
+    crop_name: z.string().trim().min(1).max(120),
+    disease_name: z.string().trim().min(1).max(160),
+    symptoms: z.string().trim().min(1).max(4000),
+    prevention: z.string().max(4000).nullable().optional(),
+    advisory: z.string().max(4000).nullable().optional(),
+    source_url: z.string().max(500).nullable().optional(),
+    reviewed_by: z.string().max(160).nullable().optional(),
+    language: languageCodeEnum.default("en"),
+    is_published: z.boolean().default(false),
+  })
+  .strict();
+
+export const diseaseUpdateSchema = diseaseCreateSchema.partial().strict();
+
+export const advisoryStatusEnum = z.enum(["draft", "under_review", "approved", "archived"]);
+
+export const advisoryCreateSchema = z
+  .object({
+    disease_id: uuidSchema,
+    language: languageCodeEnum.default("en"),
+    title: z.string().trim().min(1).max(200),
+    content: z.string().trim().min(1).max(6000),
+    safety_note: z.string().max(2000).nullable().optional(),
+    region: z.string().max(120).nullable().optional(),
+    review_status: advisoryStatusEnum.default("draft"),
+  })
+  .strict();
+
+export const advisoryUpdateSchema = advisoryCreateSchema.partial().strict();
+
+export const blogStatusEnum = z.enum(["draft", "published", "archived"]);
+
+export const blogCreateSchema = z
+  .object({
+    slug: z.string().trim().min(2).max(160),
+    language: languageCodeEnum.default("en"),
+    title: z.string().trim().min(1).max(200),
+    summary: z.string().max(600).nullable().optional(),
+    body: z.string().trim().min(1).max(30000),
+    cover_image: z.string().max(500).nullable().optional(),
+    status: blogStatusEnum.default("draft"),
+    seo_title: z.string().max(160).nullable().optional(),
+    meta_description: z.string().max(320).nullable().optional(),
+  })
+  .strict();
+
+export const blogUpdateSchema = blogCreateSchema.partial().strict();
+
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 export type FarmCreateInput = z.infer<typeof farmCreateSchema>;
 export type FarmUpdateInput = z.infer<typeof farmUpdateSchema>;
@@ -208,3 +275,10 @@ export type FollowUpUpdateInput = z.infer<typeof followUpUpdateSchema>;
 export type ScanAnalyzeFieldsInput = z.infer<typeof scanAnalyzeFieldsSchema>;
 export type ScanFeedbackCreateInput = z.infer<typeof scanFeedbackCreateSchema>;
 export type ContactSubmitInput = z.infer<typeof contactSubmitSchema>;
+export type ScanReviewInput = z.infer<typeof scanReviewSchema>;
+export type DiseaseCreateInput = z.infer<typeof diseaseCreateSchema>;
+export type DiseaseUpdateInput = z.infer<typeof diseaseUpdateSchema>;
+export type AdvisoryCreateInput = z.infer<typeof advisoryCreateSchema>;
+export type AdvisoryUpdateInput = z.infer<typeof advisoryUpdateSchema>;
+export type BlogCreateInput = z.infer<typeof blogCreateSchema>;
+export type BlogUpdateInput = z.infer<typeof blogUpdateSchema>;

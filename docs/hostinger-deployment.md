@@ -1,60 +1,53 @@
-# CropDoctor AI — Hostinger Deployment & Supabase Login Configuration Guide
+# CropDoctor AI — Hostinger Single-Server Deployment Guide
 
-## 1. Root Cause of `"Supabase client environment variables are not configured."`
-- **Source File:** `apps/admin/src/lib/adminApi.ts` (lines 3–4, 50–53)
-- **Affected App:** **Super Admin Panel (`apps/admin`)** (deployed at `https://farmer.refixer.in/`).
-- **Why it happens:** `signInAsAdmin()` checks `SUPABASE_URL` (`process.env.NEXT_PUBLIC_SUPABASE_URL`) and `SUPABASE_ANON_KEY` (`process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY`). In Next.js 15, `NEXT_PUBLIC_*` variables are **inlined into the browser bundle at build time (`next build`)**. If they are missing during Hostinger's build step (or added only after the build without redeploying), both default to `""` and login throws `"Supabase client environment variables are not configured."`.
-
----
-
-## 2. Environment Variable Reference
-
-| Variable Name | Used By | Required | Public or Secret |
-|---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `apps/admin` | **Yes** | Public (`https://<project-ref>.supabase.co`) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `apps/admin` | **Yes** | Public (Supabase anon/publishable key) |
-| `NEXT_PUBLIC_API_BASE_URL` | `apps/admin`, `apps/web` | **Yes** | Public (`https://<api-domain>/api/v1`) |
-| `NEXT_PUBLIC_SITE_URL` | `apps/web` | **Yes** | Public (`https://<web-domain>`) |
-| `SUPABASE_URL` | `services/api-node` / `services/backend` | **Yes** | Server-side config |
-| `SUPABASE_ANON_KEY` | `services/api-node` / `services/backend` | **Yes** | Server-side config |
-| `SUPABASE_JWT_SECRET` | `services/api-node` / `services/backend` | **Yes** | **Secret (Server-Only)** |
-| `SUPABASE_SERVICE_ROLE_KEY` | `services/api-node` / `services/backend` | **Yes** (for private scan storage) | **Secret (Server-Only — NEVER add to `apps/admin` or `apps/web`)** |
-| `GEMINI_API_KEY` | `services/api-node` | **Yes** (for AI scans) | **Secret (Server-Only)** |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `CONTACT_ADMIN_EMAIL` | `services/api-node` / `services/backend` | Optional (for contact form) | **Secret (`SMTP_PASSWORD` is Server-Only)** |
-
-> **Security Rule:** NEVER put `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `GEMINI_API_KEY`, or `SMTP_PASSWORD` in `apps/admin` or `apps/web`.
+## 1. Combined Single-Process Architecture (`Fastify 5 + Next.js 15`)
+- **Primary Process:** `services/api-node/dist/server.js` (`SERVE_ADMIN_UI=true`)
+- **Routing:**
+  - `/api/v1/*` → Fastify 5 API (JWT auth, `@fastify/multipart`, `@fastify/rate-limit`, `@fastify/cors`, Pino logs)
+  - `/login`, `/`, `/farmers`, `/farms`, `/scans`, `/diseases`, `/advisories`, `/blogs`, `/_next/*` → Next.js 15 Admin Panel (`apps/admin`) via `nextBridge.ts`
+- **Public Website (`apps/web`):** Remains a separate frontend deployment (or separate Hostinger app) consuming `https://farmer.refixer.in/api/v1`.
 
 ---
 
-## 3. Hostinger Application Settings (`apps/admin` at `farmer.refixer.in`)
-- **Repository:** `https://github.com/swarajfugare/CropDoctor-Ai` (`main` branch)
-- **Root Directory:** `apps/admin`
+## 2. Exact Hostinger Settings (Combined Deployment)
+- **GitHub Repository:** `swarajfugare/CropDoctor-Ai`
+- **Branch:** `main`
+- **Root Directory:** `.` *(repository root)*
 - **Node.js Version:** `20 LTS` or `22 LTS`
-- **Build Command:** `npm install && npm run build`
-- **Start Command:** `npm run start` *(runs `next start -p 3001`; or Hostinger's `PORT` override)*
-
-### Public Website (`apps/web`) Reference
-- **Root Directory:** `apps/web`
-- **Build Command:** `npm install && npm run build`
-- **Start Command:** `npm run start`
-- **Required Env Vars:** `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_BASE_URL` (does not use `NEXT_PUBLIC_SUPABASE_*`).
+- **Build Command:** `npm run build` *(installs and builds `apps/admin` and `services/api-node`)*
+- **Start Command:** `npm run start` *(runs `SERVE_ADMIN_UI=true node services/api-node/dist/server.js`)*
+- **Domain:** `farmer.refixer.in` (`https://farmer.refixer.in`)
+- **API Base URL:** `https://farmer.refixer.in/api/v1`
+- **Health Check URL:** `https://farmer.refixer.in/api/v1/health`
+- **Port Handling:** Hostinger injects `PORT` automatically; `env.ts` binds `HOST=0.0.0.0` on `PORT` (fallback `8001`).
 
 ---
 
-## 4. Safe Redeployment Steps in Hostinger
-1. Open the Hostinger hPanel for the **`farmer.refixer.in`** Node.js / Next.js application (`Root Directory: apps/admin`).
-2. Go to **Environment Variables** and add (with no trailing spaces or quotes):
-   - `NEXT_PUBLIC_SUPABASE_URL` = your existing Supabase Project URL (`https://<project-ref>.supabase.co`)
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = your existing Supabase `anon` public key
-   - `NEXT_PUBLIC_API_BASE_URL` = your live backend API URL ending in `/api/v1`
-3. Confirm **`SUPABASE_SERVICE_ROLE_KEY` is NOT present** in `apps/admin`.
-4. Trigger a **fresh Rebuild & Redeploy** (mandatory so Next.js `next build` bakes the `NEXT_PUBLIC_*` values into the client bundle).
-5. Ensure the backend `CORS_ALLOWED_ORIGINS` includes `https://farmer.refixer.in`.
+## 3. Environment Variables in Hostinger
+
+### Public Frontend Build-Time Variables (Inlined by `next build` — NEVER put secrets here)
+| Variable Name | Value / Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project URL (`https://<project-ref>.supabase.co`) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase `anon` public key |
+| `NEXT_PUBLIC_API_BASE_URL` | `https://farmer.refixer.in/api/v1` |
+
+### Server-Only Backend Runtime Variables (NEVER prefix with `NEXT_PUBLIC_`)
+| Variable Name | Required? | Purpose |
+|---|---|---|
+| `NODE_ENV` | **Yes** | `production` (enforces HTTPS CORS validation) |
+| `SUPABASE_URL` | **Yes** | Supabase Project URL |
+| `SUPABASE_ANON_KEY` | **Yes** | User-scoped RLS DB queries & public reads |
+| `SUPABASE_JWT_SECRET` | **Yes** | Local `HS256` JWT verification |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Yes** | Private `crop-scans-private` storage upload & signed URLs |
+| `CORS_ALLOWED_ORIGINS` | **Yes** | `https://farmer.refixer.in` (add `https://<web-domain>` if `apps/web` calls this API) |
+| `GEMINI_API_KEY` | **Yes** (for AI scans) | Server-side Gemini Vision screening |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, `SMTP_FROM_EMAIL`, `CONTACT_ADMIN_EMAIL` | Optional | Required only if enabling `/api/v1/public/contact` |
 
 ---
 
-## 5. Post-Deployment Login Verification
-1. Open `https://farmer.refixer.in/login` and sign in with your existing Super Admin account.
-2. Confirm `"Supabase client environment variables are not configured."` no longer appears.
-3. Verify the browser calls `<SUPABASE_URL>/auth/v1/token?grant_type=password` and then `<API_BASE_URL>/admin/me` (`200 OK`), redirects to the Admin Dashboard, persists across page refresh (`sessionStorage`), and signs out cleanly (`setStoredToken(null)`).
-4. Confirm an ordinary farmer account is rejected with `403` (`"Access denied. This account does not have Super Admin privileges."`).
+## 4. Logs, Health Checks, Resource Requirements & Rollback
+- **Logs:** Pino JSON structured logs (`authorization`, `apikey`, `*.password`, `*.token` redacted).
+- **Health Check:** `GET https://farmer.refixer.in/api/v1/health` → `200 OK` (`status: "ok"`, `database: "configured"`, `supabase_auth: "configured"`).
+- **Resource Requirements:** ~180–300 MB RAM at runtime for one combined Node.js process; `npm run build` builds `apps/admin` and `services/api-node` sequentially.
+- **Rollback Strategy:** If the combined deployment encounters an issue, revert Hostinger's **Root Directory** back to `apps/admin` and redeploy the previous working commit; `apps/admin/package.json` and `services/api-node/package.json` remain independently buildable.

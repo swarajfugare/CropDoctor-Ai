@@ -1,3 +1,6 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 export interface NodeApiConfig {
   nodeEnv: string;
   port: number;
@@ -27,6 +30,8 @@ export interface NodeApiConfig {
   contactAdminEmail: string;
   contactRateLimitMax: number;
   contactRateLimitWindowMs: number;
+  serveAdminUi: boolean;
+  adminDir: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): NodeApiConfig {
@@ -85,5 +90,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NodeApiConfig 
       1000,
       Number(env.CONTACT_RATE_LIMIT_WINDOW_MS ?? "900000") || 900000,
     ),
+    serveAdminUi: (env.SERVE_ADMIN_UI ?? "false").trim().toLowerCase() === "true",
+    adminDir:
+      (env.ADMIN_DIR ?? "").trim() ||
+      path.resolve(fileURLToPath(new URL("../../../../apps/admin", import.meta.url))),
   };
 }

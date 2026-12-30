@@ -27,6 +27,12 @@ export class NotFoundError extends AppError {
   }
 }
 
+export class ConflictError extends AppError {
+  constructor(message = "Resource conflict") {
+    super(409, "CONFLICT", message);
+  }
+}
+
 export class ValidationError extends AppError {
   constructor(message = "Request validation failed", details?: unknown) {
     super(422, "VALIDATION_ERROR", message, details);

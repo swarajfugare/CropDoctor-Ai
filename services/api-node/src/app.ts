@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
@@ -7,10 +8,10 @@ import { loadConfig, NodeApiConfig } from "./config/env.js";
 import {
   AuthenticatedUser,
   createSupabaseJwtVerifier,
-  ensureSuperAdmin,
   extractBearerToken,
   JwtVerifier,
 } from "./middleware/auth.js";
+import { AdminRepository, SupabaseAdminRepository } from "./repositories/adminRepo.js";
 import { CropRepository, SupabaseCropRepository } from "./repositories/cropRepo.js";
 import {
   DiaryRepository,
@@ -31,6 +32,7 @@ import {
   SupabaseReportsRepository,
 } from "./repositories/reportsAdvisoryRepo.js";
 import { ScanRepository, SupabaseScanRepository } from "./repositories/scanRepo.js";
+import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAdvisoryRoutes } from "./routes/advisories.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerCropRoutes } from "./routes/crops.js";
@@ -47,7 +49,7 @@ import { registerScanRoutes } from "./routes/scans.js";
 import { EmailService, SmtpEmailService } from "./services/emailService.js";
 import { GeminiCropAdapter } from "./services/geminiAdapter.js";
 import { StorageService, SupabaseStorageService } from "./services/storageService.js";
-import { AppError, formatErrorEnvelope, NotFoundError } from "./utils/errors.js";
+import { AppError, formatErrorEnvelope } from "./utils/errors.js";
 
 export interface AppDependencies {
   config?: NodeApiConfig;
@@ -66,6 +68,8 @@ export interface AppDependencies {
   advisoryRepo?: AdvisoryRepository;
   publicRepo?: PublicRepository;
   emailService?: EmailService;
+  adminRepo?: AdminRepository;
+  nextHandler?: (req: IncomingMessage, res: ServerResponse) => Promise<void> | void;
 }
 
 export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInstance> {
@@ -85,6 +89,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   const advisoryRepo = deps.advisoryRepo ?? new SupabaseAdvisoryRepository(cfg);
   const publicRepo = deps.publicRepo ?? new SupabasePublicRepository(cfg);
   const emailService = deps.emailService ?? new SmtpEmailService(cfg);
+  const adminRepo = deps.adminRepo ?? new SupabaseAdminRepository(cfg, storageService);
 
   const app = Fastify({
     logger: {
@@ -189,21 +194,20 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   });
   registerAdvisoryRoutes(app, advisoryRepo);
   registerPublicRoutes(app, cfg, publicRepo, emailService);
+  registerAdminRoutes(app, authenticate, profileRepo, adminRepo);
 
-  // Foundational Super Admin identity check preserving Phase 6.1 contract
-  app.get("/api/v1/admin/me", async (request) => {
-    const user = await authenticate(request.headers.authorization);
-    const profile = await profileRepo.getById(user.userId, user.accessToken);
-    if (!profile) throw new NotFoundError("Profile");
-    ensureSuperAdmin(profile.role, profile.is_active);
-    return {
-      user_id: user.userId,
-      email: user.email,
-      full_name: profile.full_name,
-      role: profile.role,
-      is_active: profile.is_active,
-    };
-  });
+  const nextHandler = deps.nextHandler;
+  if (nextHandler) {
+    app.setNotFoundHandler(async (request, reply) => {
+      if (request.url === "/api/v1" || request.url.startsWith("/api/v1/")) {
+        return reply
+          .code(404)
+          .send(formatErrorEnvelope("NOT_FOUND", "Endpoint not found", request.id));
+      }
+      reply.hijack();
+      await nextHandler(request.raw, reply.raw);
+    });
+  }
 
   return app;
 }
