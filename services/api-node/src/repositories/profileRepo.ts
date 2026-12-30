@@ -1,6 +1,6 @@
 import { NodeApiConfig } from "../config/env.js";
 import { ProfileUpdateInput } from "../schemas/api.js";
-import { NotFoundError } from "../utils/errors.js";
+import { AppError, NotFoundError, ServiceUnavailableError } from "../utils/errors.js";
 import { createUserSupabaseClient } from "./supabaseClient.js";
 
 export interface ProfileRecord {
@@ -30,14 +30,41 @@ export class SupabaseProfileRepository implements ProfileRepository {
 
   async getById(userId: string, accessToken: string): Promise<ProfileRecord | null> {
     const sb = createUserSupabaseClient(this.cfg, accessToken);
-    const { data, error } = await sb
-      .from("profiles")
-      .select(
-        "id, full_name, phone, preferred_language, role, district, state, is_active, created_at, updated_at",
-      )
-      .eq("id", userId)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
+    let data: unknown;
+    let error: { message: string; code?: string } | null = null;
+    try {
+      const res = await sb
+        .from("profiles")
+        .select(
+          "id, full_name, phone, preferred_language, role, district, state, is_active, created_at, updated_at",
+        )
+        .eq("id", userId)
+        .maybeSingle();
+      data = res.data;
+      error = res.error;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Network error";
+      throw new ServiceUnavailableError(
+        "SUPABASE_UNAVAILABLE",
+        `Unable to reach profile service: ${msg}`,
+      );
+    }
+    if (error) {
+      if (
+        error.message.toLowerCase().includes("fetch failed") ||
+        error.message.toLowerCase().includes("network")
+      ) {
+        throw new ServiceUnavailableError(
+          "SUPABASE_UNAVAILABLE",
+          "Profile database service is temporarily unavailable.",
+        );
+      }
+      throw new AppError(
+        500,
+        "PROFILE_LOOKUP_FAILED",
+        `Profile lookup failed${error.code ? ` (${error.code})` : ""}`,
+      );
+    }
     return (data as ProfileRecord | null) ?? null;
   }
 

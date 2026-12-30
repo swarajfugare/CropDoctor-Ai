@@ -17,7 +17,13 @@ import {
   DiseaseUpdateInput,
   ScanReviewInput,
 } from "../src/schemas/api.js";
-import { ConflictError, NotFoundError, ValidationError } from "../src/utils/errors.js";
+import {
+  AppError,
+  ConflictError,
+  NotFoundError,
+  ServiceUnavailableError,
+  ValidationError,
+} from "../src/utils/errors.js";
 
 const JWT_SECRET = "test-secret-key-at-least-32-chars-long";
 const ADMIN_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -673,5 +679,161 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
     expect(detail.statusCode).toBe(200);
     expect(detail.json().audit_history).toHaveLength(2);
     expect((await app.inject({ method: "GET", url: `/api/v1/admin/blogs/${crypto.randomUUID()}`, headers: auth })).statusCode).toBe(404);
+  });
+
+  it("handles all /api/v1/admin/me auth, token, profile lookup, and availability cases safely", async () => {
+    const adminRepo = new MemAdminRepo();
+    const baseCfg = loadConfig({ NODE_ENV: "test", SUPABASE_JWT_SECRET: JWT_SECRET });
+    const app = await buildApp({
+      config: baseCfg,
+      profileRepo: new MemProfileRepo(),
+      adminRepo,
+    });
+
+    // 1. Missing token -> 401
+    expect((await app.inject({ method: "GET", url: "/api/v1/admin/me" })).statusCode).toBe(401);
+
+    // 2. Malformed token -> 401
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/v1/admin/me",
+          headers: { authorization: "Bearer not-a-jwt" },
+        })
+      ).statusCode,
+    ).toBe(401);
+
+    // 3. Expired HS256 token -> 401
+    const key = new TextEncoder().encode(JWT_SECRET);
+    const past = Math.floor(Date.now() / 1000) - 600;
+    const expiredJwt = await new SignJWT({ role: "authenticated" })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(ADMIN_ID)
+      .setAudience("authenticated")
+      .setIssuedAt(past - 60)
+      .setExpirationTime(past)
+      .sign(key);
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/v1/admin/me",
+          headers: { authorization: `Bearer ${expiredJwt}` },
+        })
+      ).statusCode,
+    ).toBe(401);
+
+    // 4. Wrong signature -> 401
+    const wrongKey = new TextEncoder().encode("different-secret-key-at-least-32-chars");
+    const badSigJwt = await new SignJWT({ role: "authenticated" })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(ADMIN_ID)
+      .setAudience("authenticated")
+      .setIssuedAt(Math.floor(Date.now() / 1000))
+      .setExpirationTime(Math.floor(Date.now() / 1000) + 3600)
+      .sign(wrongKey);
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/v1/admin/me",
+          headers: { authorization: `Bearer ${badSigJwt}` },
+        })
+      ).statusCode,
+    ).toBe(401);
+
+    // 5. Ordinary farmer -> 403
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/v1/admin/me",
+          headers: { authorization: `Bearer ${await signJwt(FARMER_ID)}` },
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    // 6. Inactive Super Admin -> 403
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/v1/admin/me",
+          headers: { authorization: `Bearer ${await signJwt(INACTIVE_ADMIN_ID)}` },
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    // 7. Missing profile -> 404
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/v1/admin/me",
+          headers: { authorization: `Bearer ${await signJwt("00000000-0000-4000-8000-000000000000")}` },
+        })
+      ).statusCode,
+    ).toBe(404);
+
+    // 8. Active Super Admin -> 200
+    const okRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/admin/me",
+      headers: { authorization: `Bearer ${await signJwt(ADMIN_ID)}` },
+    });
+    expect(okRes.statusCode).toBe(200);
+    expect(okRes.json().role).toBe("super_admin");
+    expect(okRes.json().is_active).toBe(true);
+
+    // 9. Profile lookup DB error -> safe 500 without secret leakage
+    const failingProfileRepo: ProfileRepository = {
+      async getById() {
+        throw new AppError(500, "PROFILE_LOOKUP_FAILED", "Profile lookup failed (42501)");
+      },
+      async update() {
+        throw new Error("unused");
+      },
+    };
+    const errApp = await buildApp({ config: baseCfg, profileRepo: failingProfileRepo, adminRepo });
+    const errRes = await errApp.inject({
+      method: "GET",
+      url: "/api/v1/admin/me",
+      headers: { authorization: `Bearer ${await signJwt(ADMIN_ID)}` },
+    });
+    expect(errRes.statusCode).toBe(500);
+    expect(errRes.json().error.code).toBe("PROFILE_LOOKUP_FAILED");
+    expect(JSON.stringify(errRes.json())).not.toContain(JWT_SECRET);
+
+    // 10. Supabase service unavailable -> 503
+    const unavailRepo: ProfileRepository = {
+      async getById() {
+        throw new ServiceUnavailableError("SUPABASE_UNAVAILABLE", "Database temporarily unavailable");
+      },
+      async update() {
+        throw new Error("unused");
+      },
+    };
+    const unavailApp = await buildApp({ config: baseCfg, profileRepo: unavailRepo, adminRepo });
+    expect(
+      (
+        await unavailApp.inject({
+          method: "GET",
+          url: "/api/v1/admin/me",
+          headers: { authorization: `Bearer ${await signJwt(ADMIN_ID)}` },
+        })
+      ).statusCode,
+    ).toBe(503);
+
+    // 11. Asymmetric token when SUPABASE_URL/ANON_KEY missing -> 503 AUTH_NOT_CONFIGURED
+    const fakeEs256Header = Buffer.from(JSON.stringify({ alg: "ES256", typ: "JWT" })).toString("base64url");
+    const fakePayload = Buffer.from(JSON.stringify({ sub: ADMIN_ID })).toString("base64url");
+    const es256Res = await app.inject({
+      method: "GET",
+      url: "/api/v1/admin/me",
+      headers: { authorization: `Bearer ${fakeEs256Header}.${fakePayload}.sig` },
+    });
+    expect(es256Res.statusCode).toBe(503);
+    expect(es256Res.json().error.code).toBe("AUTH_NOT_CONFIGURED");
   });
 });

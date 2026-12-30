@@ -30,17 +30,52 @@ export function registerAdminRoutes(
   profileRepo: ProfileRepository,
   adminRepo: AdminRepository,
 ): void {
-  async function requireSuperAdmin(authHeader: string | undefined) {
+  async function requireSuperAdmin(
+    authHeader: string | undefined,
+    log?: { info: (obj: Record<string, unknown>, msg: string) => void; error: (obj: Record<string, unknown>, msg: string) => void },
+  ) {
+    log?.info({ has_bearer_token: Boolean(authHeader) }, "admin_auth_request_received");
     const user = await authenticate(authHeader);
-    const profile = await profileRepo.getById(user.userId, user.accessToken);
-    if (!profile) throw new NotFoundError("Profile");
+    log?.info({ user_id: user.userId, jwt_verified: true }, "admin_jwt_verified");
+
+    let profile;
+    try {
+      profile = await profileRepo.getById(user.userId, user.accessToken);
+    } catch (err) {
+      log?.error(
+        {
+          user_id: user.userId,
+          err_name: err instanceof Error ? err.name : "UnknownError",
+          err_message: err instanceof Error ? err.message : String(err),
+        },
+        "admin_profile_lookup_failed",
+      );
+      throw err;
+    }
+
+    if (!profile) {
+      log?.info({ user_id: user.userId, profile_found: false, status: 404 }, "admin_profile_missing");
+      throw new NotFoundError("Profile");
+    }
+
     ensureSuperAdmin(profile.role, profile.is_active);
+    log?.info(
+      {
+        user_id: user.userId,
+        profile_found: true,
+        role: profile.role,
+        is_active: profile.is_active,
+        authorized: true,
+        status: 200,
+      },
+      "admin_authorized",
+    );
     return { user, profile };
   }
 
   // --- General Admin ---
   app.get("/api/v1/admin/me", async (request) => {
-    const { user, profile } = await requireSuperAdmin(request.headers.authorization);
+    const { user, profile } = await requireSuperAdmin(request.headers.authorization, request.log);
     return {
       user_id: user.userId,
       email: user.email,

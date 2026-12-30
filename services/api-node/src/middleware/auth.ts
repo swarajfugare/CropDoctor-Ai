@@ -56,16 +56,39 @@ export function createSupabaseJwtVerifier(cfg: NodeApiConfig): JwtVerifier {
       );
     }
 
-    const res = await fetch(`${cfg.supabaseUrl}/auth/v1/user`, {
-      headers: {
-        apikey: cfg.supabaseAnonKey,
-        Authorization: `Bearer ${token}`,
-      },
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${cfg.supabaseUrl}/auth/v1/user`, {
+        headers: {
+          apikey: cfg.supabaseAnonKey,
+          Authorization: `Bearer ${token}`,
+        },
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      throw new ServiceUnavailableError(
+        "AUTH_SERVICE_UNAVAILABLE",
+        "Authentication service is temporarily unavailable.",
+      );
+    }
+    if (res.status >= 500) {
+      throw new ServiceUnavailableError(
+        "AUTH_SERVICE_UNAVAILABLE",
+        "Authentication service returned an upstream error.",
+      );
+    }
     if (!res.ok) {
       throw new UnauthorizedError("Invalid or expired authentication token");
     }
-    const data = (await res.json()) as { id?: string; email?: string | null };
+    let data: { id?: string; email?: string | null };
+    try {
+      data = (await res.json()) as { id?: string; email?: string | null };
+    } catch {
+      throw new ServiceUnavailableError(
+        "AUTH_SERVICE_UNAVAILABLE",
+        "Authentication service returned an invalid response.",
+      );
+    }
     if (!data.id) {
       throw new UnauthorizedError("Authentication response missing user ID");
     }

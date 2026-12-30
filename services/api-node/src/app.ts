@@ -158,7 +158,14 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
         .code(413)
         .send(formatErrorEnvelope("PAYLOAD_TOO_LARGE", "Request payload exceeds limit", req.id));
     }
-    req.log.error({ err_name: err instanceof Error ? err.name : "UnknownError" }, "Unhandled error");
+    const safeMsg = err instanceof Error ? err.message : "Unknown error";
+    req.log.error(
+      {
+        err_name: err instanceof Error ? err.name : "UnknownError",
+        err_message: safeMsg.slice(0, 300),
+      },
+      "Unhandled error",
+    );
     return reply
       .code(500)
       .send(formatErrorEnvelope("INTERNAL_SERVER_ERROR", "An unexpected error occurred", req.id));

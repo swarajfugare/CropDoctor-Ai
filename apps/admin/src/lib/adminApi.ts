@@ -51,18 +51,28 @@ export async function signInAsAdmin(email: string, password: string): Promise<Ad
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     throw new Error("Supabase client environment variables are not configured.");
   }
-  const authRes = await fetch(`${SUPABASE_URL.replace(/\/$/, "")}/auth/v1/token?grant_type=password`, {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ email, password }),
-  });
+  let authRes: Response;
+  try {
+    authRes = await fetch(`${SUPABASE_URL.replace(/\/$/, "")}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    throw new Error("Unable to reach authentication service. Check network and Supabase URL.");
+  }
   if (!authRes.ok) {
     throw new Error("Invalid email or password.");
   }
-  const authJson = (await authRes.json()) as { access_token?: string };
+  let authJson: { access_token?: string };
+  try {
+    authJson = (await authRes.json()) as { access_token?: string };
+  } catch {
+    throw new Error("Authentication service returned an invalid response.");
+  }
   if (!authJson.access_token) {
     throw new Error("Authentication response missing access token.");
   }
@@ -95,10 +105,22 @@ export async function signInAsAdmin(email: string, password: string): Promise<Ad
     if (meRes.status === 404) {
       throw new Error("Super Admin profile not found (404).");
     }
+    if (meRes.status >= 500) {
+      throw new Error(
+        `Admin verification service error (${meRes.status}). Check server Supabase configuration and logs.`,
+      );
+    }
     throw new Error(detail || `Unable to verify Super Admin authorization (${meRes.status}).`);
   }
+  let meData: AdminMe;
+  try {
+    meData = (await meRes.json()) as AdminMe;
+  } catch {
+    setStoredToken(null);
+    throw new Error("Received an invalid JSON response from the admin API server.");
+  }
   setStoredToken(authJson.access_token);
-  return (await meRes.json()) as AdminMe;
+  return meData;
 }
 
 async function adminGet<T>(path: string): Promise<T> {
