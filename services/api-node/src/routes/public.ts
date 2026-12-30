@@ -1,0 +1,118 @@
+import { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { NodeApiConfig } from "../config/env.js";
+import { PublicRepository } from "../repositories/publicRepo.js";
+import {
+  contactSubmitSchema,
+  languageCodeEnum,
+  slugSchema,
+  uuidSchema,
+} from "../schemas/api.js";
+import { EmailService } from "../services/emailService.js";
+import { AppError, NotFoundError, ValidationError } from "../utils/errors.js";
+
+const diseaseQuerySchema = z.object({
+  language: languageCodeEnum.default("mr"),
+  crop_name: z.string().max(120).optional(),
+  q: z.string().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+const blogQuerySchema = z.object({
+  language: languageCodeEnum.default("mr"),
+  q: z.string().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export function registerPublicRoutes(
+  app: FastifyInstance,
+  cfg: NodeApiConfig,
+  publicRepo: PublicRepository,
+  emailService: EmailService,
+): void {
+  // Single-process in-memory sliding window rate limiter for /public/contact.
+  // Note: In multi-instance deployments, a shared store (e.g., Redis) is required.
+  const contactHits = new Map<string, number[]>();
+
+  function checkContactRateLimit(clientIp: string): void {
+    const now = Date.now();
+    const cutoff = now - cfg.contactRateLimitWindowMs;
+    const recent = (contactHits.get(clientIp) ?? []).filter((ts) => ts >= cutoff);
+    if (recent.length >= cfg.contactRateLimitMax) {
+      throw new AppError(
+        429,
+        "RATE_LIMITED",
+        "Too many contact submissions. Please wait before trying again.",
+      );
+    }
+    recent.push(now);
+    contactHits.set(clientIp, recent);
+  }
+
+  app.get("/api/v1/public/diseases", async (request) => {
+    const parsed = diseaseQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      throw new ValidationError("Invalid query parameters", parsed.error.flatten());
+    }
+    return publicRepo.listPublishedDiseases(parsed.data);
+  });
+
+  app.get<{ Params: { disease_id: string } }>(
+    "/api/v1/public/diseases/:disease_id",
+    async (request) => {
+      const idOk = uuidSchema.safeParse(request.params.disease_id);
+      if (!idOk.success) throw new ValidationError("Invalid disease_id UUID");
+      const item = await publicRepo.getPublishedDiseaseById(idOk.data);
+      if (!item) throw new NotFoundError("Disease knowledge entry");
+      return item;
+    },
+  );
+
+  app.get("/api/v1/public/blogs", async (request) => {
+    const parsed = blogQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      throw new ValidationError("Invalid query parameters", parsed.error.flatten());
+    }
+    return publicRepo.listPublishedBlogs(parsed.data);
+  });
+
+  app.get<{ Params: { slug: string }; Querystring: { language?: string } }>(
+    "/api/v1/public/blogs/:slug",
+    async (request) => {
+      const slugOk = slugSchema.safeParse(request.params.slug);
+      if (!slugOk.success) throw new ValidationError("Invalid blog slug");
+      const langOk = languageCodeEnum.default("mr").safeParse(request.query.language);
+      if (!langOk.success) throw new ValidationError("Invalid language");
+      const item = await publicRepo.getPublishedBlogBySlug(slugOk.data, langOk.data);
+      if (!item) throw new NotFoundError("Blog post");
+      return item;
+    },
+  );
+
+  app.post("/api/v1/public/contact", async (request, reply) => {
+    const parsed = contactSubmitSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw new ValidationError("Request validation failed", parsed.error.flatten());
+    }
+    if (parsed.data.website.trim().length > 0) {
+      throw new ValidationError("Submission rejected.");
+    }
+
+    checkContactRateLimit(request.ip || "unknown");
+
+    await emailService.sendContactNotification({
+      sender_name: parsed.data.name,
+      sender_email: parsed.data.email,
+      subject: parsed.data.subject,
+      message: parsed.data.message,
+      language: parsed.data.language,
+    });
+
+    return reply.code(202).send({
+      status: "sent",
+      message: "Your message has been delivered to the CropDoctor AI team.",
+    });
+  });
+}

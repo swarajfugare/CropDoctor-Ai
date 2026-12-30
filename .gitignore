@@ -65,6 +65,10 @@ env/
 
 # Large datasets, trained weights, and temporary uploads
 services/ai/datasets/
+services/ai/models/**/*.pt
+services/ai/models/**/*.pth
+services/ai/models/**/*.onnx
+services/ai/models/**/*.tflite
 services/ai/models/*.pt
 services/ai/models/*.pth
 services/ai/models/*.onnx
