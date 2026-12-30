@@ -58,7 +58,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NodeApiConfig 
   return {
     nodeEnv,
     port: Number(env.PORT ?? "8001") || 8001,
-    host: (env.HOST ?? "0.0.0.0").trim(),
+    host: (env.HOST || "0.0.0.0").trim(),
     logLevel: (env.LOG_LEVEL ?? "info").trim(),
     appName: (env.APP_NAME ?? "CropDoctor AI Node API").trim(),
     appVersion: (env.APP_VERSION ?? "0.1.0").trim(),

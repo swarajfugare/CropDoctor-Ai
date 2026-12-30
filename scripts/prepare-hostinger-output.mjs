@@ -23,8 +23,8 @@ function copyFiltered(src, dest, isNodeModules = false) {
     dereference: true,
     filter: (itemPath) => {
       const base = path.basename(itemPath);
-      if (base === ".git" || base.startsWith(".env")) return false;
-      if (base === ".cache" || base === "cache") return false;
+      if (base === ".git" || base.startsWith(".env") || base === ".cache") return false;
+      if (itemPath === path.join(adminSrcDir, ".next", "cache")) return false;
       if (base.endsWith(".map")) return false;
       if (isNodeModules) {
         const rel = path.relative(src, itemPath);
@@ -67,8 +67,10 @@ copyFiltered(path.join(apiSrcDir, "node_modules"), path.join(outApiDir, "node_mo
 const outAdminDir = path.join(outDir, "apps", "admin");
 fs.mkdirSync(outAdminDir, { recursive: true });
 fs.copyFileSync(path.join(adminSrcDir, "package.json"), path.join(outAdminDir, "package.json"));
-if (fs.existsSync(path.join(adminSrcDir, "next.config.ts"))) {
-  fs.copyFileSync(path.join(adminSrcDir, "next.config.ts"), path.join(outAdminDir, "next.config.ts"));
+for (const cfgFile of ["next.config.mjs", "next.config.ts"]) {
+  if (fs.existsSync(path.join(adminSrcDir, cfgFile))) {
+    fs.copyFileSync(path.join(adminSrcDir, cfgFile), path.join(outAdminDir, cfgFile));
+  }
 }
 if (fs.existsSync(path.join(adminSrcDir, "public"))) {
   copyFiltered(path.join(adminSrcDir, "public"), path.join(outAdminDir, "public"));
@@ -96,6 +98,8 @@ const requiredOutputs = [
   "services/api-node/node_modules",
   "apps/admin/package.json",
   "apps/admin/.next",
+  "apps/admin/.next/BUILD_ID",
+  "apps/admin/.next/required-server-files.json",
   "apps/admin/node_modules",
 ];
 for (const rel of requiredOutputs) {

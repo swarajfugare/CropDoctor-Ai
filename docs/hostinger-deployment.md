@@ -68,3 +68,7 @@ See [`.env.hostinger.example`](../.env.hostinger.example) for the complete copy-
   3. `GET https://farmer.refixer.in/api/v1/admin/me` (no token) → `401`.
   4. Sign in with your Super Admin account at `https://farmer.refixer.in/login` and verify Dashboard loads.
 - **Rollback Strategy:** Revert Hostinger's application type back to Next.js (`Root Directory: apps/admin`, `Output Directory: .next`) and redeploy the previous working commit; `apps/admin` and `services/api-node` remain independently buildable.
+- **Troubleshooting `503 Service Unavailable`:**
+  - Verify **Entry file** is `services/api-node/dist/server.js` (relative to `Output directory: hostinger-output`, **not** `hostinger-output/services/api-node/dist/server.js`).
+  - Verify `CORS_ALLOWED_ORIGINS` is explicitly set to `https://farmer.refixer.in` when `NODE_ENV=production` (without it, `env.ts` rejects the localhost fallback and exits on startup).
+  - Verify `SERVE_ADMIN_UI=true` is set in Hostinger's environment variables so Fastify initializes `nextBridge.ts`.
