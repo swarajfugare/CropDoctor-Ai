@@ -7,6 +7,7 @@ import com.cropdoctor.ai.data.prefs.SessionPreferences
 import com.cropdoctor.ai.data.remote.SupabaseAuthApi
 import com.cropdoctor.ai.data.remote.SupabaseRecoverRequest
 import com.cropdoctor.ai.data.remote.SupabaseRefreshRequest
+import com.cropdoctor.ai.data.remote.SupabaseResendRequest
 import com.cropdoctor.ai.data.remote.SupabaseSignInRequest
 import com.cropdoctor.ai.data.remote.SupabaseSignUpRequest
 import com.cropdoctor.ai.data.remote.SupabaseTokenResponse
@@ -22,6 +23,7 @@ interface AuthRepository {
     suspend fun restoreSession(): UserSession?
     suspend fun signIn(email: String, password: String): ApiResult<UserSession>
     suspend fun register(fullName: String, email: String, password: String): ApiResult<Boolean>
+    suspend fun resendConfirmation(email: String): ApiResult<Unit>
     suspend fun sendPasswordReset(email: String): ApiResult<Unit>
     suspend fun updatePassword(newPassword: String): ApiResult<Unit>
     suspend fun logout()
@@ -112,6 +114,23 @@ class SupabaseAuthRepository(
             } else {
                 ApiResult.Success(false) // Email confirmation required
             }
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    override suspend fun resendConfirmation(email: String): ApiResult<Unit> {
+        if (!isConfigured()) {
+            return ApiResult.Error("Supabase Auth is not configured in local.properties.")
+        }
+        return try {
+            val response = authApi.resendConfirmation(
+                apiKey = supabaseAnonKey,
+                body = SupabaseResendRequest(type = "signup", email = email.trim()),
+            )
+            if (response.isSuccessful) ApiResult.Success(Unit)
+            else if (response.code() == 429) ApiResult.Error("Too many email requests. Please wait a few minutes and try again.", 429)
+            else ApiResult.Error("Unable to resend confirmation email (${response.code()}).", response.code())
         } catch (t: Throwable) {
             ErrorParser.fromThrowable(t)
         }

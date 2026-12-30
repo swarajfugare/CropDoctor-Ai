@@ -239,4 +239,5 @@
     <string name="delete_record_confirm">Are you sure you want to delete this record?</string>
     <string name="invalid_amount_error">Enter a valid amount greater than 0.</string>
     <string name="follow_ups_title">Follow-ups</string>
+    <string name="resend_confirmation_email">Resend Confirmation Email</string>
 </resources>

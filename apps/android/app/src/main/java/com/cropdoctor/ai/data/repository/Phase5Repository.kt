@@ -139,11 +139,15 @@ class Phase5Repository(
                 FollowUpItem(it.serverId ?: it.localId, it.cropId, it.scanId, it.notes, it.observedStatus, "")
             }
             ApiResult.Success(merged)
-        } catch (_: Throwable) {
-            val local = db.followUpDao().getAll().map {
-                FollowUpItem(it.serverId ?: it.localId, it.cropId, it.scanId, it.notes, it.observedStatus, "")
+        } catch (t: Throwable) {
+            val err = ErrorParser.fromThrowable(t)
+            if (err.isNetworkError) {
+                val local = db.followUpDao().getAll().map {
+                    FollowUpItem(it.serverId ?: it.localId, it.cropId, it.scanId, it.notes, it.observedStatus, "")
+                }
+                if (local.isNotEmpty()) return ApiResult.Success(local)
             }
-            ApiResult.Success(local)
+            err
         }
     }
 
@@ -253,11 +257,15 @@ class Phase5Repository(
                 DiaryEntryItem(it.serverId ?: it.localId, it.farmId, it.plotId, it.cropId, it.activityType, it.notes, it.activityDate)
             }
             ApiResult.Success(merged)
-        } catch (_: Throwable) {
-            val local = db.diaryDao().getAll().map {
-                DiaryEntryItem(it.serverId ?: it.localId, it.farmId, it.plotId, it.cropId, it.activityType, it.notes, it.activityDate)
+        } catch (t: Throwable) {
+            val err = ErrorParser.fromThrowable(t)
+            if (err.isNetworkError) {
+                val local = db.diaryDao().getAll().map {
+                    DiaryEntryItem(it.serverId ?: it.localId, it.farmId, it.plotId, it.cropId, it.activityType, it.notes, it.activityDate)
+                }
+                if (local.isNotEmpty()) return ApiResult.Success(local)
             }
-            ApiResult.Success(local)
+            err
         }
     }
 
@@ -373,11 +381,15 @@ class Phase5Repository(
                 ExpenseItem(it.serverId ?: it.localId, it.farmId, it.cropId, it.category, it.amount, it.currency, it.expenseDate, it.notes)
             }
             ApiResult.Success(merged)
-        } catch (_: Throwable) {
-            val local = db.expenseDao().getAll().map {
-                ExpenseItem(it.serverId ?: it.localId, it.farmId, it.cropId, it.category, it.amount, it.currency, it.expenseDate, it.notes)
+        } catch (t: Throwable) {
+            val err = ErrorParser.fromThrowable(t)
+            if (err.isNetworkError) {
+                val local = db.expenseDao().getAll().map {
+                    ExpenseItem(it.serverId ?: it.localId, it.farmId, it.cropId, it.category, it.amount, it.currency, it.expenseDate, it.notes)
+                }
+                if (local.isNotEmpty()) return ApiResult.Success(local)
             }
-            ApiResult.Success(local)
+            err
         }
     }
 

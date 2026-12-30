@@ -123,6 +123,9 @@ fun CropDoctorNavRoot(container: AppContainer) {
                     onRegister = { name, email, pass, confirm ->
                         authViewModel.register(name, email, pass, confirm)
                     },
+                    onResendConfirmation = { email ->
+                        authViewModel.resendConfirmation(email)
+                    },
                     onNavigateLogin = {
                         authViewModel.clearMessages()
                         navController.popBackStack()

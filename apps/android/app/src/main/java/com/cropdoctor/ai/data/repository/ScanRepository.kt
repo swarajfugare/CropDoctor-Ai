@@ -1,6 +1,8 @@
 package com.cropdoctor.ai.data.repository
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import com.cropdoctor.ai.core.network.ApiResult
 import com.cropdoctor.ai.core.network.ErrorParser
@@ -17,6 +19,7 @@ import com.google.gson.Gson
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -78,9 +81,10 @@ class DefaultScanRepository(
         }
 
         return try {
-            val mimeType = context.contentResolver.getType(imageUri) ?: "image/jpeg"
-            val bytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
+            val rawMime = context.contentResolver.getType(imageUri) ?: "image/jpeg"
+            val rawBytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
                 ?: return ApiResult.Error("Unable to read selected image.")
+            val (bytes, mimeType) = prepareImageForUpload(rawBytes, rawMime)
             val fileBody = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
             val ext = when {
                 mimeType.contains("png") -> "png"
@@ -148,6 +152,31 @@ class DefaultScanRepository(
         )
         SyncWorker.enqueue(context)
         return localId
+    }
+
+    private fun prepareImageForUpload(rawBytes: ByteArray, rawMime: String): Pair<ByteArray, String> {
+        if (rawBytes.size <= 1_800_000) return rawBytes to rawMime
+        val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
+            ?: return rawBytes to rawMime
+        val maxDim = 1600
+        val w = decoded.width
+        val h = decoded.height
+        val scaled = if (w > maxDim || h > maxDim) {
+            val ratio = maxDim.toFloat() / maxOf(w, h).toFloat()
+            Bitmap.createScaledBitmap(
+                decoded,
+                (w * ratio).toInt().coerceAtLeast(1),
+                (h * ratio).toInt().coerceAtLeast(1),
+                true,
+            )
+        } else {
+            decoded
+        }
+        val out = ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        if (scaled !== decoded) decoded.recycle()
+        scaled.recycle()
+        return out.toByteArray() to "image/jpeg"
     }
 
     override suspend fun listScans(

@@ -16,6 +16,7 @@ data class AuthUiState(
     val isCheckingSession: Boolean = true,
     val isLoading: Boolean = false,
     val session: UserSession? = null,
+    val confirmationPendingEmail: String? = null,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
     val isConfigured: Boolean = true,
@@ -91,8 +92,30 @@ class AuthViewModel(
                 is ApiResult.Success -> _uiState.update {
                     it.copy(
                         isLoading = false,
+                        confirmationPendingEmail = if (res.data) null else email.trim(),
                         infoMessage = if (res.data) null
-                        else "Account created. Check your email if confirmation is enabled before logging in.",
+                        else "Account created. Check your email for the confirmation link before logging in.",
+                    )
+                }
+                is ApiResult.Error -> _uiState.update {
+                    it.copy(isLoading = false, errorMessage = res.message)
+                }
+            }
+        }
+    }
+
+    fun resendConfirmation(email: String) {
+        if (!Validators.isValidEmail(email)) {
+            _uiState.update { it.copy(errorMessage = "Enter a valid email address.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+            when (val res = authRepository.resendConfirmation(email)) {
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        infoMessage = "Confirmation email resent. Check your inbox and spam folder.",
                     )
                 }
                 is ApiResult.Error -> _uiState.update {

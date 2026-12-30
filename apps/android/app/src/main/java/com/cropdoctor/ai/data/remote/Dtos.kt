@@ -23,6 +23,11 @@ data class SupabaseRecoverRequest(
     val email: String,
 )
 
+data class SupabaseResendRequest(
+    val type: String = "signup",
+    val email: String,
+)
+
 data class SupabaseUpdatePasswordRequest(
     val password: String,
 )

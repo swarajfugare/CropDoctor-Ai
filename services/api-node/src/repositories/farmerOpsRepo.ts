@@ -7,7 +7,7 @@ import {
   FollowUpCreateInput,
   FollowUpUpdateInput,
 } from "../schemas/api.js";
-import { NotFoundError } from "../utils/errors.js";
+import { NotFoundError, throwSupabaseDbError } from "../utils/errors.js";
 import { createUserSupabaseClient } from "./supabaseClient.js";
 
 export interface DiaryRecord {
@@ -146,7 +146,7 @@ export class SupabaseDiaryRepository implements DiaryRepository {
     const { data, error } = await q
       .order("activity_date", { ascending: false })
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     return (data as DiaryRecord[]) ?? [];
   }
 
@@ -159,7 +159,7 @@ export class SupabaseDiaryRepository implements DiaryRepository {
       .insert({ ...payload, owner_id: ownerId })
       .select(DIARY_COLS)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     return data as DiaryRecord;
   }
 
@@ -177,7 +177,7 @@ export class SupabaseDiaryRepository implements DiaryRepository {
         .eq("id", entryId)
         .eq("owner_id", ownerId)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throwSupabaseDbError("farmer_ops", "query", error);
       if (!data) throw new NotFoundError("Diary entry");
       return data as DiaryRecord;
     }
@@ -188,7 +188,7 @@ export class SupabaseDiaryRepository implements DiaryRepository {
       .eq("owner_id", ownerId)
       .select(DIARY_COLS)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     if (!data) throw new NotFoundError("Diary entry");
     return data as DiaryRecord;
   }
@@ -202,7 +202,7 @@ export class SupabaseDiaryRepository implements DiaryRepository {
       .eq("owner_id", ownerId)
       .select("id")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     if (!data) throw new NotFoundError("Diary entry");
   }
 }
@@ -231,7 +231,7 @@ export class SupabaseExpenseRepository implements ExpenseRepository {
     const { data, error } = await q
       .order("expense_date", { ascending: false })
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     return (data as ExpenseRecord[]) ?? [];
   }
 
@@ -248,7 +248,7 @@ export class SupabaseExpenseRepository implements ExpenseRepository {
       .insert({ ...payload, owner_id: ownerId })
       .select(EXPENSE_COLS)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     return data as ExpenseRecord;
   }
 
@@ -266,7 +266,7 @@ export class SupabaseExpenseRepository implements ExpenseRepository {
         .eq("id", expenseId)
         .eq("owner_id", ownerId)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throwSupabaseDbError("farmer_ops", "query", error);
       if (!data) throw new NotFoundError("Expense");
       return data as ExpenseRecord;
     }
@@ -277,7 +277,7 @@ export class SupabaseExpenseRepository implements ExpenseRepository {
       .eq("owner_id", ownerId)
       .select(EXPENSE_COLS)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     if (!data) throw new NotFoundError("Expense");
     return data as ExpenseRecord;
   }
@@ -291,7 +291,7 @@ export class SupabaseExpenseRepository implements ExpenseRepository {
       .eq("owner_id", ownerId)
       .select("id")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     if (!data) throw new NotFoundError("Expense");
   }
 }
@@ -308,7 +308,7 @@ export class SupabaseFollowUpRepository implements FollowUpRepository {
     let q = sb.from("follow_up_records").select(FOLLOWUP_COLS).eq("owner_id", ownerId);
     if (cropId) q = q.eq("crop_id", cropId);
     const { data, error } = await q.order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     return (data as FollowUpRecord[]) ?? [];
   }
 
@@ -325,7 +325,7 @@ export class SupabaseFollowUpRepository implements FollowUpRepository {
       .insert({ ...payload, owner_id: ownerId })
       .select(FOLLOWUP_COLS)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     return data as FollowUpRecord;
   }
 
@@ -343,7 +343,7 @@ export class SupabaseFollowUpRepository implements FollowUpRepository {
         .eq("id", followUpId)
         .eq("owner_id", ownerId)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throwSupabaseDbError("farmer_ops", "query", error);
       if (!data) throw new NotFoundError("Follow-up");
       return data as FollowUpRecord;
     }
@@ -354,7 +354,7 @@ export class SupabaseFollowUpRepository implements FollowUpRepository {
       .eq("owner_id", ownerId)
       .select(FOLLOWUP_COLS)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     if (!data) throw new NotFoundError("Follow-up");
     return data as FollowUpRecord;
   }
@@ -368,7 +368,7 @@ export class SupabaseFollowUpRepository implements FollowUpRepository {
       .eq("owner_id", ownerId)
       .select("id")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("farmer_ops", "query", error);
     if (!data) throw new NotFoundError("Follow-up");
   }
 }

@@ -226,4 +226,5 @@
     <string name="delete_record_confirm">क्या आप वाकई इस रिकॉर्ड को हटाना चाहते हैं?</string>
     <string name="invalid_amount_error">0 से अधिक वैध राशि दर्ज करें।</string>
     <string name="follow_ups_title">फ़ॉलो-अप</string>
+    <string name="resend_confirmation_email">पुष्टिकरण ईमेल पुनः भेजें</string>
 </resources>

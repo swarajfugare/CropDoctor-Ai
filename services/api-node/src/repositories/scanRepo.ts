@@ -1,3 +1,4 @@
+import { throwSupabaseDbError } from "../utils/errors.js";
 import { NodeApiConfig } from "../config/env.js";
 import { createUserSupabaseClient } from "./supabaseClient.js";
 
@@ -130,7 +131,7 @@ export class SupabaseScanRepository implements ScanRepository {
       .eq("client_record_id", clientRecordId)
       .is("deleted_at", null)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("scan_reports", "query", error);
     return (data as ScanReportRecord | null) ?? null;
   }
 
@@ -165,7 +166,7 @@ export class SupabaseScanRepository implements ScanRepository {
     const { data, error } = await q
       .order("created_at", { ascending: false })
       .limit(filters.limit ?? 50);
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("scan_reports", "query", error);
     return (data as ScanReportRecord[]) ?? [];
   }
 
@@ -182,7 +183,7 @@ export class SupabaseScanRepository implements ScanRepository {
       .eq("owner_id", ownerId)
       .is("deleted_at", null)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("scan_reports", "query", error);
     return (data as ScanReportRecord | null) ?? null;
   }
 
@@ -204,7 +205,7 @@ export class SupabaseScanRepository implements ScanRepository {
       })
       .select(FEEDBACK_COLS)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("scan_reports", "query", error);
     return data as ScanFeedbackRecord;
   }
 

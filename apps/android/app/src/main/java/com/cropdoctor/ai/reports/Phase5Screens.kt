@@ -62,6 +62,7 @@ import com.cropdoctor.ai.core.design.ErrorBanner
 import com.cropdoctor.ai.core.design.ErrorRed
 import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.LeafTint
+import com.cropdoctor.ai.core.design.LoadingStateView
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
 import com.cropdoctor.ai.domain.model.AdvisoryItem
@@ -108,6 +109,11 @@ fun ReportsHubScreen(
     ) {
         NotificationPermissionHelper.markRequested(context)
         notifState = NotificationPermissionHelper.getState(context)
+    }
+
+    if (uiState.isLoading && uiState.overview == null && uiState.diaryEntries.isEmpty() && uiState.expenses.isEmpty()) {
+        LoadingStateView()
+        return
     }
 
     LazyColumn(

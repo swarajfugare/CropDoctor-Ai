@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NodeApiConfig } from "../config/env.js";
-import { ServiceUnavailableError } from "../utils/errors.js";
+import { ServiceUnavailableError, throwSupabaseDbError } from "../utils/errors.js";
 import { createUserSupabaseClient } from "./supabaseClient.js";
 
 export interface ReportsOverviewResult {
@@ -113,7 +113,7 @@ export async function fetchAllPages<T>(
   const all: T[] = [];
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await buildPageQuery().range(offset, offset + pageSize - 1);
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("reports_advisory", "query", error);
     const batch = data ?? [];
     all.push(...batch);
     if (batch.length < pageSize) break;
@@ -171,7 +171,7 @@ export class SupabaseReportsRepository implements ReportsRepository {
         .neq("observed_status", "resolved"),
     ]);
 
-    if (fuRes.error) throw new Error(fuRes.error.message);
+    if (fuRes.error) throwSupabaseDbError("reports_advisory", "query", fuRes.error);
 
     const farmNames = new Map(farms.map((f) => [f.id, f.name]));
     const cropNames = new Map(crops.map((c) => [c.id, c.crop_name]));
@@ -272,7 +272,7 @@ export class SupabaseReportsRepository implements ReportsRepository {
       .eq("owner_id", ownerId)
       .is("deleted_at", null)
       .maybeSingle();
-    if (cropErr) throw new Error(cropErr.message);
+    if (cropErr) throwSupabaseDbError("reports_advisory", "query", cropErr);
     if (!crop) return null;
 
     const [plotRes, scans, followUps, diary, expenses] = await Promise.all([
@@ -335,7 +335,7 @@ export class SupabaseReportsRepository implements ReportsRepository {
       ),
     ]);
 
-    if (plotRes.error) throw new Error(plotRes.error.message);
+    if (plotRes.error) throwSupabaseDbError("reports_advisory", "query", plotRes.error);
 
     const events: CropHealthTimelineResult["events"] = [
       {
@@ -498,7 +498,7 @@ export class SupabaseAdvisoryRepository implements AdvisoryRepository {
       .eq("review_status", "approved")
       .eq("disease_knowledge.is_published", true)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("reports_advisory", "query", error);
     return data ? mapJoinedAdvisory(data as unknown as JoinedAdvisoryRow) : null;
   }
 }

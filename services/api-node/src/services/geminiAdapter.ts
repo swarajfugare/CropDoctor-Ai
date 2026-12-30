@@ -134,7 +134,9 @@ export class GeminiCropAdapter {
         prompt,
         timeoutMs: this.cfg.geminiTimeoutMs,
       });
-    } catch {
+    } catch (err) {
+      const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+      console.error("Gemini screening call failed:", detail.slice(0, 300));
       throw new ServiceUnavailableError(
         "GEMINI_UNAVAILABLE",
         "AI screening service is temporarily unavailable.",

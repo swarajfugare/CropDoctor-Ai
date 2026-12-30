@@ -39,6 +39,12 @@ interface SupabaseAuthApi {
         @Body body: SupabaseRecoverRequest,
     ): Response<Unit>
 
+    @POST("auth/v1/resend")
+    suspend fun resendConfirmation(
+        @Header("apikey") apiKey: String,
+        @Body body: SupabaseResendRequest,
+    ): Response<Unit>
+
     @PUT("auth/v1/user")
     suspend fun updatePassword(
         @Header("apikey") apiKey: String,

@@ -41,6 +41,8 @@ class AuthViewModelTest {
         override suspend fun register(fullName: String, email: String, password: String): ApiResult<Boolean> =
             ApiResult.Success(false)
 
+        override suspend fun resendConfirmation(email: String): ApiResult<Unit> = ApiResult.Success(Unit)
+
         override suspend fun sendPasswordReset(email: String): ApiResult<Unit> = ApiResult.Success(Unit)
         override suspend fun updatePassword(newPassword: String): ApiResult<Unit> = ApiResult.Success(Unit)
         override suspend fun logout() {

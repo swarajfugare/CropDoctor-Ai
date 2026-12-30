@@ -242,6 +242,7 @@ fun LoginScreen(
 fun RegisterScreen(
     uiState: AuthUiState,
     onRegister: (String, String, String, String) -> Unit,
+    onResendConfirmation: (String) -> Unit = {},
     onNavigateLogin: () -> Unit,
 ) {
     var fullName by rememberSaveable { mutableStateOf("") }
@@ -309,6 +310,17 @@ fun RegisterScreen(
                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
             } else {
                 Text(stringResource(R.string.register))
+            }
+        }
+        if (uiState.confirmationPendingEmail != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { onResendConfirmation(uiState.confirmationPendingEmail) },
+                enabled = !uiState.isLoading,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Text(stringResource(R.string.resend_confirmation_email))
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
