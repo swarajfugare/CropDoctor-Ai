@@ -282,9 +282,13 @@ fun CropDoctorNavRoot(container: AppContainer) {
                     ScanScreen(
                         uiState = scanState,
                         farms = farmState.farms,
+                        plots = farmState.plots,
+                        crops = farmState.crops,
                         isOnline = isOnline,
                         pendingCount = farmState.pendingSyncCount,
                         languageCode = selectedLanguage.code,
+                        onFarmSelected = { farmId -> farmViewModel.selectFarm(farmId) },
+                        onPlotSelected = { plot -> farmViewModel.selectPlot(plot) },
                         onSelectImage = { scanViewModel.setSelectedImage(it) },
                         onAnalyze = { farmId, plotId, cropId, notes, lang, online ->
                             scanViewModel.analyzeSelectedImage(farmId, plotId, cropId, notes, lang, online)

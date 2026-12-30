@@ -213,4 +213,9 @@
     <string name="parent_plot_label">प्लॉट</string>
     <string name="total_plots_label">कुल प्लॉट</string>
     <string name="total_crops_label">कुल फसलें</string>
+    <string name="select_plot_optional">प्लॉट (वैकल्पिक)</string>
+    <string name="select_crop_optional">फसल (वैकल्पिक)</string>
+    <string name="none_selected">कोई नहीं</string>
+    <string name="search_scans_hint">फसल या रोग से स्कैन खोजें</string>
+    <string name="ai_preliminary_note">AI जांच केवल प्रारंभिक मार्गदर्शन है, यह पुष्ट निदान नहीं है।</string>
 </resources>

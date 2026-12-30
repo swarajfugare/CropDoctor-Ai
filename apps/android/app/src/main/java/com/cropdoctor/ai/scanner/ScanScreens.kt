@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -81,7 +82,9 @@ import com.cropdoctor.ai.core.design.StatusPill
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
 import com.cropdoctor.ai.core.design.WarningAmber
+import com.cropdoctor.ai.domain.model.Crop
 import com.cropdoctor.ai.domain.model.Farm
+import com.cropdoctor.ai.domain.model.Plot
 import com.cropdoctor.ai.domain.model.ScanReport
 import com.cropdoctor.ai.domain.model.SyncStatus
 import java.io.File
@@ -90,16 +93,25 @@ import java.io.File
 fun ScanScreen(
     uiState: ScanUiState,
     farms: List<Farm>,
+    plots: List<Plot> = emptyList(),
+    crops: List<Crop> = emptyList(),
     isOnline: Boolean,
     pendingCount: Int,
     languageCode: String,
+    onFarmSelected: (String) -> Unit = {},
+    onPlotSelected: (Plot) -> Unit = {},
     onSelectImage: (Uri?) -> Unit,
     onAnalyze: (String, String?, String?, String?, String, Boolean) -> Unit,
     onOpenReport: (ScanReport) -> Unit,
 ) {
     val context = LocalContext.current
     var selectedFarmId by rememberSaveable { mutableStateOf(farms.firstOrNull()?.id ?: "") }
-    if (selectedFarmId.isEmpty() && farms.isNotEmpty()) selectedFarmId = farms.first().id
+    if (selectedFarmId.isEmpty() && farms.isNotEmpty()) {
+        selectedFarmId = farms.first().id
+        onFarmSelected(selectedFarmId)
+    }
+    var selectedPlotId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCropId by rememberSaveable { mutableStateOf<String?>(null) }
     var farmerNotes by rememberSaveable { mutableStateOf("") }
     var showCamera by remember { mutableStateOf(false) }
     var permissionDenied by remember { mutableStateOf(false) }
@@ -183,9 +195,63 @@ fun ScanScreen(
             farms.forEach { farm ->
                 FilterChip(
                     selected = selectedFarmId == farm.id,
-                    onClick = { selectedFarmId = farm.id },
+                    onClick = {
+                        selectedFarmId = farm.id
+                        selectedPlotId = null
+                        selectedCropId = null
+                        onFarmSelected(farm.id)
+                    },
                     label = { Text(farm.name) },
                 )
+            }
+        }
+
+        if (plots.isNotEmpty()) {
+            Text(stringResource(R.string.select_plot_optional), style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = selectedPlotId == null,
+                    onClick = {
+                        selectedPlotId = null
+                        selectedCropId = null
+                    },
+                    label = { Text(stringResource(R.string.none_selected)) },
+                )
+                plots.forEach { plot ->
+                    FilterChip(
+                        selected = selectedPlotId == plot.id,
+                        onClick = {
+                            selectedPlotId = plot.id
+                            selectedCropId = null
+                            onPlotSelected(plot)
+                        },
+                        label = { Text(plot.name) },
+                    )
+                }
+            }
+        }
+
+        if (selectedPlotId != null && crops.isNotEmpty()) {
+            Text(stringResource(R.string.select_crop_optional), style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = selectedCropId == null,
+                    onClick = { selectedCropId = null },
+                    label = { Text(stringResource(R.string.none_selected)) },
+                )
+                crops.forEach { crop ->
+                    FilterChip(
+                        selected = selectedCropId == crop.id,
+                        onClick = { selectedCropId = crop.id },
+                        label = { Text(crop.cropName) },
+                    )
+                }
             }
         }
 
@@ -261,7 +327,7 @@ fun ScanScreen(
 
                 Button(
                     onClick = {
-                        onAnalyze(selectedFarmId, null, null, farmerNotes, languageCode, isOnline)
+                        onAnalyze(selectedFarmId, selectedPlotId, selectedCropId, farmerNotes, languageCode, isOnline)
                     },
                     enabled = !uiState.isAnalyzing && uiState.selectedImageUri != null && selectedFarmId.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -393,6 +459,7 @@ private fun ScanResultCard(report: ScanReport, onOpenFull: () -> Unit) {
                 }
             }
             Text(report.limitations, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.ai_preliminary_note), style = MaterialTheme.typography.labelMedium, color = WarningAmber)
             Text(
                 "Model: ${report.modelVersion} • Tap for full report",
                 style = MaterialTheme.typography.labelMedium,

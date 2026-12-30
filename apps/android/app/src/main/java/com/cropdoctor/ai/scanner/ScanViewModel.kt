@@ -20,6 +20,7 @@ data class ScanUiState(
     val scans: List<ScanReport> = emptyList(),
     val selectedScan: ScanReport? = null,
     val selectedFarmFilter: String? = null,
+    val feedbackSubmittedForScanIds: Set<String> = emptySet(),
     val errorMessage: String? = null,
     val infoMessage: String? = null,
 )
@@ -109,9 +110,18 @@ class ScanViewModel(
     }
 
     fun submitFeedback(scanId: String, feedbackType: String) {
+        if (scanId in _uiState.value.feedbackSubmittedForScanIds) {
+            _uiState.update { it.copy(infoMessage = "Feedback already submitted for this scan.") }
+            return
+        }
         viewModelScope.launch {
             when (val res = scanRepository.submitFeedback(scanId, feedbackType, null)) {
-                is ApiResult.Success -> _uiState.update { it.copy(infoMessage = "Thank you for your feedback.") }
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(
+                        infoMessage = "Thank you for your feedback.",
+                        feedbackSubmittedForScanIds = it.feedbackSubmittedForScanIds + scanId,
+                    )
+                }
                 is ApiResult.Error -> {
                     if (res.isUnauthorized) onUnauthorized()
                     else _uiState.update { it.copy(errorMessage = res.message) }

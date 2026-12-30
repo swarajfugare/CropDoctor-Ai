@@ -226,4 +226,9 @@
     <string name="parent_plot_label">Plot</string>
     <string name="total_plots_label">Total Plots</string>
     <string name="total_crops_label">Total Crops</string>
+    <string name="select_plot_optional">Plot (Optional)</string>
+    <string name="select_crop_optional">Crop (Optional)</string>
+    <string name="none_selected">None</string>
+    <string name="search_scans_hint">Search scans by crop or disease</string>
+    <string name="ai_preliminary_note">AI screening is preliminary guidance only and not a confirmed diagnosis.</string>
 </resources>

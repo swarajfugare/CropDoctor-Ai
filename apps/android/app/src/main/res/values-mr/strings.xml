@@ -213,4 +213,9 @@
     <string name="parent_plot_label">प्लॉट</string>
     <string name="total_plots_label">एकूण प्लॉट</string>
     <string name="total_crops_label">एकूण पिके</string>
+    <string name="select_plot_optional">प्लॉट (ऐच्छिक)</string>
+    <string name="select_crop_optional">पीक (ऐच्छिक)</string>
+    <string name="none_selected">काहीही नाही</string>
+    <string name="search_scans_hint">पीक किंवा रोगानुसार स्कॅन शोधा</string>
+    <string name="ai_preliminary_note">AI तपासणी ही केवळ प्राथमिक माहिती आहे, ती अंतिम निदान नाही.</string>
 </resources>
