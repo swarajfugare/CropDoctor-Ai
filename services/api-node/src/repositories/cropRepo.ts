@@ -1,6 +1,6 @@
 import { NodeApiConfig } from "../config/env.js";
 import { CropCreateInput, CropUpdateInput } from "../schemas/api.js";
-import { NotFoundError } from "../utils/errors.js";
+import { NotFoundError, throwSupabaseDbError } from "../utils/errors.js";
 import { createUserSupabaseClient } from "./supabaseClient.js";
 
 export interface CropRecord {
@@ -54,7 +54,7 @@ export class SupabaseCropRepository implements CropRepository {
       .eq("owner_id", ownerId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("crops", "select", error);
     return (data as CropRecord[]) ?? [];
   }
 
@@ -71,7 +71,7 @@ export class SupabaseCropRepository implements CropRepository {
       .eq("owner_id", ownerId)
       .is("deleted_at", null)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("crops", "select", error);
     return (data as CropRecord | null) ?? null;
   }
 
@@ -87,7 +87,7 @@ export class SupabaseCropRepository implements CropRepository {
       .insert({ ...input, plot_id: plotId, owner_id: ownerId })
       .select(CROP_COLS)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("crops", "insert", error);
     return data as CropRecord;
   }
 
@@ -111,7 +111,7 @@ export class SupabaseCropRepository implements CropRepository {
       .is("deleted_at", null)
       .select(CROP_COLS)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("crops", "update", error);
     if (!data) throw new NotFoundError("Crop");
     return data as CropRecord;
   }
@@ -126,7 +126,7 @@ export class SupabaseCropRepository implements CropRepository {
       .is("deleted_at", null)
       .select("id")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("crops", "delete", error);
     if (!data) throw new NotFoundError("Crop");
   }
 }

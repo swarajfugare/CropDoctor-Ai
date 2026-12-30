@@ -1,6 +1,6 @@
 import { NodeApiConfig } from "../config/env.js";
 import { PlotCreateInput, PlotUpdateInput } from "../schemas/api.js";
-import { NotFoundError } from "../utils/errors.js";
+import { NotFoundError, throwSupabaseDbError } from "../utils/errors.js";
 import { createUserSupabaseClient } from "./supabaseClient.js";
 
 export interface PlotRecord {
@@ -54,7 +54,7 @@ export class SupabasePlotRepository implements PlotRepository {
       .eq("owner_id", ownerId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("plots", "select", error);
     return (data as PlotRecord[]) ?? [];
   }
 
@@ -71,7 +71,7 @@ export class SupabasePlotRepository implements PlotRepository {
       .eq("owner_id", ownerId)
       .is("deleted_at", null)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("plots", "select", error);
     return (data as PlotRecord | null) ?? null;
   }
 
@@ -87,7 +87,7 @@ export class SupabasePlotRepository implements PlotRepository {
       .insert({ ...input, farm_id: farmId, owner_id: ownerId })
       .select(PLOT_COLS)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("plots", "insert", error);
     return data as PlotRecord;
   }
 
@@ -111,7 +111,7 @@ export class SupabasePlotRepository implements PlotRepository {
       .is("deleted_at", null)
       .select(PLOT_COLS)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("plots", "update", error);
     if (!data) throw new NotFoundError("Plot");
     return data as PlotRecord;
   }
@@ -126,7 +126,7 @@ export class SupabasePlotRepository implements PlotRepository {
       .is("deleted_at", null)
       .select("id")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("plots", "delete", error);
     if (!data) throw new NotFoundError("Plot");
   }
 }

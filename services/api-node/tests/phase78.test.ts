@@ -32,7 +32,7 @@ import {
   PlotUpdateInput,
   ProfileUpdateInput,
 } from "../src/schemas/api.js";
-import { NotFoundError } from "../src/utils/errors.js";
+import { NotFoundError, throwSupabaseDbError } from "../src/utils/errors.js";
 
 const JWT_SECRET = "test-secret-key-at-least-32-chars-long";
 const FARMER_A = "11111111-1111-4111-8111-111111111111";
@@ -602,5 +602,34 @@ describe("Phase 7.8.1 Plots, Crops, Diary, Expenses & Follow-ups Verification", 
     expect(d1.statusCode).toBe(201);
     expect(d2.statusCode).toBe(201);
     expect(d1.json().id).not.toBe(d2.json().id);
+  });
+
+  it("returns structured DATABASE_ERROR without secret leakage on farmer 42501 permission failure", async () => {
+    const cfg = loadConfig({ NODE_ENV: "test", SUPABASE_JWT_SECRET: JWT_SECRET });
+    const failingFarmRepo: FarmRepository = {
+      async listByOwner() {
+        throwSupabaseDbError("farms", "select", { message: "permission denied for table farms", code: "42501" });
+      },
+      async getByIdAndOwner() {
+        return null;
+      },
+      async create() {
+        throw new Error("unused");
+      },
+      async update() {
+        throw new Error("unused");
+      },
+      async softDelete() {},
+    };
+    const app = await buildApp({ config: cfg, farmRepo: failingFarmRepo });
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/v1/farms",
+      headers: { authorization: `Bearer ${await signJwt(FARMER_A)}` },
+    });
+    expect(res.statusCode).toBe(500);
+    expect(res.json().error.code).toBe("DATABASE_ERROR");
+    expect(res.json().error.message).toContain("42501");
+    expect(JSON.stringify(res.json())).not.toContain(JWT_SECRET);
   });
 });
