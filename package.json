@@ -6,7 +6,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "npm --prefix apps/admin install --no-audit --no-fund && npm --prefix apps/admin run build && npm --prefix services/api-node install --no-audit --no-fund && npm --prefix services/api-node run build",
+    "build": "npm --prefix apps/admin install --no-audit --no-fund && npm --prefix apps/admin run build && npm --prefix services/api-node install --no-audit --no-fund && npm --prefix services/api-node run build && node scripts/prepare-hostinger-output.mjs",
     "start": "SERVE_ADMIN_UI=true node services/api-node/dist/server.js",
     "typecheck": "npm --prefix apps/admin run typecheck && npm --prefix services/api-node run typecheck",
     "test": "npm --prefix services/api-node run test"

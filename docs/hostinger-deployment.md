@@ -5,7 +5,7 @@
 - **Routing:**
   - `/api/v1/*` → Fastify 5 API (JWT auth, `@fastify/multipart`, `@fastify/rate-limit`, `@fastify/cors`, Pino logs)
   - `/login`, `/`, `/farmers`, `/farms`, `/scans`, `/diseases`, `/advisories`, `/blogs`, `/_next/*` → Next.js 15 Admin Panel (`apps/admin`) via `nextBridge.ts`
-- **Public Website (`apps/web`):** Remains a separate frontend deployment (or separate Hostinger app) consuming `https://farmer.refixer.in/api/v1`.
+- **Public Website (`apps/web`):** Remains a separate frontend deployment consuming `https://farmer.refixer.in/api/v1`.
 
 ---
 
@@ -13,17 +13,26 @@
 - **GitHub Repository:** `swarajfugare/CropDoctor-Ai`
 - **Branch:** `main`
 - **Root Directory:** `.` *(repository root)*
-- **Node.js Version:** `20 LTS` or `22 LTS`
-- **Build Command:** `npm run build` *(installs and builds `apps/admin` and `services/api-node`)*
-- **Start Command:** `npm run start` *(runs `SERVE_ADMIN_UI=true node services/api-node/dist/server.js`)*
+- **Node.js Version:** `20 LTS` or `22 LTS` (`22.x` recommended)
+- **Build Command:** `npm run build`
+- **Start Command:** `npm run start`
+- **Output Directory:** `.next` *(default — do NOT change to `apps/admin/.next`!)*
 - **Domain:** `farmer.refixer.in` (`https://farmer.refixer.in`)
 - **API Base URL:** `https://farmer.refixer.in/api/v1`
 - **Health Check URL:** `https://farmer.refixer.in/api/v1/health`
 - **Port Handling:** Hostinger injects `PORT` automatically; `env.ts` binds `HOST=0.0.0.0` on `PORT` (fallback `8001`).
 
+### Runtime Packaging Details
+During `npm run build`, the root [`package.json`](../package.json) runs:
+1. `npm --prefix apps/admin install && npm --prefix apps/admin run build` → compiles Next.js to `apps/admin/.next`.
+2. `npm --prefix services/api-node install && npm --prefix services/api-node run build` → compiles Fastify TypeScript to `services/api-node/dist`.
+3. `node scripts/prepare-hostinger-output.mjs` → validates both build outputs and copies `apps/admin/.next` to `./.next` at the repository root so Hostinger's `.next` output-directory check succeeds without omitting `services/api-node/dist` or runtime `node_modules`.
+
 ---
 
 ## 3. Environment Variables in Hostinger
+
+See [`.env.hostinger.example`](../.env.hostinger.example) for the complete copy-paste template.
 
 ### Public Frontend Build-Time Variables (Inlined by `next build` — NEVER put secrets here)
 | Variable Name | Value / Purpose |
@@ -46,8 +55,6 @@
 
 ---
 
-## 4. Logs, Health Checks, Resource Requirements & Rollback
-- **Logs:** Pino JSON structured logs (`authorization`, `apikey`, `*.password`, `*.token` redacted).
+## 4. Health Checks & Rollback Strategy
 - **Health Check:** `GET https://farmer.refixer.in/api/v1/health` → `200 OK` (`status: "ok"`, `database: "configured"`, `supabase_auth: "configured"`).
-- **Resource Requirements:** ~180–300 MB RAM at runtime for one combined Node.js process; `npm run build` builds `apps/admin` and `services/api-node` sequentially.
-- **Rollback Strategy:** If the combined deployment encounters an issue, revert Hostinger's **Root Directory** back to `apps/admin` and redeploy the previous working commit; `apps/admin/package.json` and `services/api-node/package.json` remain independently buildable.
+- **Rollback Strategy:** If the combined deployment encounters an issue, revert Hostinger's **Root Directory** back to `apps/admin` (Output Directory `.next`) and redeploy the previous working commit; `apps/admin/package.json` and `services/api-node/package.json` remain independently buildable.
