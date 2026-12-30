@@ -137,6 +137,17 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof AppError) {
+      if (err.statusCode >= 500) {
+        req.log.error(
+          {
+            err_code: err.code,
+            err_message: err.message.slice(0, 300),
+            method: req.method,
+            url: req.url,
+          },
+          "Server AppError",
+        );
+      }
       return reply
         .code(err.statusCode)
         .send(formatErrorEnvelope(err.code, err.message, req.id, err.details));
@@ -163,6 +174,8 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
       {
         err_name: err instanceof Error ? err.name : "UnknownError",
         err_message: safeMsg.slice(0, 300),
+        method: req.method,
+        url: req.url,
       },
       "Unhandled error",
     );

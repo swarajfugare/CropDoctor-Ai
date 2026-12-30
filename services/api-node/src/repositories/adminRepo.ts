@@ -10,7 +10,13 @@ import {
   ScanReviewInput,
 } from "../schemas/api.js";
 import { StorageService } from "../services/storageService.js";
-import { ConflictError, NotFoundError, ValidationError } from "../utils/errors.js";
+import {
+  AppError,
+  ConflictError,
+  NotFoundError,
+  ServiceUnavailableError,
+  ValidationError,
+} from "../utils/errors.js";
 import { createUserSupabaseClient } from "./supabaseClient.js";
 
 const SIGNED_URL_EXPIRY_SECONDS = 900;
@@ -160,6 +166,25 @@ function normalizeSlug(raw: string): string {
   return slug;
 }
 
+function throwAdminDbError(
+  table: string,
+  operation: string,
+  error: { message: string; code?: string },
+): never {
+  const lower = error.message.toLowerCase();
+  if (lower.includes("fetch failed") || lower.includes("network")) {
+    throw new ServiceUnavailableError(
+      "SUPABASE_UNAVAILABLE",
+      `Database unavailable during ${operation} on ${table}.`,
+    );
+  }
+  throw new AppError(
+    500,
+    "ADMIN_DB_ERROR",
+    `Admin ${operation} on ${table} failed${error.code ? ` (${error.code})` : ""}`,
+  );
+}
+
 export class SupabaseAdminRepository implements AdminRepository {
   constructor(
     private readonly cfg: NodeApiConfig,
@@ -187,7 +212,7 @@ export class SupabaseAdminRepository implements AdminRepository {
       })
       .select("id, admin_id, action, target_type, target_id, metadata, created_at")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throwAdminDbError("admin_audit_log", "insert", error);
     return data as AuditLogItemResult;
   }
 
@@ -283,7 +308,7 @@ export class SupabaseAdminRepository implements AdminRepository {
     const { data, count, error } = await q
       .order("created_at", { ascending: false })
       .range(filters.offset, filters.offset + filters.limit - 1);
-    if (error) throw new Error(error.message);
+    if (error) throwAdminDbError("farms", "select", error);
 
     const rows = (data ?? []) as Array<{
       id: string;
@@ -402,7 +427,7 @@ export class SupabaseAdminRepository implements AdminRepository {
     const { data, count, error } = await q
       .order("created_at", { ascending: false })
       .range(filters.offset, filters.offset + filters.limit - 1);
-    if (error) throw new Error(error.message);
+    if (error) throwAdminDbError("farms", "select", error);
 
     const rows = (data ?? []) as Array<Record<string, unknown> & { id: string; owner_id: string }>;
     const items = await Promise.all(
@@ -443,7 +468,7 @@ export class SupabaseAdminRepository implements AdminRepository {
       .eq("id", farmId)
       .is("deleted_at", null)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwAdminDbError("farms", "select", error);
     if (!farm) return null;
 
     const [{ data: owner }, { data: plots }] = await Promise.all([
@@ -528,7 +553,7 @@ export class SupabaseAdminRepository implements AdminRepository {
     const { data, count, error } = await q
       .order("created_at", { ascending: false })
       .range(filters.offset, filters.offset + filters.limit - 1);
-    if (error) throw new Error(error.message);
+    if (error) throwAdminDbError("farms", "select", error);
 
     const rows = (data ?? []) as Array<
       Record<string, unknown> & { owner_id: string; farm_id: string; crop_id: string | null }

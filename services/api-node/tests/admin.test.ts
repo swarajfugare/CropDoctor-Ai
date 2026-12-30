@@ -836,4 +836,106 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
     expect(es256Res.statusCode).toBe(503);
     expect(es256Res.json().error.code).toBe("AUTH_NOT_CONFIGURED");
   });
+
+  it("enforces farmer 403 restrictions and safe 42501 DB error handling across dashboard endpoints", async () => {
+    const adminRepo = new MemAdminRepo();
+    const app = await buildApp({
+      config: loadConfig({ NODE_ENV: "test", SUPABASE_JWT_SECRET: JWT_SECRET }),
+      profileRepo: new MemProfileRepo(),
+      adminRepo,
+    });
+    const adminAuth = { authorization: `Bearer ${await signJwt(ADMIN_ID)}` };
+    const farmerAuth = { authorization: `Bearer ${await signJwt(FARMER_ID)}` };
+
+    for (const path of [
+      "/api/v1/admin/overview",
+      "/api/v1/admin/audit-logs",
+      "/api/v1/admin/farmers",
+      "/api/v1/admin/farms",
+      "/api/v1/admin/scans",
+    ]) {
+      expect((await app.inject({ method: "GET", url: path, headers: farmerAuth })).statusCode).toBe(403);
+      expect((await app.inject({ method: "GET", url: path, headers: adminAuth })).statusCode).toBe(200);
+    }
+
+    const permDeniedRepo: AdminRepository = {
+      ...adminRepo,
+      async listFarms() {
+        throw new AppError(500, "ADMIN_DB_ERROR", "Admin select on farms failed (42501)");
+      },
+      async getOverview() {
+        return adminRepo.getOverview("");
+      },
+      async listAuditLogs() {
+        return adminRepo.listAuditLogs("", 20);
+      },
+      async listFarmers(_t, f) {
+        return adminRepo.listFarmers(_t, f);
+      },
+      async getFarmerDetail() {
+        return null;
+      },
+      async getFarmDetail() {
+        return null;
+      },
+      async listScans(_t, f) {
+        return adminRepo.listScans(_t, f);
+      },
+      async getScanDetail() {
+        return null;
+      },
+      async reviewScan() {
+        return {};
+      },
+      async listDiseases(_t, f) {
+        return adminRepo.listDiseases(_t, f);
+      },
+      async createDisease() {
+        return {};
+      },
+      async getDiseaseDetail() {
+        return null;
+      },
+      async updateDisease() {
+        return {};
+      },
+      async listAdvisories(_t, f) {
+        return adminRepo.listAdvisories(_t, f);
+      },
+      async createAdvisory() {
+        return {};
+      },
+      async getAdvisoryDetail() {
+        return null;
+      },
+      async updateAdvisory() {
+        return {};
+      },
+      async listBlogs(_t, f) {
+        return adminRepo.listBlogs(_t, f);
+      },
+      async createBlog() {
+        return {};
+      },
+      async getBlogDetail() {
+        return null;
+      },
+      async updateBlog() {
+        return {};
+      },
+    };
+    const errApp = await buildApp({
+      config: loadConfig({ NODE_ENV: "test", SUPABASE_JWT_SECRET: JWT_SECRET }),
+      profileRepo: new MemProfileRepo(),
+      adminRepo: permDeniedRepo,
+    });
+    const farmsErr = await errApp.inject({
+      method: "GET",
+      url: "/api/v1/admin/farms?limit=20&offset=0",
+      headers: adminAuth,
+    });
+    expect(farmsErr.statusCode).toBe(500);
+    expect(farmsErr.json().error.code).toBe("ADMIN_DB_ERROR");
+    expect(farmsErr.json().error.message).toContain("42501");
+  });
 });
