@@ -117,7 +117,20 @@ const stagedPkg = {
 };
 fs.writeFileSync(path.join(outDir, "package.json"), JSON.stringify(stagedPkg, null, 2) + "\n");
 
-// 7. Validate final staged directory structure
+// 7. Validate final staged directory structure and root wrapper
+const requiredRootPaths = [
+  "server.js",
+  "services/api-node/dist/server.js",
+  "apps/admin/.next/BUILD_ID",
+];
+for (const rel of requiredRootPaths) {
+  const full = path.join(rootDir, rel);
+  if (!fs.existsSync(full)) {
+    console.error(`ERROR: Repository root missing required runtime path: ${rel}`);
+    process.exit(1);
+  }
+}
+
 const requiredOutputs = [
   "server.js",
   "package.json",

@@ -21,8 +21,8 @@ Convert the Hostinger application from the Next.js preset to **`Other`** so Host
 - **Build command:** `npm run build`
 - **Output directory:** `hostinger-output`
 - **Entry file (Hostinger startup file):** `server.js`
-  - Hostinger's LiteSpeed Node.js launcher (`lsnode.js`) looks for `server.js` at the root of the published `hostinger-output` directory (`nodejs/server.js`).
-  - `hostinger-output/server.js` is a lightweight CommonJS wrapper generated during `npm run build` that loads `services/api-node/dist/server.js` in the **same Node.js process**.
+  - Hostinger's LiteSpeed Node.js launcher (`lsnode.js`) looks for `nodejs/server.js` at the published root.
+  - Both repository-root [server.js](../server.js) and staged `hostinger-output/server.js` are provided as lightweight CommonJS wrappers generated/maintained for `npm run build` that load `services/api-node/dist/server.js` in the **same Node.js process** (whether Hostinger publishes `./` or `hostinger-output/` as `nodejs/`).
 - **Runtime environment:**
   - `SERVE_ADMIN_UI=true`
   - `NODE_ENV=production`
