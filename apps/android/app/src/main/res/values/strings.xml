@@ -205,4 +205,16 @@
     <string name="server_no_internet">NO_INTERNET</string>
     <string name="server_unreachable">BACKEND_UNREACHABLE</string>
     <string name="server_unhealthy">BACKEND_UNHEALTHY</string>
+    <string name="dashboard_scans">Scans</string>
+    <string name="quick_reports">Reports</string>
+    <string name="quick_diary">Diary</string>
+    <string name="quick_expenses">Expenses</string>
+    <string name="healthy_scans_label">Healthy Scans</string>
+    <string name="affected_scans_label">Needs Attention</string>
+    <string name="dashboard_advisories">Important Advisories</string>
+    <string name="dashboard_follow_ups">Upcoming Follow-ups</string>
+    <string name="dashboard_diary">Recent Farm Diary</string>
+    <string name="account_privacy_title">Account &amp; Security</string>
+    <string name="account_privacy_desc">Session tokens are encrypted on-device using Android Keystore.</string>
+    <string name="app_version_label">App Version</string>
 </resources>

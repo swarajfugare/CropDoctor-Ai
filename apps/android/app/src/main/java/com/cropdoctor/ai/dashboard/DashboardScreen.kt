@@ -21,11 +21,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Agriculture
+import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -55,21 +59,28 @@ import com.cropdoctor.ai.core.design.WarningAmber
 import com.cropdoctor.ai.core.network.BackendConnectionState
 import com.cropdoctor.ai.core.network.BackendHealthStatus
 import com.cropdoctor.ai.domain.model.Farm
+import com.cropdoctor.ai.domain.model.ScanReport
 import com.cropdoctor.ai.domain.model.SyncStatus
 import com.cropdoctor.ai.farm.FarmUiState
+import com.cropdoctor.ai.reports.Phase5UiState
+import com.cropdoctor.ai.scanner.ScanUiState
 import java.util.Calendar
 
 @Composable
 fun DashboardScreen(
     farmerName: String?,
     farmUiState: FarmUiState,
+    scanState: ScanUiState,
+    phase5State: Phase5UiState,
     isOnline: Boolean,
     healthStatus: BackendHealthStatus,
     onRetryHealth: () -> Unit,
     onAddFarm: () -> Unit,
     onOpenMyFarm: () -> Unit,
     onOpenScan: () -> Unit,
+    onOpenReports: () -> Unit,
     onOpenFarmDetail: (Farm) -> Unit,
+    onOpenScanDetail: (ScanReport) -> Unit,
 ) {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = when {
@@ -114,11 +125,13 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val totalScans = phase5State.overview?.totalScans ?: scanState.scans.size
                         StatTile(Icons.Rounded.Agriculture, "${farmUiState.farms.size}", stringResource(R.string.dashboard_farms), Modifier.weight(1f))
                         StatTile(Icons.Rounded.GridView, "${farmUiState.totalPlots}", stringResource(R.string.dashboard_plots), Modifier.weight(1f))
                         StatTile(Icons.Rounded.Eco, "${farmUiState.activeCrops}", stringResource(R.string.dashboard_active_crops), Modifier.weight(1f))
+                        StatTile(Icons.Rounded.CameraAlt, "$totalScans", stringResource(R.string.dashboard_scans), Modifier.weight(1f))
                     }
                 }
             }
@@ -159,7 +172,7 @@ fun DashboardScreen(
             }
         }
 
-        // Quick Actions
+        // Quick Actions (Farmer Workflows)
         item {
             Text(stringResource(R.string.quick_actions), style = MaterialTheme.typography.titleLarge)
             Spacer(modifier = Modifier.height(10.dp))
@@ -168,38 +181,47 @@ fun DashboardScreen(
                 QuickActionCard(Icons.Rounded.Agriculture, stringResource(R.string.my_farm), onOpenMyFarm, Modifier.weight(1f))
                 QuickActionCard(Icons.Rounded.CameraAlt, stringResource(R.string.scan_crop_upcoming), onOpenScan, Modifier.weight(1f))
             }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickActionCard(Icons.Rounded.Assessment, stringResource(R.string.quick_reports), onOpenReports, Modifier.weight(1f))
+                QuickActionCard(Icons.Rounded.Book, stringResource(R.string.quick_diary), onOpenReports, Modifier.weight(1f))
+                QuickActionCard(Icons.Rounded.CurrencyRupee, stringResource(R.string.quick_expenses), onOpenReports, Modifier.weight(1f))
+            }
         }
 
-        // Weather honest placeholder
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(LeafTint),
-                        contentAlignment = Alignment.Center,
+        // Healthy & Affected Scan Summary (computed strictly from actual scans)
+        if (scanState.scans.isNotEmpty()) {
+            item {
+                val healthyCount = scanState.scans.count { it.predictedIssue.contains("healthy", ignoreCase = true) }
+                val affectedCount = scanState.scans.size - healthyCount
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
                     ) {
-                        Icon(Icons.Rounded.Cloud, contentDescription = null, tint = GreenPrimary)
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(stringResource(R.string.healthy_scans_label), style = MaterialTheme.typography.labelMedium)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("$healthyCount", style = MaterialTheme.typography.titleLarge, color = GreenPrimary, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(stringResource(R.string.weather_title), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.weather_coming_soon), style = MaterialTheme.typography.bodyMedium)
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(stringResource(R.string.affected_scans_label), style = MaterialTheme.typography.labelMedium)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("$affectedCount", style = MaterialTheme.typography.titleLarge, color = WarningAmber, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
         }
 
-        // Recent Scans honest note
+        // Real Recent Scans
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -208,8 +230,99 @@ fun DashboardScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.recent_scans), style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(stringResource(R.string.no_scans_yet), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (scanState.scans.isEmpty()) {
+                        Text(stringResource(R.string.no_scans_yet), style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        scanState.scans.take(3).forEach { scan ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenScanDetail(scan) }
+                                    .padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(scan.predictedIssue, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(scan.cropName ?: "—", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                scan.confidence?.let { conf ->
+                                    Text("${(conf * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = GreenPrimary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Upcoming Follow-up Reminders (real records)
+        val pendingFollowUps = phase5State.followUps.filter { !it.observedStatus.equals("resolved", ignoreCase = true) }
+        if (pendingFollowUps.isNotEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenReports() },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.dashboard_follow_ups), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        pendingFollowUps.take(2).forEach { fu ->
+                            Text("• ${fu.observedStatus}: ${fu.notes ?: fu.createdAt.take(10)}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Important Published Advisories
+        if (phase5State.advisories.isNotEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenReports() },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.TipsAndUpdates, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.dashboard_advisories), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        phase5State.advisories.take(2).forEach { adv ->
+                            Text("• ${adv.title} (${adv.cropName})", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Recent Farming Diary Activities
+        if (phase5State.diaryEntries.isNotEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenReports() },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Book, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.dashboard_diary), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        phase5State.diaryEntries.take(2).forEach { entry ->
+                            Text("• ${entry.activityType} (${entry.activityDate})", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
             }
         }

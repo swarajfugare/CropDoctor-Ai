@@ -192,4 +192,16 @@
     <string name="server_no_internet">इंटरनेट नाही</string>
     <string name="server_unreachable">सर्व्हर उपलब्ध नाही</string>
     <string name="server_unhealthy">सर्व्हर अस्वस्थ</string>
+    <string name="dashboard_scans">स्कॅन</string>
+    <string name="quick_reports">अहवाल</string>
+    <string name="quick_diary">दैनंदिनी</string>
+    <string name="quick_expenses">खर्च</string>
+    <string name="healthy_scans_label">निरोगी स्कॅन</string>
+    <string name="affected_scans_label">लक्ष द्या</string>
+    <string name="dashboard_advisories">महत्त्वाचा सल्ला</string>
+    <string name="dashboard_follow_ups">पुढील फॉलो-अप</string>
+    <string name="dashboard_diary">अलीकडील शेती दैनंदिनी</string>
+    <string name="account_privacy_title">खाते आणि सुरक्षा</string>
+    <string name="account_privacy_desc">सेशन टोकन Android Keystore द्वारे डिव्हाइसवर एन्क्रिप्ट केले जातात.</string>
+    <string name="app_version_label">अॅप आवृत्ती</string>
 </resources>
