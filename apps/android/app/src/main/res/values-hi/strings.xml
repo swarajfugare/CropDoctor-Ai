@@ -204,4 +204,13 @@
     <string name="account_privacy_title">खाता और सुरक्षा</string>
     <string name="account_privacy_desc">सत्र टोकन Android Keystore से डिवाइस पर एन्क्रिप्ट किए जाते हैं।</string>
     <string name="app_version_label">ऐप संस्करण</string>
+    <string name="search_farms_hint">नाम या गाँव से खेत खोजें</string>
+    <string name="search_crops_hint">नाम या किस्म से फसल खोजें</string>
+    <string name="filter_all_status">सभी</string>
+    <string name="no_matching_results">कोई मेल खाने वाला रिकॉर्ड नहीं मिला।</string>
+    <string name="crop_details_title">फसल विवरण</string>
+    <string name="parent_farm_label">खेत</string>
+    <string name="parent_plot_label">प्लॉट</string>
+    <string name="total_plots_label">कुल प्लॉट</string>
+    <string name="total_crops_label">कुल फसलें</string>
 </resources>

@@ -89,8 +89,17 @@ class FarmViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             when (val res = farmRepository.refreshPlots(farmId)) {
-                is ApiResult.Success -> _uiState.update {
-                    it.copy(isLoading = false, plots = res.data)
+                is ApiResult.Success -> {
+                    val ownerId = _uiState.value.selectedFarm?.ownerId
+                    val summary = ownerId?.let { farmRepository.getCachedSummary(it) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            plots = res.data,
+                            totalPlots = summary?.second ?: it.totalPlots,
+                            activeCrops = summary?.third ?: it.activeCrops,
+                        )
+                    }
                 }
                 is ApiResult.Error -> handleError(res)
             }
@@ -106,8 +115,17 @@ class FarmViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             when (val res = farmRepository.refreshCrops(plotId)) {
-                is ApiResult.Success -> _uiState.update {
-                    it.copy(isLoading = false, crops = res.data)
+                is ApiResult.Success -> {
+                    val ownerId = _uiState.value.selectedFarm?.ownerId ?: _uiState.value.selectedPlot?.ownerId
+                    val summary = ownerId?.let { farmRepository.getCachedSummary(it) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            crops = res.data,
+                            totalPlots = summary?.second ?: it.totalPlots,
+                            activeCrops = summary?.third ?: it.activeCrops,
+                        )
+                    }
                 }
                 is ApiResult.Error -> handleError(res)
             }

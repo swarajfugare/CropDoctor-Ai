@@ -204,4 +204,13 @@
     <string name="account_privacy_title">खाते आणि सुरक्षा</string>
     <string name="account_privacy_desc">सेशन टोकन Android Keystore द्वारे डिव्हाइसवर एन्क्रिप्ट केले जातात.</string>
     <string name="app_version_label">अॅप आवृत्ती</string>
+    <string name="search_farms_hint">नाव किंवा गावानुसार शेत शोधा</string>
+    <string name="search_crops_hint">नाव किंवा वाणानुसार पीक शोधा</string>
+    <string name="filter_all_status">सर्व</string>
+    <string name="no_matching_results">जुळणारी नोंद सापडली नाही.</string>
+    <string name="crop_details_title">पिकाचा तपशील</string>
+    <string name="parent_farm_label">शेत</string>
+    <string name="parent_plot_label">प्लॉट</string>
+    <string name="total_plots_label">एकूण प्लॉट</string>
+    <string name="total_crops_label">एकूण पिके</string>
 </resources>

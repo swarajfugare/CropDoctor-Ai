@@ -2,6 +2,7 @@ package com.cropdoctor.ai.farm
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -84,6 +86,18 @@ fun FarmListScreen(
     var editingFarm by remember { mutableStateOf<Farm?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var deletingFarm by remember { mutableStateOf<Farm?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    val filteredFarms = remember(uiState.farms, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) uiState.farms
+        else uiState.farms.filter { f ->
+            f.name.lowercase().contains(q) ||
+                (f.village?.lowercase()?.contains(q) == true) ||
+                (f.district?.lowercase()?.contains(q) == true) ||
+                (f.state?.lowercase()?.contains(q) == true)
+        }
+    }
 
     Scaffold(
         containerColor = BackgroundSoft,
@@ -126,6 +140,20 @@ fun FarmListScreen(
                     item { SuccessBanner(uiState.successMessage) }
                 }
 
+                if (uiState.farms.isNotEmpty()) {
+                    item {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text(stringResource(R.string.search_farms_hint)) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                    }
+                }
+
                 if (uiState.farms.isEmpty()) {
                     item {
                         EmptyStateCard(
@@ -136,8 +164,12 @@ fun FarmListScreen(
                             onAction = { showAddDialog = true },
                         )
                     }
+                } else if (filteredFarms.isEmpty()) {
+                    item {
+                        Text(stringResource(R.string.no_matching_results), style = MaterialTheme.typography.bodyMedium)
+                    }
                 } else {
-                    items(uiState.farms, key = { it.id }) { farm ->
+                    items(filteredFarms, key = { it.id }) { farm ->
                         FarmCard(
                             farm = farm,
                             onClick = { onFarmClick(farm) },
@@ -292,6 +324,7 @@ fun FarmDetailScreen(
                             if (loc.isNotBlank()) Text(loc, style = MaterialTheme.typography.bodyLarge)
                             if (farm.area != null) Text("${stringResource(R.string.area)}: ${farm.area} ${farm.areaUnit}", style = MaterialTheme.typography.bodyMedium)
                             if (!farm.approximateLocation.isNullOrBlank()) Text(farm.approximateLocation, style = MaterialTheme.typography.bodyMedium)
+                            Text("${stringResource(R.string.total_plots_label)}: ${uiState.plots.size}", style = MaterialTheme.typography.labelLarge, color = GreenPrimary)
                         }
                     }
                 }
@@ -396,6 +429,20 @@ fun PlotDetailScreen(
     var showAddCrop by remember { mutableStateOf(false) }
     var editingCrop by remember { mutableStateOf<Crop?>(null) }
     var deletingCrop by remember { mutableStateOf<Crop?>(null) }
+    var viewingCrop by remember { mutableStateOf<Crop?>(null) }
+    var cropSearch by rememberSaveable { mutableStateOf("") }
+    var statusFilter by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val filteredCrops = remember(uiState.crops, cropSearch, statusFilter) {
+        val q = cropSearch.trim().lowercase()
+        uiState.crops.filter { c ->
+            val matchesQuery = q.isEmpty() ||
+                c.cropName.lowercase().contains(q) ||
+                (c.variety?.lowercase()?.contains(q) == true)
+            val matchesStatus = statusFilter == null || c.status.equals(statusFilter, ignoreCase = true)
+            matchesQuery && matchesStatus
+        }
+    }
 
     Scaffold(
         containerColor = BackgroundSoft,
@@ -427,7 +474,58 @@ fun PlotDetailScreen(
             if (uiState.errorMessage != null) item { ErrorBanner(uiState.errorMessage) }
             if (uiState.successMessage != null) item { SuccessBanner(uiState.successMessage) }
 
+            if (plot != null) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val meta = listOfNotNull(
+                                plot.area?.let { "${stringResource(R.string.area)}: $it ${plot.areaUnit}" },
+                                plot.soilType?.let { "${stringResource(R.string.soil_type)}: $it" },
+                                plot.irrigationType?.let { "${stringResource(R.string.irrigation_type)}: $it" },
+                            ).joinToString(" • ")
+                            if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium)
+                            Text("${stringResource(R.string.total_crops_label)}: ${uiState.crops.size}", style = MaterialTheme.typography.labelLarge, color = GreenPrimary)
+                        }
+                    }
+                }
+            }
             item { Text(stringResource(R.string.crops_title), style = MaterialTheme.typography.titleLarge) }
+            if (uiState.crops.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = cropSearch,
+                            onValueChange = { cropSearch = it },
+                            placeholder = { Text(stringResource(R.string.search_crops_hint)) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(
+                                selected = statusFilter == null,
+                                onClick = { statusFilter = null },
+                                label = { Text(stringResource(R.string.filter_all_status)) },
+                            )
+                            CROP_STATUSES.forEach { st ->
+                                FilterChip(
+                                    selected = statusFilter == st,
+                                    onClick = { statusFilter = if (statusFilter == st) null else st },
+                                    label = { Text(st) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             if (uiState.isLoading && uiState.crops.isEmpty()) {
                 item { LoadingStateView(modifier = Modifier.height(160.dp)) }
             } else if (uiState.crops.isEmpty()) {
@@ -440,10 +538,16 @@ fun PlotDetailScreen(
                         onAction = { showAddCrop = true },
                     )
                 }
+            } else if (filteredCrops.isEmpty()) {
+                item {
+                    Text(stringResource(R.string.no_matching_results), style = MaterialTheme.typography.bodyMedium)
+                }
             } else {
-                items(uiState.crops, key = { it.id }) { crop ->
+                items(filteredCrops, key = { it.id }) { crop ->
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewingCrop = crop },
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
                     ) {
@@ -515,6 +619,33 @@ fun PlotDetailScreen(
                 deletingCrop = null
             },
             onDismiss = { deletingCrop = null },
+        )
+    }
+
+    viewingCrop?.let { target ->
+        AlertDialog(
+            onDismissRequest = { viewingCrop = null },
+            title = { Text(stringResource(R.string.crop_details_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${stringResource(R.string.crop_name)}: ${target.cropName}", style = MaterialTheme.typography.bodyLarge)
+                    uiState.selectedFarm?.let { f ->
+                        Text("${stringResource(R.string.parent_farm_label)}: ${f.name}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    plot?.let { p ->
+                        Text("${stringResource(R.string.parent_plot_label)}: ${p.name}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    target.variety?.let { Text("${stringResource(R.string.variety)}: $it", style = MaterialTheme.typography.bodyMedium) }
+                    target.sowingDate?.let { Text("${stringResource(R.string.sowing_date)}: $it", style = MaterialTheme.typography.bodyMedium) }
+                    target.currentStage?.let { Text("${stringResource(R.string.crop_stage)}: $it", style = MaterialTheme.typography.bodyMedium) }
+                    Text("${stringResource(R.string.crop_status)}: ${target.status}", style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = {
+                Button(onClick = { viewingCrop = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 }

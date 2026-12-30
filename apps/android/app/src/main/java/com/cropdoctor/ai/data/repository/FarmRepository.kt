@@ -70,6 +70,21 @@ class OfflineFirstFarmRepository(
             val remote = api.listFarms()
             farmDao.clearSyncedForOwner(ownerId)
             farmDao.upsertAll(remote.map { it.toEntity() })
+            // Best-effort refresh of child plots & crops so Dashboard summary counts are accurate.
+            for (farm in remote) {
+                runCatching {
+                    val plots = api.listPlots(farm.id)
+                    plotDao.clearSyncedForFarm(farm.id)
+                    plotDao.upsertAll(plots.map { it.toEntity() })
+                    for (plot in plots) {
+                        runCatching {
+                            val crops = api.listCrops(plot.id)
+                            cropDao.clearSyncedForPlot(plot.id)
+                            cropDao.upsertAll(crops.map { it.toEntity() })
+                        }
+                    }
+                }
+            }
             ApiResult.Success(remote.map { it.toDomain() })
         } catch (t: Throwable) {
             val err = ErrorParser.fromThrowable(t)

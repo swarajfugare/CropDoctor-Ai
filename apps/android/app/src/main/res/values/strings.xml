@@ -217,4 +217,13 @@
     <string name="account_privacy_title">Account &amp; Security</string>
     <string name="account_privacy_desc">Session tokens are encrypted on-device using Android Keystore.</string>
     <string name="app_version_label">App Version</string>
+    <string name="search_farms_hint">Search farms by name or village</string>
+    <string name="search_crops_hint">Search crops by name or variety</string>
+    <string name="filter_all_status">All</string>
+    <string name="no_matching_results">No matching records found.</string>
+    <string name="crop_details_title">Crop Details</string>
+    <string name="parent_farm_label">Farm</string>
+    <string name="parent_plot_label">Plot</string>
+    <string name="total_plots_label">Total Plots</string>
+    <string name="total_crops_label">Total Crops</string>
 </resources>
