@@ -74,3 +74,12 @@ See [`.env.hostinger.example`](../.env.hostinger.example) for the complete copy-
   - Verify **Output directory** is `hostinger-output` and **Entry file** is `server.js` (Hostinger's `lsnode.js` requires `nodejs/server.js` at the published root; `hostinger-output/server.js` internally loads `services/api-node/dist/server.js`).
   - Verify `CORS_ALLOWED_ORIGINS` is explicitly set to `https://farmer.refixer.in` when `NODE_ENV=production` (without it, `env.ts` rejects the localhost fallback and exits on startup).
   - Verify `SERVE_ADMIN_UI=true` is set in Hostinger's environment variables so Fastify initializes `nextBridge.ts`.
+
+---
+
+## 5. Production Backup & Recovery Checklist
+- **Supabase Database Backups:** Verify daily automated backups in Supabase Dashboard → *Database → Backups* (or take a logical `pg_dump --schema=public` snapshot before any future schema migration). Never run destructive restore tests against the live production database.
+- **Supabase Storage (`crop-scans-private`):** Database backups do **not** back up object files in `crop-scans-private`. Retain `scan_reports.image_path` references and schedule periodic object sync/export if long-term image retention is required.
+- **Environment Variable Backup:** Store an encrypted offline copy of all Hostinger runtime and build-time env vars (`SUPABASE_*`, `GEMINI_API_KEY`, `CORS_ALLOWED_ORIGINS`, `SMTP_*`) in a password manager — never commit `.env` or `.env.local` to Git.
+- **Hostinger Deployment Rollback:** In Hostinger → *Deployments*, redeploy the previous known-good commit from `swarajfugare/CropDoctor-Ai` (`main`) or revert the commit in Git (`git revert <sha> && git push origin main`).
+- **Git Commit Recovery:** All production releases are tagged on `main` (`a339f03` and subsequent commits); use `git log --oneline` and `git checkout <sha>` to inspect or restore any prior release state.
