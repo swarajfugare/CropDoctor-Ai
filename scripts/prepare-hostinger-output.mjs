@@ -2,19 +2,108 @@ import fs from "node:fs";
 import path from "node:path";
 
 const rootDir = process.cwd();
-const adminNextDir = path.join(rootDir, "apps", "admin", ".next");
-const rootNextDir = path.join(rootDir, ".next");
-const serverEntry = path.join(rootDir, "services", "api-node", "dist", "server.js");
+const outDir = path.join(rootDir, "hostinger-output");
+const adminSrcDir = path.join(rootDir, "apps", "admin");
+const apiSrcDir = path.join(rootDir, "services", "api-node");
 
-if (!fs.existsSync(adminNextDir)) {
-  console.error("ERROR: Expected Next.js build output missing at apps/admin/.next");
-  process.exit(1);
-}
-if (!fs.existsSync(serverEntry)) {
-  console.error("ERROR: Expected Fastify build output missing at services/api-node/dist/server.js");
-  process.exit(1);
+const PRUNE_DEV_PACKAGES = new Set([
+  "typescript",
+  "eslint",
+  "@eslint",
+  "@typescript-eslint",
+  "vitest",
+  "@vitest",
+  "tsx",
+  "@types",
+]);
+
+function copyFiltered(src, dest, isNodeModules = false) {
+  fs.cpSync(src, dest, {
+    recursive: true,
+    dereference: true,
+    filter: (itemPath) => {
+      const base = path.basename(itemPath);
+      if (base === ".git" || base.startsWith(".env")) return false;
+      if (base === ".cache" || base === "cache") return false;
+      if (base.endsWith(".map")) return false;
+      if (isNodeModules) {
+        const rel = path.relative(src, itemPath);
+        const topSegment = rel.split(path.sep)[0];
+        if (topSegment && PRUNE_DEV_PACKAGES.has(topSegment)) return false;
+      }
+      return true;
+    },
+  });
 }
 
-fs.rmSync(rootNextDir, { recursive: true, force: true });
-fs.cpSync(adminNextDir, rootNextDir, { recursive: true });
-console.log("Prepared root .next output directory for Hostinger (preserving apps/admin/.next and services/api-node/dist).");
+// 1. Clean only generated hostinger-output (and legacy root .next if present)
+fs.rmSync(outDir, { recursive: true, force: true });
+fs.rmSync(path.join(rootDir, ".next"), { recursive: true, force: true });
+
+// 2. Verify build outputs exist before staging
+const requiredInputs = [
+  path.join(apiSrcDir, "dist", "server.js"),
+  path.join(apiSrcDir, "node_modules"),
+  path.join(apiSrcDir, "package.json"),
+  path.join(adminSrcDir, ".next"),
+  path.join(adminSrcDir, "node_modules"),
+  path.join(adminSrcDir, "package.json"),
+];
+for (const p of requiredInputs) {
+  if (!fs.existsSync(p)) {
+    console.error(`ERROR: Required build artifact missing: ${path.relative(rootDir, p)}`);
+    process.exit(1);
+  }
+}
+
+// 3. Stage Fastify API runtime
+const outApiDir = path.join(outDir, "services", "api-node");
+fs.mkdirSync(outApiDir, { recursive: true });
+fs.copyFileSync(path.join(apiSrcDir, "package.json"), path.join(outApiDir, "package.json"));
+copyFiltered(path.join(apiSrcDir, "dist"), path.join(outApiDir, "dist"));
+copyFiltered(path.join(apiSrcDir, "node_modules"), path.join(outApiDir, "node_modules"), true);
+
+// 4. Stage Next.js Admin runtime
+const outAdminDir = path.join(outDir, "apps", "admin");
+fs.mkdirSync(outAdminDir, { recursive: true });
+fs.copyFileSync(path.join(adminSrcDir, "package.json"), path.join(outAdminDir, "package.json"));
+if (fs.existsSync(path.join(adminSrcDir, "next.config.ts"))) {
+  fs.copyFileSync(path.join(adminSrcDir, "next.config.ts"), path.join(outAdminDir, "next.config.ts"));
+}
+if (fs.existsSync(path.join(adminSrcDir, "public"))) {
+  copyFiltered(path.join(adminSrcDir, "public"), path.join(outAdminDir, "public"));
+}
+copyFiltered(path.join(adminSrcDir, ".next"), path.join(outAdminDir, ".next"));
+copyFiltered(path.join(adminSrcDir, "node_modules"), path.join(outAdminDir, "node_modules"), true);
+
+// 5. Write staged root package.json
+const stagedPkg = {
+  name: "cropdoctor-ai-hostinger-runtime",
+  version: "1.0.0",
+  private: true,
+  engines: { node: ">=20.0.0" },
+  scripts: {
+    start: "SERVE_ADMIN_UI=true node services/api-node/dist/server.js",
+  },
+};
+fs.writeFileSync(path.join(outDir, "package.json"), JSON.stringify(stagedPkg, null, 2) + "\n");
+
+// 6. Validate final staged directory structure
+const requiredOutputs = [
+  "package.json",
+  "services/api-node/package.json",
+  "services/api-node/dist/server.js",
+  "services/api-node/node_modules",
+  "apps/admin/package.json",
+  "apps/admin/.next",
+  "apps/admin/node_modules",
+];
+for (const rel of requiredOutputs) {
+  const full = path.join(outDir, rel);
+  if (!fs.existsSync(full)) {
+    console.error(`ERROR: Staged output missing required path: hostinger-output/${rel}`);
+    process.exit(1);
+  }
+}
+
+console.log("Successfully staged complete runtime into hostinger-output/ for custom Node.js deployment.");

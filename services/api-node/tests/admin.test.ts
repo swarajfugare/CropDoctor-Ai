@@ -39,6 +39,7 @@ async function signJwt(sub: string) {
 class MemProfileRepo implements ProfileRepository {
   async getById(userId: string): Promise<ProfileRecord | null> {
     const now = new Date().toISOString();
+    if (userId === "00000000-0000-4000-8000-000000000000") return null;
     if (userId === ADMIN_ID) {
       return {
         id: userId,
@@ -502,6 +503,9 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
     const auth = { authorization: `Bearer ${tokAdmin}` };
 
     expect((await app.inject({ method: "GET", url: "/api/v1/admin/me", headers: auth })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/api/v1/admin/me", headers: { authorization: "Bearer invalid.jwt.token" } })).statusCode).toBe(401);
+    const tokMissing = await signJwt("00000000-0000-4000-8000-000000000000");
+    expect((await app.inject({ method: "GET", url: "/api/v1/admin/me", headers: { authorization: `Bearer ${tokMissing}` } })).statusCode).toBe(404);
     expect((await app.inject({ method: "GET", url: "/api/v1/admin/overview", headers: auth })).statusCode).toBe(200);
     expect((await app.inject({ method: "GET", url: "/api/v1/admin/farmers", headers: auth })).statusCode).toBe(200);
     expect((await app.inject({ method: "GET", url: `/api/v1/admin/farmers/${FARMER_ID}`, headers: auth })).statusCode).toBe(200);

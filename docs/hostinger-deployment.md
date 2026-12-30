@@ -1,4 +1,4 @@
-# CropDoctor AI — Hostinger Single-Server Deployment Guide
+# CropDoctor AI — Hostinger Custom Node.js Deployment Guide
 
 ## 1. Combined Single-Process Architecture (`Fastify 5 + Next.js 15`)
 - **Primary Process:** `services/api-node/dist/server.js` (`SERVE_ADMIN_UI=true`)
@@ -9,24 +9,29 @@
 
 ---
 
-## 2. Exact Hostinger Settings (Combined Deployment)
+## 2. Exact Hostinger Settings (Custom Node.js `"Other"` Application)
+Convert the Hostinger application from the Next.js preset to **`Other`** so Hostinger executes our Fastify entry file instead of generating its own Next.js server wrapper:
+
+- **Application type:** `Other`
 - **GitHub Repository:** `swarajfugare/CropDoctor-Ai`
 - **Branch:** `main`
-- **Root Directory:** `.` *(repository root)*
-- **Node.js Version:** `20 LTS` or `22 LTS` (`22.x` recommended)
-- **Build Command:** `npm run build`
-- **Start Command:** `npm run start`
-- **Output Directory:** `.next` *(default — do NOT change to `apps/admin/.next`!)*
+- **Root:** `./`
+- **Node:** `22.x`
+- **Package manager:** `npm`
+- **Build command:** `npm run build`
+- **Output directory:** `hostinger-output`
+- **Entry file:** `services/api-node/dist/server.js`
+- **Runtime environment:**
+  - `SERVE_ADMIN_UI=true`
+  - `NODE_ENV=production`
 - **Domain:** `farmer.refixer.in` (`https://farmer.refixer.in`)
 - **API Base URL:** `https://farmer.refixer.in/api/v1`
 - **Health Check URL:** `https://farmer.refixer.in/api/v1/health`
-- **Port Handling:** Hostinger injects `PORT` automatically; `env.ts` binds `HOST=0.0.0.0` on `PORT` (fallback `8001`).
 
-### Runtime Packaging Details
-During `npm run build`, the root [`package.json`](../package.json) runs:
-1. `npm --prefix apps/admin install && npm --prefix apps/admin run build` → compiles Next.js to `apps/admin/.next`.
-2. `npm --prefix services/api-node install && npm --prefix services/api-node run build` → compiles Fastify TypeScript to `services/api-node/dist`.
-3. `node scripts/prepare-hostinger-output.mjs` → validates both build outputs and copies `apps/admin/.next` to `./.next` at the repository root so Hostinger's `.next` output-directory check succeeds without omitting `services/api-node/dist` or runtime `node_modules`.
+### Port Handling & Runtime Path Resolution
+- Hostinger injects `PORT` dynamically; `services/api-node/src/config/env.ts` binds `HOST=0.0.0.0` on `process.env.PORT` (fallback `8001`). Never hardcodes port `3000`.
+- Inside `hostinger-output/`, `services/api-node/dist/config/env.js` resolves `adminDir` relatively (`../../../../apps/admin` → `hostinger-output/apps/admin`), and `nextBridge.js` loads `next` from `hostinger-output/apps/admin/node_modules`.
+- `scripts/prepare-hostinger-output.mjs` prunes dev-only packages (`typescript`, `eslint`, `vitest`, `tsx`, `@types`), `.env*`, `.git`, `.cache`, and `*.map` files before validating all required runtime paths.
 
 ---
 
@@ -45,6 +50,7 @@ See [`.env.hostinger.example`](../.env.hostinger.example) for the complete copy-
 | Variable Name | Required? | Purpose |
 |---|---|---|
 | `NODE_ENV` | **Yes** | `production` (enforces HTTPS CORS validation) |
+| `SERVE_ADMIN_UI` | **Yes** | `true` (enables Next.js Admin serving inside Fastify) |
 | `SUPABASE_URL` | **Yes** | Supabase Project URL |
 | `SUPABASE_ANON_KEY` | **Yes** | User-scoped RLS DB queries & public reads |
 | `SUPABASE_JWT_SECRET` | **Yes** | Local `HS256` JWT verification |
@@ -55,6 +61,10 @@ See [`.env.hostinger.example`](../.env.hostinger.example) for the complete copy-
 
 ---
 
-## 4. Health Checks & Rollback Strategy
-- **Health Check:** `GET https://farmer.refixer.in/api/v1/health` → `200 OK` (`status: "ok"`, `database: "configured"`, `supabase_auth: "configured"`).
-- **Rollback Strategy:** If the combined deployment encounters an issue, revert Hostinger's **Root Directory** back to `apps/admin` (Output Directory `.next`) and redeploy the previous working commit; `apps/admin/package.json` and `services/api-node/package.json` remain independently buildable.
+## 4. Deployment Verification & Rollback
+- **Post-Deploy Verification:**
+  1. `GET https://farmer.refixer.in/api/v1/health` → `200 OK` (`status: "ok"`, `database: "configured"`, `supabase_auth: "configured"`).
+  2. `GET https://farmer.refixer.in/login` → `200 OK` (Admin login UI).
+  3. `GET https://farmer.refixer.in/api/v1/admin/me` (no token) → `401`.
+  4. Sign in with your Super Admin account at `https://farmer.refixer.in/login` and verify Dashboard loads.
+- **Rollback Strategy:** Revert Hostinger's application type back to Next.js (`Root Directory: apps/admin`, `Output Directory: .next`) and redeploy the previous working commit; `apps/admin` and `services/api-node` remain independently buildable.

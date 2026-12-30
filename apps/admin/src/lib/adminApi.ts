@@ -67,17 +67,35 @@ export async function signInAsAdmin(email: string, password: string): Promise<Ad
     throw new Error("Authentication response missing access token.");
   }
 
-  // Server-side authorization check: ordinary farmers are rejected with 403.
-  const meRes = await fetch(`${API_BASE_URL}/admin/me`, {
-    headers: { Authorization: `Bearer ${authJson.access_token}` },
-  });
+  // Server-side authorization check: ordinary farmers and inactive admins are rejected with 403.
+  let meRes: Response;
+  try {
+    meRes = await fetch(`${API_BASE_URL}/admin/me`, {
+      headers: { Authorization: `Bearer ${authJson.access_token}` },
+    });
+  } catch {
+    setStoredToken(null);
+    throw new Error("Unable to reach the admin API server. Check API availability and CORS.");
+  }
   if (!meRes.ok) {
     setStoredToken(null);
-    throw new Error(
-      meRes.status === 403
-        ? "Access denied. This account does not have Super Admin privileges."
-        : "Unable to verify Super Admin authorization.",
-    );
+    let detail = "";
+    try {
+      const errJson = (await meRes.json()) as { error?: { message?: string } };
+      detail = errJson?.error?.message ?? "";
+    } catch {
+      detail = "";
+    }
+    if (meRes.status === 401) {
+      throw new Error(detail || "Session token rejected by backend API (401).");
+    }
+    if (meRes.status === 403) {
+      throw new Error(detail || "Access denied. This account does not have Super Admin privileges.");
+    }
+    if (meRes.status === 404) {
+      throw new Error("Super Admin profile not found (404).");
+    }
+    throw new Error(detail || `Unable to verify Super Admin authorization (${meRes.status}).`);
   }
   setStoredToken(authJson.access_token);
   return (await meRes.json()) as AdminMe;
