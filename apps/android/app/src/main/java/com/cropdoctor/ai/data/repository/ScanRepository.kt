@@ -1,0 +1,232 @@
+package com.cropdoctor.ai.data.repository
+
+import android.content.Context
+import android.net.Uri
+import com.cropdoctor.ai.core.network.ApiResult
+import com.cropdoctor.ai.core.network.ErrorParser
+import com.cropdoctor.ai.data.local.SyncQueueDao
+import com.cropdoctor.ai.data.local.SyncQueueEntity
+import com.cropdoctor.ai.data.remote.CropDoctorApi
+import com.cropdoctor.ai.data.remote.ScanFeedbackRequest
+import com.cropdoctor.ai.data.remote.ScanReportDto
+import com.cropdoctor.ai.domain.model.DiseaseAdvisory
+import com.cropdoctor.ai.domain.model.ImageQuality
+import com.cropdoctor.ai.domain.model.ScanReport
+import com.cropdoctor.ai.offline.SyncWorker
+import com.google.gson.Gson
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+
+interface ScanRepository {
+    suspend fun analyzeScan(
+        imageUri: Uri,
+        farmId: String,
+        plotId: String?,
+        cropId: String?,
+        farmerNotes: String?,
+        language: String,
+        isOnline: Boolean,
+    ): ApiResult<ScanReport>
+
+    suspend fun queueOfflineScan(
+        imageUri: Uri,
+        farmId: String,
+        plotId: String?,
+        cropId: String?,
+        farmerNotes: String?,
+        language: String,
+    ): String
+
+    suspend fun listScans(
+        farmId: String? = null,
+        plotId: String? = null,
+        cropId: String? = null,
+        language: String = "en",
+    ): ApiResult<List<ScanReport>>
+
+    suspend fun getScan(scanId: String, language: String = "en"): ApiResult<ScanReport>
+
+    suspend fun submitFeedback(scanId: String, feedbackType: String, comment: String?): ApiResult<Unit>
+}
+
+class DefaultScanRepository(
+    private val context: Context,
+    private val api: CropDoctorApi,
+    private val syncQueueDao: SyncQueueDao,
+) : ScanRepository {
+    private val gson = Gson()
+
+    override suspend fun analyzeScan(
+        imageUri: Uri,
+        farmId: String,
+        plotId: String?,
+        cropId: String?,
+        farmerNotes: String?,
+        language: String,
+        isOnline: Boolean,
+    ): ApiResult<ScanReport> {
+        if (!isOnline) {
+            queueOfflineScan(imageUri, farmId, plotId, cropId, farmerNotes, language)
+            return ApiResult.Error(
+                message = "Saved offline — waiting to upload. AI screening requires internet.",
+                isNetworkError = true,
+            )
+        }
+
+        return try {
+            val mimeType = context.contentResolver.getType(imageUri) ?: "image/jpeg"
+            val bytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
+                ?: return ApiResult.Error("Unable to read selected image.")
+            val fileBody = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
+            val ext = when {
+                mimeType.contains("png") -> "png"
+                mimeType.contains("webp") -> "webp"
+                else -> "jpg"
+            }
+            val imagePart = MultipartBody.Part.createFormData("image", "leaf.$ext", fileBody)
+            val textType = "text/plain".toMediaTypeOrNull()
+
+            val dto = api.analyzeScan(
+                image = imagePart,
+                farmId = farmId.toRequestBody(textType),
+                plotId = plotId?.toRequestBody(textType),
+                cropId = cropId?.toRequestBody(textType),
+                clientRecordId = UUID.randomUUID().toString().toRequestBody(textType),
+                farmerNotes = farmerNotes?.trim()?.ifBlank { null }?.toRequestBody(textType),
+                language = language.toRequestBody(textType),
+            )
+            ApiResult.Success(dto.toDomain())
+        } catch (t: Throwable) {
+            val err = ErrorParser.fromThrowable(t)
+            if (err.isNetworkError) {
+                queueOfflineScan(imageUri, farmId, plotId, cropId, farmerNotes, language)
+                return ApiResult.Error(
+                    message = "Network unavailable. Scan saved offline in pending queue.",
+                    isNetworkError = true,
+                )
+            }
+            err
+        }
+    }
+
+    override suspend fun queueOfflineScan(
+        imageUri: Uri,
+        farmId: String,
+        plotId: String?,
+        cropId: String?,
+        farmerNotes: String?,
+        language: String,
+    ): String {
+        val localId = UUID.randomUUID().toString()
+        val offlineDir = File(context.filesDir, "offline_scans").apply { mkdirs() }
+        val localFile = File(offlineDir, "$localId.jpg")
+        runCatching {
+            context.contentResolver.openInputStream(imageUri)?.use { input ->
+                FileOutputStream(localFile).use { output -> input.copyTo(output) }
+            }
+        }
+        val payload = mapOf(
+            "local_image_path" to localFile.absolutePath,
+            "farm_id" to farmId,
+            "plot_id" to (plotId ?: ""),
+            "crop_id" to (cropId ?: ""),
+            "farmer_notes" to (farmerNotes ?: ""),
+            "language" to language,
+        )
+        syncQueueDao.enqueue(
+            SyncQueueEntity(
+                localRecordId = localId,
+                recordType = "scan_report",
+                operation = "CREATE",
+                payloadJson = gson.toJson(payload),
+                status = "PENDING",
+            ),
+        )
+        SyncWorker.enqueue(context)
+        return localId
+    }
+
+    override suspend fun listScans(
+        farmId: String?,
+        plotId: String?,
+        cropId: String?,
+        language: String,
+    ): ApiResult<List<ScanReport>> {
+        return try {
+            ApiResult.Success(
+                api.listScans(farmId, plotId, cropId, language).map { it.toDomain() },
+            )
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    override suspend fun getScan(scanId: String, language: String): ApiResult<ScanReport> {
+        return try {
+            ApiResult.Success(api.getScan(scanId, language).toDomain())
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    override suspend fun submitFeedback(
+        scanId: String,
+        feedbackType: String,
+        comment: String?,
+    ): ApiResult<Unit> {
+        return try {
+            val resp = api.submitScanFeedback(scanId, ScanFeedbackRequest(feedbackType, comment))
+            if (resp.isSuccessful) ApiResult.Success(Unit)
+            else ApiResult.Error("Failed to send feedback (${resp.code()}).", resp.code(), resp.code() == 401)
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    private fun ScanReportDto.toDomain(): ScanReport = ScanReport(
+        id = id,
+        farmId = farmId,
+        plotId = plotId,
+        cropId = cropId,
+        cropName = cropName,
+        predictedIssue = predictedIssue,
+        confidence = confidence,
+        isLowConfidence = isLowConfidence,
+        modelReady = modelReady,
+        modelVersion = modelVersion,
+        reviewStatus = reviewStatus,
+        limitations = limitations,
+        farmerNotes = farmerNotes,
+        signedImageUrl = signedImageUrl,
+        quality = quality?.let {
+            ImageQuality(
+                isAcceptable = it.isAcceptable,
+                width = it.width,
+                height = it.height,
+                blurScore = it.blurScore,
+                meanBrightness = it.meanBrightness,
+                vegetationRatio = it.vegetationRatio,
+                issues = it.issues,
+                guidance = it.guidance,
+            )
+        },
+        advisory = advisory?.let {
+            DiseaseAdvisory(
+                cropName = it.cropName,
+                diseaseName = it.diseaseName,
+                symptoms = it.symptoms,
+                prevention = it.prevention,
+                advisory = it.advisory,
+                safetyNote = it.safetyNote,
+                sourceUrl = it.sourceUrl,
+                reviewedBy = it.reviewedBy,
+                reviewedAt = it.reviewedAt,
+            )
+        },
+        createdAt = createdAt,
+    )
+}

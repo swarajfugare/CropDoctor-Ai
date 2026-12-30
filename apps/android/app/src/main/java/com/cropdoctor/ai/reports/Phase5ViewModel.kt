@@ -1,0 +1,137 @@
+package com.cropdoctor.ai.reports
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.cropdoctor.ai.core.network.ApiResult
+import com.cropdoctor.ai.data.repository.Phase5Repository
+import com.cropdoctor.ai.domain.model.AdvisoryItem
+import com.cropdoctor.ai.domain.model.CropHealthTimeline
+import com.cropdoctor.ai.domain.model.DiaryEntryItem
+import com.cropdoctor.ai.domain.model.ExpenseItem
+import com.cropdoctor.ai.domain.model.FollowUpItem
+import com.cropdoctor.ai.domain.model.ReportsOverview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class Phase5UiState(
+    val isLoading: Boolean = false,
+    val overview: ReportsOverview? = null,
+    val timeline: CropHealthTimeline? = null,
+    val advisories: List<AdvisoryItem> = emptyList(),
+    val followUps: List<FollowUpItem> = emptyList(),
+    val diaryEntries: List<DiaryEntryItem> = emptyList(),
+    val expenses: List<ExpenseItem> = emptyList(),
+    val errorMessage: String? = null,
+    val infoMessage: String? = null,
+)
+
+class Phase5ViewModel(
+    private val repo: Phase5Repository,
+    private val onUnauthorized: () -> Unit,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(Phase5UiState())
+    val uiState: StateFlow<Phase5UiState> = _uiState.asStateFlow()
+
+    fun loadAll(language: String = "en", dateFrom: String? = null, dateTo: String? = null) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val ov = repo.getOverview(dateFrom, dateTo)
+            val adv = repo.listAdvisories(language)
+            val fu = repo.listFollowUps()
+            val dr = repo.listDiary()
+            val ex = repo.listExpenses()
+
+            val firstErr = listOf(ov, adv, fu, dr, ex).filterIsInstance<ApiResult.Error>().firstOrNull()
+            if (firstErr?.isUnauthorized == true) {
+                onUnauthorized()
+                return@launch
+            }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    overview = (ov as? ApiResult.Success)?.data ?: it.overview,
+                    advisories = (adv as? ApiResult.Success)?.data ?: it.advisories,
+                    followUps = (fu as? ApiResult.Success)?.data ?: it.followUps,
+                    diaryEntries = (dr as? ApiResult.Success)?.data ?: it.diaryEntries,
+                    expenses = (ex as? ApiResult.Success)?.data ?: it.expenses,
+                    errorMessage = firstErr?.message,
+                )
+            }
+        }
+    }
+
+    fun loadCropTimeline(cropId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            when (val res = repo.getCropTimeline(cropId)) {
+                is ApiResult.Success -> _uiState.update { it.copy(isLoading = false, timeline = res.data) }
+                is ApiResult.Error -> {
+                    if (res.isUnauthorized) onUnauthorized()
+                    else _uiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun addDiary(farmId: String, activity: String, date: String, notes: String?, onDone: () -> Unit) {
+        viewModelScope.launch {
+            when (val res = repo.createDiary(farmId, activity, date, notes)) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(infoMessage = "Diary entry saved.") }
+                    loadAll()
+                    onDone()
+                }
+                is ApiResult.Error -> handleError(res)
+            }
+        }
+    }
+
+    fun deleteDiary(id: String) {
+        viewModelScope.launch {
+            when (val res = repo.deleteDiary(id)) {
+                is ApiResult.Success -> loadAll()
+                is ApiResult.Error -> handleError(res)
+            }
+        }
+    }
+
+    fun addExpense(farmId: String, category: String, amount: Double, date: String, notes: String?, onDone: () -> Unit) {
+        viewModelScope.launch {
+            when (val res = repo.createExpense(farmId, category, amount, date, notes)) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(infoMessage = "Expense recorded.") }
+                    loadAll()
+                    onDone()
+                }
+                is ApiResult.Error -> handleError(res)
+            }
+        }
+    }
+
+    fun deleteExpense(id: String) {
+        viewModelScope.launch {
+            when (val res = repo.deleteExpense(id)) {
+                is ApiResult.Success -> loadAll()
+                is ApiResult.Error -> handleError(res)
+            }
+        }
+    }
+
+    fun markFollowUpResolved(id: String) {
+        viewModelScope.launch {
+            when (val res = repo.updateFollowUpStatus(id, "resolved")) {
+                is ApiResult.Success -> loadAll()
+                is ApiResult.Error -> handleError(res)
+            }
+        }
+    }
+
+    private fun handleError(err: ApiResult.Error) {
+        if (err.isUnauthorized) onUnauthorized()
+        else _uiState.update { it.copy(errorMessage = err.message) }
+    }
+}

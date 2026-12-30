@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CropDoctor AI</string>
+    <string name="app_tagline">Your Digital Farm Health Companion</string>
+
+    <!-- Language -->
+    <string name="choose_language">Choose Language</string>
+    <string name="language_english">English</string>
+    <string name="language_hindi">हिन्दी (Hindi)</string>
+    <string name="language_marathi">मराठी (Marathi)</string>
+    <string name="language_setting">App Language</string>
+
+    <!-- Onboarding & Auth -->
+    <string name="welcome_title">Grow Smarter with CropDoctor AI</string>
+    <string name="welcome_subtitle">Track your farms, plots, and crops in one digital health record — designed for farmers in English, Hindi, and Marathi.</string>
+    <string name="get_started">Get Started</string>
+    <string name="login">Log In</string>
+    <string name="register">Create Account</string>
+    <string name="logout">Log Out</string>
+    <string name="logout_confirm_title">Log Out?</string>
+    <string name="logout_confirm_message">Your saved local records remain on device. Sign in again to sync.</string>
+    <string name="forgot_password">Forgot Password?</string>
+    <string name="reset_password">Reset Password</string>
+    <string name="send_reset_link">Send Reset Link</string>
+    <string name="reset_link_sent">If an account exists for this email, a password reset link has been sent.</string>
+    <string name="back_to_login">Back to Login</string>
+    <string name="email">Email Address</string>
+    <string name="password">Password</string>
+    <string name="confirm_password">Confirm Password</string>
+    <string name="full_name">Full Name</string>
+    <string name="no_account">New to CropDoctor AI?</string>
+    <string name="have_account">Already have an account?</string>
+    <string name="auth_not_configured">Supabase Auth is not configured in local.properties.</string>
+    <string name="register_success">Account created. If email confirmation is enabled, check your inbox before signing in.</string>
+
+    <!-- Bottom Nav -->
+    <string name="nav_home">Home</string>
+    <string name="nav_my_farm">My Farm</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Status & Connectivity -->
+    <string name="status_online">Online</string>
+    <string name="status_offline">Offline Mode</string>
+    <string name="sync_synced">Synced</string>
+    <string name="sync_pending">Pending Sync</string>
+    <string name="sync_failed">Sync Failed</string>
+    <string name="sync_now">Sync Now</string>
+
+    <!-- Dashboard -->
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="farmer_default_name">Farmer</string>
+    <string name="dashboard_farms">Farms</string>
+    <string name="dashboard_plots">Plots</string>
+    <string name="dashboard_active_crops">Active Crops</string>
+    <string name="quick_actions">Quick Actions</string>
+    <string name="add_farm">Add Farm</string>
+    <string name="my_farm">My Farm</string>
+    <string name="scan_crop_upcoming">Scan Crop</string>
+    <string name="weather_title">Farm Weather</string>
+    <string name="weather_coming_soon">Live weather integration is coming soon. No fabricated forecast data is shown.</string>
+    <string name="recent_activity">Recent Farm Records</string>
+    <string name="recent_scans">Recent Scans</string>
+    <string name="no_scans_yet">Capture or upload a clear leaf photo in the Scan tab. Saved scan reports will appear here.</string>
+
+    <!-- Farm Management -->
+    <string name="farms_title">My Farms</string>
+    <string name="edit_farm">Edit Farm</string>
+    <string name="delete_farm">Delete Farm</string>
+    <string name="delete_farm_confirm">Delete this farm and hide its records? This uses safe soft-delete on the server.</string>
+    <string name="farm_name">Farm Name</string>
+    <string name="village">Village</string>
+    <string name="district">District</string>
+    <string name="state">State</string>
+    <string name="approx_location">Approximate Location</string>
+    <string name="area">Area</string>
+    <string name="area_unit">Area Unit</string>
+    <string name="empty_farms_title">No farms added yet</string>
+    <string name="empty_farms_subtitle">Add your first farm to start tracking plots, crops, and future crop health scans.</string>
+
+    <!-- Plot Management -->
+    <string name="plots_title">Plots</string>
+    <string name="add_plot">Add Plot</string>
+    <string name="edit_plot">Edit Plot</string>
+    <string name="delete_plot">Delete Plot</string>
+    <string name="delete_plot_confirm">Delete this plot from your farm?</string>
+    <string name="plot_name">Plot Name</string>
+    <string name="soil_type">Soil Type</string>
+    <string name="irrigation_type">Irrigation Type</string>
+    <string name="empty_plots">No plots in this farm yet. Tap Add Plot to organize your field.</string>
+
+    <!-- Crop Management -->
+    <string name="crops_title">Crops</string>
+    <string name="add_crop">Add Crop</string>
+    <string name="edit_crop">Edit Crop</string>
+    <string name="delete_crop">Delete Crop</string>
+    <string name="delete_crop_confirm">Delete this crop record?</string>
+    <string name="crop_name">Crop Name</string>
+    <string name="variety">Variety</string>
+    <string name="sowing_date">Sowing Date (YYYY-MM-DD)</string>
+    <string name="crop_stage">Crop Stage</string>
+    <string name="crop_status">Status</string>
+    <string name="empty_crops">No crops recorded in this plot yet.</string>
+
+    <!-- Profile -->
+    <string name="profile_title">Farmer Profile</string>
+    <string name="edit_profile">Edit Profile</string>
+    <string name="mobile_number">Mobile Number</string>
+    <string name="profile_saved">Profile updated successfully.</string>
+    <string name="settings_title">Settings</string>
+    <string name="api_endpoint">Backend API</string>
+
+    <!-- Coming Soon -->
+    <string name="scan_coming_soon_title">AI Crop Scanner — Coming in Phase 4</string>
+    <string name="scan_coming_soon_body">Image capture, quality checks, and multi-class disease screening with honest confidence thresholds will be added in Phase 4. No fake predictions are shown here.</string>
+    <string name="reports_coming_soon_title">Scan Reports &amp; Timeline — Coming in Phase 5</string>
+    <string name="reports_coming_soon_body">Chronological scan history, reviewed agricultural advisories, and before-and-after crop health timelines will appear here once scanning is enabled.</string>
+
+    <!-- Common Actions & Errors -->
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="retry">Retry</string>
+    <string name="refresh">Refresh</string>
+    <string name="loading">Loading…</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="error_network">Cannot reach server. Check your internet connection and backend URL.</string>
+    <string name="error_session_expired">Your session expired. Please log in again.</string>
+    <string name="validation_required">This field is required</string>
+    <string name="validation_email">Enter a valid email address</string>
+    <string name="validation_password">Password must be at least 6 characters</string>
+    <string name="validation_password_match">Passwords do not match</string>
+    <string name="validation_number">Enter a valid non-negative number</string>
+
+    <!-- Phase 4 AI Scanner & Reports -->
+    <string name="scanner_title">AI Crop Scanner</string>
+    <string name="scanner_intro">Select a farm and crop, then capture or upload a clear daylight leaf photo for quality check and screening.</string>
+    <string name="select_farm">Select Farm</string>
+    <string name="capture_photo">Capture with Camera</string>
+    <string name="choose_gallery">Choose from Gallery</string>
+    <string name="analyze_image">Analyze Leaf Photo</string>
+    <string name="analyzing">Checking image quality &amp; analyzing…</string>
+    <string name="camera_permission_needed">Camera permission is required to capture crop photos.</string>
+    <string name="unable_to_identify">Unable to identify the crop issue reliably.</string>
+    <string name="confidence_label">Model confidence (not disease probability)</string>
+    <string name="quality_check_title">Image Quality Check</string>
+    <string name="symptoms_label">Symptoms</string>
+    <string name="prevention_label">Prevention</string>
+    <string name="safety_note_label">Safety Note</string>
+    <string name="reviewed_guidance_label">Reviewed Guidance</string>
+    <string name="reports_title">Scan History</string>
+    <string name="empty_reports">No saved scan reports yet. Capture a crop photo from the Scan tab.</string>
+    <string name="feedback_title">Was this result helpful?</string>
+    <string name="feedback_helpful">Helpful</string>
+    <string name="feedback_inaccurate">Inaccurate</string>
+    <string name="feedback_unclear">Unclear</string>
+    <string name="all_farms">All Farms</string>
+    <string name="retake_photo">Retake / Choose Another</string>
+
+    <!-- Phase 5 / 5.1 Reports, Diary, Expenses, Advisory, Timeline & Sync -->
+    <string name="tab_overview">Overview</string>
+    <string name="tab_scans">Scans</string>
+    <string name="tab_diary">Diary</string>
+    <string name="tab_expenses">Expenses</string>
+    <string name="tab_advisory">Advisory</string>
+    <string name="farm_health_summary">Farm Health Summary</string>
+    <string name="scans_by_farm">Scans by Farm</string>
+    <string name="expenses_by_category">Expenses by Category</string>
+    <string name="total_expenses">Total Expenses</string>
+    <string name="add_diary_entry">Add Diary Entry</string>
+    <string name="add_expense">Add Expense</string>
+    <string name="activity_label">Activity</string>
+    <string name="category_label">Category</string>
+    <string name="amount_inr">Amount (INR)</string>
+    <string name="date_iso_label">Date (YYYY-MM-DD)</string>
+    <string name="notes_label">Notes</string>
+    <string name="no_diary_entries">No diary entries yet.</string>
+    <string name="no_expenses_yet">No expenses recorded yet.</string>
+    <string name="no_reviewed_advisory">No reviewed advisory is currently available for this result.</string>
+    <string name="reviewed_advisories_title">Reviewed Advisories</string>
+    <string name="followups_title">Follow-ups</string>
+    <string name="followup_reminder_title">Crop Follow-up Reminder</string>
+    <string name="notification_channel_followups">Follow-up Reminders</string>
+    <string name="notification_perm_title">Enable Follow-up Reminders</string>
+    <string name="notification_perm_rationale">Allow notifications so CropDoctor AI can remind you to check your crop on scheduled follow-up dates.</string>
+    <string name="notification_perm_enable">Allow Notifications</string>
+    <string name="notification_perm_denied">Notifications are disabled. Follow-up records are still saved normally.</string>
+    <string name="crop_timeline_title">Crop Health Timeline</string>
+    <string name="no_timeline_events">No timeline events recorded yet.</string>
+    <string name="filter_7d">7 Days</string>
+    <string name="filter_30d">30 Days</string>
+    <string name="filter_90d">90 Days</string>
+    <string name="filter_all">All Time</string>
+    <string name="filter_custom">Custom</string>
+    <string name="start_date">Start Date</string>
+    <string name="end_date">End Date</string>
+    <string name="apply_filter">Apply</string>
+    <string name="clear_filter">Clear</string>
+    <string name="invalid_date_range">End date cannot be earlier than start date.</string>
+    <string name="server_connected">CONNECTED</string>
+    <string name="server_checking">CHECKING…</string>
+    <string name="server_no_internet">NO_INTERNET</string>
+    <string name="server_unreachable">BACKEND_UNREACHABLE</string>
+    <string name="server_unhealthy">BACKEND_UNHEALTHY</string>
+</resources>

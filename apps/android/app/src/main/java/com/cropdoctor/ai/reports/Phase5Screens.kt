@@ -1,0 +1,427 @@
+package com.cropdoctor.ai.reports
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalContext
+import com.cropdoctor.ai.notifications.NotificationPermissionHelper
+import com.cropdoctor.ai.notifications.NotificationPermissionState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.cropdoctor.ai.R
+import com.cropdoctor.ai.core.design.BackgroundSoft
+import com.cropdoctor.ai.core.design.EmptyStateCard
+import com.cropdoctor.ai.core.design.ErrorBanner
+import com.cropdoctor.ai.core.design.ErrorRed
+import com.cropdoctor.ai.core.design.GreenPrimary
+import com.cropdoctor.ai.core.design.LeafTint
+import com.cropdoctor.ai.core.design.SuccessBanner
+import com.cropdoctor.ai.core.design.SurfaceWhite
+import com.cropdoctor.ai.domain.model.Farm
+import com.cropdoctor.ai.domain.model.ScanReport
+
+private val REPORT_TAB_RES = listOf(
+    R.string.tab_overview,
+    R.string.tab_scans,
+    R.string.tab_diary,
+    R.string.tab_expenses,
+    R.string.tab_advisory,
+)
+
+@Composable
+fun ReportsHubScreen(
+    uiState: Phase5UiState,
+    scans: List<ScanReport>,
+    farms: List<Farm>,
+    onRefresh: () -> Unit,
+    onScanClick: (ScanReport) -> Unit,
+    onAddDiary: (String, String, String, String?, () -> Unit) -> Unit,
+    onDeleteDiary: (String) -> Unit,
+    onAddExpense: (String, String, Double, String, String?, () -> Unit) -> Unit,
+    onDeleteExpense: (String) -> Unit,
+    onResolveFollowUp: (String) -> Unit,
+) {
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var showAddDiary by remember { mutableStateOf(false) }
+    var showAddExpense by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var notifState by remember { mutableStateOf(NotificationPermissionHelper.getState(context)) }
+    val notifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        NotificationPermissionHelper.markRequested(context)
+        notifState = NotificationPermissionHelper.getState(context)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(BackgroundSoft),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.reports_title), style = MaterialTheme.typography.headlineMedium)
+                IconButton(onClick = onRefresh) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, tint = GreenPrimary)
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                REPORT_TAB_RES.forEachIndexed { idx, resId ->
+                    FilterChip(
+                        selected = selectedTab == idx,
+                        onClick = { selectedTab = idx },
+                        label = { Text(stringResource(resId)) },
+                    )
+                }
+            }
+        }
+
+        if (uiState.errorMessage != null) item { ErrorBanner(uiState.errorMessage, onRetry = onRefresh) }
+        if (uiState.infoMessage != null) item { SuccessBanner(uiState.infoMessage) }
+
+        when (selectedTab) {
+            0 -> {
+                // Overview KPIs + Real Bar Charts
+                uiState.overview?.let { ov ->
+                    item {
+                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.farm_health_summary), style = MaterialTheme.typography.titleMedium)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Farms: ${ov.totalFarms}")
+                                    Text("Plots: ${ov.totalPlots}")
+                                    Text("Crops: ${ov.totalCrops}")
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Scans: ${ov.totalScans}")
+                                    Text("Follow-ups: ${ov.pendingFollowUps}")
+                                }
+                                Text(
+                                    "${stringResource(R.string.total_expenses)}: ₹${"%.2f".format(ov.totalExpenses)}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = GreenPrimary,
+                                )
+                            }
+                        }
+                    }
+
+                    // Farm-wise Scans Bar Chart
+                    item {
+                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.scans_by_farm), style = MaterialTheme.typography.titleMedium)
+                                if (ov.scansByFarm.isEmpty()) {
+                                    Text("No scan records yet.", style = MaterialTheme.typography.bodyMedium)
+                                } else {
+                                    val maxVal = ov.scansByFarm.maxOf { it.count }.coerceAtLeast(1)
+                                    ov.scansByFarm.forEach { row ->
+                                        BarRow(row.label, "${row.count}", row.count.toFloat() / maxVal)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Expense Distribution Bar Chart
+                    item {
+                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.expenses_by_category), style = MaterialTheme.typography.titleMedium)
+                                if (ov.expensesByCategory.isEmpty()) {
+                                    Text("No expense records yet.", style = MaterialTheme.typography.bodyMedium)
+                                } else {
+                                    val maxAmt = ov.expensesByCategory.maxOf { it.total }.coerceAtLeast(1.0)
+                                    ov.expensesByCategory.forEach { row ->
+                                        BarRow(row.category, "₹${"%.0f".format(row.total)}", (row.total / maxAmt).toFloat())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (uiState.followUps.isNotEmpty() && notifState != NotificationPermissionState.GRANTED) {
+                    item {
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(R.string.notification_perm_title), style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    stringResource(
+                                        if (notifState == NotificationPermissionState.DENIED) R.string.notification_perm_denied
+                                        else R.string.notification_perm_rationale,
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                if (notifState == NotificationPermissionState.NOT_REQUESTED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    Button(onClick = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                                        Text(stringResource(R.string.notification_perm_enable))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (uiState.followUps.isNotEmpty()) {
+                    item { Text("Follow-ups", style = MaterialTheme.typography.titleLarge) }
+                    items(uiState.followUps, key = { it.id }) { fu ->
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Status: ${fu.observedStatus}", style = MaterialTheme.typography.titleMedium)
+                                    fu.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                                }
+                                if (fu.observedStatus != "resolved") {
+                                    IconButton(onClick = { onResolveFollowUp(fu.id) }) {
+                                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = GreenPrimary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            1 -> {
+                if (scans.isEmpty()) {
+                    item { EmptyStateCard(Icons.Rounded.Assessment, stringResource(R.string.reports_title), stringResource(R.string.empty_reports)) }
+                } else {
+                    items(scans, key = { it.id }) { s ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onScanClick(s) },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                        ) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(s.predictedIssue.replace("_", " "), style = MaterialTheme.typography.titleMedium)
+                                Text("${s.createdAt.take(10)} • ${s.modelVersion}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+            }
+            2 -> {
+                item {
+                    Button(onClick = { showAddDiary = true }, enabled = farms.isNotEmpty(), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Text(stringResource(R.string.add_diary_entry))
+                    }
+                }
+                if (uiState.diaryEntries.isEmpty()) {
+                    item { Text(stringResource(R.string.no_diary_entries), style = MaterialTheme.typography.bodyMedium) }
+                } else {
+                    items(uiState.diaryEntries, key = { it.id }) { d ->
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("${d.activityType} • ${d.activityDate}", style = MaterialTheme.typography.titleMedium)
+                                    d.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                                }
+                                IconButton(onClick = { onDeleteDiary(d.id) }) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = ErrorRed)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            3 -> {
+                item {
+                    Button(onClick = { showAddExpense = true }, enabled = farms.isNotEmpty(), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Text(stringResource(R.string.add_expense))
+                    }
+                }
+                if (uiState.expenses.isEmpty()) {
+                    item { Text(stringResource(R.string.no_expenses_yet), style = MaterialTheme.typography.bodyMedium) }
+                } else {
+                    items(uiState.expenses, key = { it.id }) { e ->
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("${e.category} — ₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleMedium)
+                                    Text("${e.expenseDate}${e.notes?.let { " • $it" } ?: ""}", style = MaterialTheme.typography.bodyMedium)
+                                }
+                                IconButton(onClick = { onDeleteExpense(e.id) }) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = ErrorRed)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            4 -> {
+                if (uiState.advisories.isEmpty()) {
+                    item {
+                        EmptyStateCard(
+                            icon = Icons.Rounded.Assessment,
+                            title = stringResource(R.string.reviewed_advisories_title),
+                            subtitle = stringResource(R.string.no_reviewed_advisory),
+                        )
+                    }
+                } else {
+                    items(uiState.advisories, key = { it.id }) { adv ->
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(adv.title, style = MaterialTheme.typography.titleMedium)
+                                Text("${adv.cropName} • ${adv.diseaseName}", style = MaterialTheme.typography.labelMedium, color = GreenPrimary)
+                                Text(adv.content, style = MaterialTheme.typography.bodyMedium)
+                                adv.safetyNote?.let { Text("Safety: $it", style = MaterialTheme.typography.bodyMedium) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddDiary && farms.isNotEmpty()) {
+        AddDiaryDialog(
+            farmId = farms.first().id,
+            onDismiss = { showAddDiary = false },
+            onSave = { fid, act, dt, notes -> onAddDiary(fid, act, dt, notes) { showAddDiary = false } },
+        )
+    }
+
+    if (showAddExpense && farms.isNotEmpty()) {
+        AddExpenseDialog(
+            farmId = farms.first().id,
+            onDismiss = { showAddExpense = false },
+            onSave = { fid, cat, amt, dt, notes -> onAddExpense(fid, cat, amt, dt, notes) { showAddExpense = false } },
+        )
+    }
+}
+
+@Composable
+private fun BarRow(label: String, valueText: String, fraction: Float) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(valueText, style = MaterialTheme.typography.labelMedium, color = GreenPrimary)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(LeafTint),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction.coerceIn(0.03f, 1f))
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(GreenPrimary),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddDiaryDialog(
+    farmId: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String?) -> Unit,
+) {
+    var activity by rememberSaveable { mutableStateOf("Irrigation") }
+    var date by rememberSaveable { mutableStateOf("2026-12-30") }
+    var notes by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_diary_entry)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(activity, { activity = it }, label = { Text(stringResource(R.string.activity_label)) }, singleLine = true)
+                OutlinedTextField(date, { date = it }, label = { Text(stringResource(R.string.date_iso_label)) }, singleLine = true)
+                OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.notes_label)) })
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(farmId, activity, date, notes) }) { Text(stringResource(R.string.save)) } },
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun AddExpenseDialog(
+    farmId: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String, Double, String, String?) -> Unit,
+) {
+    var category by rememberSaveable { mutableStateOf("Seeds") }
+    var amount by rememberSaveable { mutableStateOf("") }
+    var date by rememberSaveable { mutableStateOf("2026-12-30") }
+    var notes by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_expense)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(category, { category = it }, label = { Text(stringResource(R.string.category_label)) }, singleLine = true)
+                OutlinedTextField(amount, { amount = it }, label = { Text(stringResource(R.string.amount_inr)) }, singleLine = true)
+                OutlinedTextField(date, { date = it }, label = { Text(stringResource(R.string.date_iso_label)) }, singleLine = true)
+                OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.notes_label)) })
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val parsed = amount.toDoubleOrNull() ?: return@Button
+                onSave(farmId, category, parsed, date, notes)
+            }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}

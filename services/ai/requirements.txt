@@ -1,0 +1,12 @@
+# Core image quality & preprocessing (lightweight; works on backend CPU too)
+opencv-python-headless>=4.10.0,<5.0.0
+numpy>=1.26.0,<3.0.0
+Pillow>=10.4.0,<12.0.0
+
+# Training & inference (PyTorch + torchvision)
+torch>=2.3.0
+torchvision>=0.18.0
+scikit-learn>=1.5.0
+
+# Testing
+pytest>=8.3.0,<9.0.0

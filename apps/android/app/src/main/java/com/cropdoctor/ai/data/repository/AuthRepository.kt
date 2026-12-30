@@ -1,0 +1,183 @@
+package com.cropdoctor.ai.data.repository
+
+import com.cropdoctor.ai.BuildConfig
+import com.cropdoctor.ai.core.network.ApiResult
+import com.cropdoctor.ai.core.network.ErrorParser
+import com.cropdoctor.ai.data.prefs.SessionPreferences
+import com.cropdoctor.ai.data.remote.SupabaseAuthApi
+import com.cropdoctor.ai.data.remote.SupabaseRecoverRequest
+import com.cropdoctor.ai.data.remote.SupabaseRefreshRequest
+import com.cropdoctor.ai.data.remote.SupabaseSignInRequest
+import com.cropdoctor.ai.data.remote.SupabaseSignUpRequest
+import com.cropdoctor.ai.data.remote.SupabaseTokenResponse
+import com.cropdoctor.ai.data.remote.SupabaseUpdatePasswordRequest
+import com.cropdoctor.ai.domain.model.UserSession
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+interface AuthRepository {
+    val session: StateFlow<UserSession?>
+    fun isConfigured(): Boolean
+    suspend fun restoreSession(): UserSession?
+    suspend fun signIn(email: String, password: String): ApiResult<UserSession>
+    suspend fun register(fullName: String, email: String, password: String): ApiResult<Boolean>
+    suspend fun sendPasswordReset(email: String): ApiResult<Unit>
+    suspend fun updatePassword(newPassword: String): ApiResult<Unit>
+    suspend fun logout()
+    fun handleSessionExpired()
+    fun syncSession(session: UserSession)
+}
+
+class SupabaseAuthRepository(
+    private val authApi: SupabaseAuthApi,
+    private val prefs: SessionPreferences,
+    private val supabaseUrl: String = BuildConfig.SUPABASE_URL,
+    private val supabaseAnonKey: String = BuildConfig.SUPABASE_ANON_KEY,
+) : AuthRepository {
+
+    private val _session = MutableStateFlow(prefs.getSession())
+    override val session: StateFlow<UserSession?> = _session.asStateFlow()
+
+    override fun isConfigured(): Boolean =
+        supabaseUrl.isNotBlank() && supabaseAnonKey.isNotBlank()
+
+    override suspend fun restoreSession(): UserSession? {
+        val current = prefs.getSession() ?: return null
+        if (!current.isExpired()) {
+            _session.value = current
+            return current
+        }
+        if (!isConfigured()) {
+            handleSessionExpired()
+            return null
+        }
+        return try {
+            val refreshed = authApi.refreshSession(
+                apiKey = supabaseAnonKey,
+                body = SupabaseRefreshRequest(current.refreshToken),
+            )
+            val newSession = refreshed.toSession(fallbackEmail = current.email)
+            if (newSession != null) {
+                prefs.saveSession(newSession)
+                _session.value = newSession
+                newSession
+            } else {
+                handleSessionExpired()
+                null
+            }
+        } catch (_: Throwable) {
+            handleSessionExpired()
+            null
+        }
+    }
+
+    override suspend fun signIn(email: String, password: String): ApiResult<UserSession> {
+        if (!isConfigured()) {
+            return ApiResult.Error("Supabase Auth is not configured in local.properties.")
+        }
+        return try {
+            val resp = authApi.signInWithPassword(
+                apiKey = supabaseAnonKey,
+                body = SupabaseSignInRequest(email.trim(), password),
+            )
+            val userSession = resp.toSession(fallbackEmail = email.trim())
+                ?: return ApiResult.Error("Authentication response missing session tokens.")
+            prefs.saveSession(userSession)
+            _session.value = userSession
+            ApiResult.Success(userSession)
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    override suspend fun register(fullName: String, email: String, password: String): ApiResult<Boolean> {
+        if (!isConfigured()) {
+            return ApiResult.Error("Supabase Auth is not configured in local.properties.")
+        }
+        return try {
+            val resp = authApi.signUp(
+                apiKey = supabaseAnonKey,
+                body = SupabaseSignUpRequest(
+                    email = email.trim(),
+                    password = password,
+                    data = mapOf("full_name" to fullName.trim()),
+                ),
+            )
+            val createdSession = resp.toSession(fallbackEmail = email.trim())
+            if (createdSession != null) {
+                prefs.saveSession(createdSession)
+                _session.value = createdSession
+                ApiResult.Success(true) // Signed in immediately
+            } else {
+                ApiResult.Success(false) // Email confirmation required
+            }
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    override suspend fun sendPasswordReset(email: String): ApiResult<Unit> {
+        if (!isConfigured()) {
+            return ApiResult.Error("Supabase Auth is not configured in local.properties.")
+        }
+        return try {
+            val response = authApi.sendPasswordRecovery(
+                apiKey = supabaseAnonKey,
+                body = SupabaseRecoverRequest(email.trim()),
+            )
+            if (response.isSuccessful) ApiResult.Success(Unit)
+            else ApiResult.Error("Unable to send reset email (${response.code()}).", response.code())
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    override suspend fun updatePassword(newPassword: String): ApiResult<Unit> {
+        val current = _session.value ?: return ApiResult.Error("Not signed in.", isUnauthorized = true)
+        return try {
+            authApi.updatePassword(
+                apiKey = supabaseAnonKey,
+                bearerToken = "Bearer ${current.accessToken}",
+                body = SupabaseUpdatePasswordRequest(newPassword),
+            )
+            ApiResult.Success(Unit)
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    override suspend fun logout() {
+        val current = _session.value
+        if (current != null && isConfigured()) {
+            runCatching {
+                authApi.logout(supabaseAnonKey, "Bearer ${current.accessToken}")
+            }
+        }
+        prefs.clearSession()
+        _session.value = null
+    }
+
+    override fun handleSessionExpired() {
+        prefs.clearSession()
+        _session.value = null
+    }
+
+    override fun syncSession(session: UserSession) {
+        _session.value = session
+    }
+
+    private fun SupabaseTokenResponse.toSession(fallbackEmail: String?): UserSession? {
+        val access = accessToken ?: return null
+        val refresh = refreshToken ?: return null
+        val uid = user?.id ?: return null
+        val expiresAt = (System.currentTimeMillis() / 1000L) + expiresIn
+        return UserSession(
+            accessToken = access,
+            refreshToken = refresh,
+            userId = uid,
+            email = user.email ?: fallbackEmail,
+            expiresAtEpochSeconds = expiresAt,
+        )
+    }
+}

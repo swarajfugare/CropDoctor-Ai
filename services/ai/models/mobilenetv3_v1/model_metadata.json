@@ -1,0 +1,380 @@
+{
+  "model_version": "mobilenetv3-small-v1",
+  "architecture": "mobilenet_v3_small",
+  "trained_at": "2026-12-30T12:07:17.272357+00:00",
+  "classes": [
+    "corn_common_rust",
+    "corn_healthy",
+    "potato_early_blight",
+    "potato_healthy",
+    "potato_late_blight",
+    "tomato_bacterial_spot",
+    "tomato_early_blight",
+    "tomato_healthy",
+    "tomato_late_blight",
+    "tomato_leaf_mold"
+  ],
+  "duplicate_images_across_splits": 0,
+  "onnx_exported": false,
+  "test_metrics": {
+    "accuracy": 0.9871244635193133,
+    "macro_avg": {
+      "precision": 0.988217924402135,
+      "recall": 0.9851666666666666,
+      "f1-score": 0.9865578903525712,
+      "support": 699.0
+    },
+    "weighted_avg": {
+      "precision": 0.9873582879851234,
+      "recall": 0.9871244635193133,
+      "f1-score": 0.9871295052180359,
+      "support": 699.0
+    },
+    "per_class": {
+      "corn_common_rust": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 75.0
+      },
+      "corn_healthy": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 75.0
+      },
+      "potato_early_blight": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 75.0
+      },
+      "potato_healthy": {
+        "precision": 1.0,
+        "recall": 0.9583333333333334,
+        "f1-score": 0.9787234042553191,
+        "support": 24.0
+      },
+      "potato_late_blight": {
+        "precision": 0.9868421052631579,
+        "recall": 1.0,
+        "f1-score": 0.9933774834437086,
+        "support": 75.0
+      },
+      "tomato_bacterial_spot": {
+        "precision": 0.9864864864864865,
+        "recall": 0.9733333333333334,
+        "f1-score": 0.9798657718120806,
+        "support": 75.0
+      },
+      "tomato_early_blight": {
+        "precision": 0.9861111111111112,
+        "recall": 0.9466666666666667,
+        "f1-score": 0.9659863945578231,
+        "support": 75.0
+      },
+      "tomato_healthy": {
+        "precision": 0.9868421052631579,
+        "recall": 1.0,
+        "f1-score": 0.9933774834437086,
+        "support": 75.0
+      },
+      "tomato_late_blight": {
+        "precision": 0.9358974358974359,
+        "recall": 0.9733333333333334,
+        "f1-score": 0.954248366013072,
+        "support": 75.0
+      },
+      "tomato_leaf_mold": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 75.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        75,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        75,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        75,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        23,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        75,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        73,
+        0,
+        0,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        71,
+        0,
+        3,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        75,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        73,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        75
+      ]
+    ]
+  },
+  "limitations": "Model confidence is not a calibrated probability of disease. Validate on real field images before deployment.",
+  "field_test_metrics": {
+    "dataset": "PlantDoc (CC BY 4.0) \u2014 SEPARATE realistic field test",
+    "num_samples": 800,
+    "abstained_below_0_70": 225,
+    "abstention_rate": 0.2812,
+    "accuracy": null,
+    "macro_avg": {
+      "precision": 0.42994956640394033,
+      "recall": 0.30891809986637575,
+      "f1-score": 0.2819903531881007,
+      "support": 800.0
+    },
+    "weighted_avg": {
+      "precision": 0.43479090328470926,
+      "recall": 0.3275,
+      "f1-score": 0.2994390856446132,
+      "support": 800.0
+    },
+    "per_class": {
+      "corn_common_rust": {
+        "precision": 0.8315789473684211,
+        "recall": 0.6810344827586207,
+        "f1-score": 0.7488151658767772,
+        "support": 116.0
+      },
+      "potato_early_blight": {
+        "precision": 0.33783783783783783,
+        "recall": 0.21551724137931033,
+        "f1-score": 0.2631578947368421,
+        "support": 116.0
+      },
+      "potato_late_blight": {
+        "precision": 0.2037037037037037,
+        "recall": 0.10476190476190476,
+        "f1-score": 0.13836477987421383,
+        "support": 105.0
+      },
+      "tomato_bacterial_spot": {
+        "precision": 0.6666666666666666,
+        "recall": 0.07272727272727272,
+        "f1-score": 0.13114754098360656,
+        "support": 110.0
+      },
+      "tomato_early_blight": {
+        "precision": 0.24719101123595505,
+        "recall": 0.5,
+        "f1-score": 0.3308270676691729,
+        "support": 88.0
+      },
+      "tomato_healthy": {
+        "precision": 0.5,
+        "recall": 0.031746031746031744,
+        "f1-score": 0.05970149253731343,
+        "support": 63.0
+      },
+      "tomato_late_blight": {
+        "precision": 0.24085365853658536,
+        "recall": 0.7117117117117117,
+        "f1-score": 0.35990888382687924,
+        "support": 111.0
+      },
+      "tomato_leaf_mold": {
+        "precision": 0.4117647058823529,
+        "recall": 0.15384615384615385,
+        "f1-score": 0.224,
+        "support": 91.0
+      }
+    },
+    "labels_order": [
+      "corn_common_rust",
+      "potato_early_blight",
+      "potato_late_blight",
+      "tomato_bacterial_spot",
+      "tomato_early_blight",
+      "tomato_healthy",
+      "tomato_late_blight",
+      "tomato_leaf_mold"
+    ],
+    "confusion_matrix": [
+      [
+        79,
+        0,
+        1,
+        0,
+        11,
+        0,
+        10,
+        1
+      ],
+      [
+        7,
+        25,
+        19,
+        0,
+        21,
+        0,
+        38,
+        6
+      ],
+      [
+        0,
+        12,
+        11,
+        0,
+        16,
+        1,
+        63,
+        2
+      ],
+      [
+        7,
+        13,
+        6,
+        8,
+        42,
+        1,
+        27,
+        5
+      ],
+      [
+        1,
+        8,
+        6,
+        3,
+        44,
+        0,
+        23,
+        2
+      ],
+      [
+        0,
+        2,
+        1,
+        1,
+        16,
+        2,
+        38,
+        0
+      ],
+      [
+        0,
+        4,
+        7,
+        0,
+        17,
+        0,
+        79,
+        4
+      ],
+      [
+        1,
+        10,
+        3,
+        0,
+        11,
+        0,
+        50,
+        14
+      ]
+    ]
+  }
+}
