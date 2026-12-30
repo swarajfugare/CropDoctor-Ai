@@ -231,4 +231,12 @@
     <string name="none_selected">None</string>
     <string name="search_scans_hint">Search scans by crop or disease</string>
     <string name="ai_preliminary_note">AI screening is preliminary guidance only and not a confirmed diagnosis.</string>
+    <string name="scans_by_crop">Scans by Crop</string>
+    <string name="search_advisories_hint">Search advisories by crop or disease</string>
+    <string name="advisory_detail_title">Advisory Details</string>
+    <string name="delete_diary_title">Delete Diary Entry</string>
+    <string name="delete_expense_title">Delete Expense</string>
+    <string name="delete_record_confirm">Are you sure you want to delete this record?</string>
+    <string name="invalid_amount_error">Enter a valid amount greater than 0.</string>
+    <string name="follow_ups_title">Follow-ups</string>
 </resources>

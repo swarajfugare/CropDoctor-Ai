@@ -218,4 +218,12 @@
     <string name="none_selected">कोई नहीं</string>
     <string name="search_scans_hint">फसल या रोग से स्कैन खोजें</string>
     <string name="ai_preliminary_note">AI जांच केवल प्रारंभिक मार्गदर्शन है, यह पुष्ट निदान नहीं है।</string>
+    <string name="scans_by_crop">फसल के अनुसार स्कैन</string>
+    <string name="search_advisories_hint">फसल या रोग से सलाह खोजें</string>
+    <string name="advisory_detail_title">सलाह विवरण</string>
+    <string name="delete_diary_title">डायरी प्रविष्टि हटाएँ</string>
+    <string name="delete_expense_title">खर्च हटाएँ</string>
+    <string name="delete_record_confirm">क्या आप वाकई इस रिकॉर्ड को हटाना चाहते हैं?</string>
+    <string name="invalid_amount_error">0 से अधिक वैध राशि दर्ज करें।</string>
+    <string name="follow_ups_title">फ़ॉलो-अप</string>
 </resources>

@@ -3,6 +3,7 @@ package com.cropdoctor.ai.reports
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cropdoctor.ai.core.network.ApiResult
+import com.cropdoctor.ai.core.util.Validators
 import com.cropdoctor.ai.data.repository.Phase5Repository
 import com.cropdoctor.ai.domain.model.AdvisoryItem
 import com.cropdoctor.ai.domain.model.CropHealthTimeline
@@ -36,7 +37,14 @@ class Phase5ViewModel(
     private val _uiState = MutableStateFlow(Phase5UiState())
     val uiState: StateFlow<Phase5UiState> = _uiState.asStateFlow()
 
-    fun loadAll(language: String = "en", dateFrom: String? = null, dateTo: String? = null) {
+    private var activeLanguage: String = "en"
+    private var activeDateFrom: String? = null
+    private var activeDateTo: String? = null
+
+    fun loadAll(language: String = activeLanguage, dateFrom: String? = activeDateFrom, dateTo: String? = activeDateTo) {
+        activeLanguage = language
+        activeDateFrom = dateFrom
+        activeDateTo = dateTo
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val ov = repo.getOverview(dateFrom, dateTo)
@@ -78,8 +86,16 @@ class Phase5ViewModel(
     }
 
     fun addDiary(farmId: String, activity: String, date: String, notes: String?, onDone: () -> Unit) {
+        if (activity.trim().isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Activity is required.") }
+            return
+        }
+        if (!Validators.isValidRequiredDate(date)) {
+            _uiState.update { it.copy(errorMessage = "Date must use YYYY-MM-DD format.") }
+            return
+        }
         viewModelScope.launch {
-            when (val res = repo.createDiary(farmId, activity, date, notes)) {
+            when (val res = repo.createDiary(farmId, activity.trim(), date.trim(), notes?.trim()?.ifBlank { null })) {
                 is ApiResult.Success -> {
                     _uiState.update { it.copy(infoMessage = "Diary entry saved.") }
                     loadAll()
@@ -100,8 +116,16 @@ class Phase5ViewModel(
     }
 
     fun addExpense(farmId: String, category: String, amount: Double, date: String, notes: String?, onDone: () -> Unit) {
+        if (category.trim().isEmpty() || amount <= 0.0) {
+            _uiState.update { it.copy(errorMessage = "Valid category and positive amount are required.") }
+            return
+        }
+        if (!Validators.isValidRequiredDate(date)) {
+            _uiState.update { it.copy(errorMessage = "Date must use YYYY-MM-DD format.") }
+            return
+        }
         viewModelScope.launch {
-            when (val res = repo.createExpense(farmId, category, amount, date, notes)) {
+            when (val res = repo.createExpense(farmId, category.trim(), amount, date.trim(), notes?.trim()?.ifBlank { null })) {
                 is ApiResult.Success -> {
                     _uiState.update { it.copy(infoMessage = "Expense recorded.") }
                     loadAll()

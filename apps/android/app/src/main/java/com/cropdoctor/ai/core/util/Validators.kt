@@ -20,4 +20,6 @@ object Validators {
         if (trimmed.isEmpty()) return true
         return DATE_REGEX.matches(trimmed)
     }
+
+    fun isValidRequiredDate(value: String): Boolean = DATE_REGEX.matches(value.trim())
 }

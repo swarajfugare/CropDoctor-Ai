@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -55,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.cropdoctor.ai.R
 import com.cropdoctor.ai.core.design.BackgroundSoft
+import com.cropdoctor.ai.core.design.ConfirmDeleteDialog
 import com.cropdoctor.ai.core.design.EmptyStateCard
 import com.cropdoctor.ai.core.design.ErrorBanner
 import com.cropdoctor.ai.core.design.ErrorRed
@@ -62,8 +64,14 @@ import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.LeafTint
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
+import com.cropdoctor.ai.domain.model.AdvisoryItem
+import com.cropdoctor.ai.domain.model.DiaryEntryItem
+import com.cropdoctor.ai.domain.model.ExpenseItem
 import com.cropdoctor.ai.domain.model.Farm
 import com.cropdoctor.ai.domain.model.ScanReport
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val REPORT_TAB_RES = listOf(
     R.string.tab_overview,
@@ -89,6 +97,10 @@ fun ReportsHubScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showAddDiary by remember { mutableStateOf(false) }
     var showAddExpense by remember { mutableStateOf(false) }
+    var deletingDiary by remember { mutableStateOf<DiaryEntryItem?>(null) }
+    var deletingExpense by remember { mutableStateOf<ExpenseItem?>(null) }
+    var viewingAdvisory by remember { mutableStateOf<AdvisoryItem?>(null) }
+    var advisoryQuery by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     var notifState by remember { mutableStateOf(NotificationPermissionHelper.getState(context)) }
     val notifLauncher = rememberLauncherForActivityResult(
@@ -143,13 +155,13 @@ fun ReportsHubScreen(
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(stringResource(R.string.farm_health_summary), style = MaterialTheme.typography.titleMedium)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Farms: ${ov.totalFarms}")
-                                    Text("Plots: ${ov.totalPlots}")
-                                    Text("Crops: ${ov.totalCrops}")
+                                    Text("${stringResource(R.string.dashboard_farms)}: ${ov.totalFarms}")
+                                    Text("${stringResource(R.string.dashboard_plots)}: ${ov.totalPlots}")
+                                    Text("${stringResource(R.string.dashboard_active_crops)}: ${ov.totalCrops}")
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Scans: ${ov.totalScans}")
-                                    Text("Follow-ups: ${ov.pendingFollowUps}")
+                                    Text("${stringResource(R.string.dashboard_scans)}: ${ov.totalScans}")
+                                    Text("${stringResource(R.string.follow_ups_title)}: ${ov.pendingFollowUps}")
                                 }
                                 Text(
                                     "${stringResource(R.string.total_expenses)}: ₹${"%.2f".format(ov.totalExpenses)}",
@@ -171,6 +183,21 @@ fun ReportsHubScreen(
                                     val maxVal = ov.scansByFarm.maxOf { it.count }.coerceAtLeast(1)
                                     ov.scansByFarm.forEach { row ->
                                         BarRow(row.label, "${row.count}", row.count.toFloat() / maxVal)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Crop-wise Scans Bar Chart
+                    if (ov.scansByCrop.isNotEmpty()) {
+                        item {
+                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(stringResource(R.string.scans_by_crop), style = MaterialTheme.typography.titleMedium)
+                                    val maxCrop = ov.scansByCrop.maxOf { it.count }.coerceAtLeast(1)
+                                    ov.scansByCrop.forEach { row ->
+                                        BarRow(row.label, "${row.count}", row.count.toFloat() / maxCrop)
                                     }
                                 }
                             }
@@ -216,7 +243,7 @@ fun ReportsHubScreen(
                     }
                 }
                 if (uiState.followUps.isNotEmpty()) {
-                    item { Text("Follow-ups", style = MaterialTheme.typography.titleLarge) }
+                    item { Text(stringResource(R.string.follow_ups_title), style = MaterialTheme.typography.titleLarge) }
                     items(uiState.followUps, key = { it.id }) { fu ->
                         Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
                             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -269,7 +296,7 @@ fun ReportsHubScreen(
                                     Text("${d.activityType} • ${d.activityDate}", style = MaterialTheme.typography.titleMedium)
                                     d.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                                 }
-                                IconButton(onClick = { onDeleteDiary(d.id) }) {
+                                IconButton(onClick = { deletingDiary = d }) {
                                     Icon(Icons.Rounded.Delete, contentDescription = null, tint = ErrorRed)
                                 }
                             }
@@ -294,7 +321,7 @@ fun ReportsHubScreen(
                                     Text("${e.category} — ₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleMedium)
                                     Text("${e.expenseDate}${e.notes?.let { " • $it" } ?: ""}", style = MaterialTheme.typography.bodyMedium)
                                 }
-                                IconButton(onClick = { onDeleteExpense(e.id) }) {
+                                IconButton(onClick = { deletingExpense = e }) {
                                     Icon(Icons.Rounded.Delete, contentDescription = null, tint = ErrorRed)
                                 }
                             }
@@ -303,6 +330,26 @@ fun ReportsHubScreen(
                 }
             }
             4 -> {
+                if (uiState.advisories.isNotEmpty()) {
+                    item {
+                        OutlinedTextField(
+                            value = advisoryQuery,
+                            onValueChange = { advisoryQuery = it },
+                            placeholder = { Text(stringResource(R.string.search_advisories_hint)) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                    }
+                }
+                val filteredAdvisories = uiState.advisories.filter { adv ->
+                    val q = advisoryQuery.trim().lowercase()
+                    q.isEmpty() ||
+                        adv.title.lowercase().contains(q) ||
+                        adv.cropName.lowercase().contains(q) ||
+                        adv.diseaseName.lowercase().contains(q)
+                }
                 if (uiState.advisories.isEmpty()) {
                     item {
                         EmptyStateCard(
@@ -311,13 +358,19 @@ fun ReportsHubScreen(
                             subtitle = stringResource(R.string.no_reviewed_advisory),
                         )
                     }
+                } else if (filteredAdvisories.isEmpty()) {
+                    item { Text(stringResource(R.string.no_matching_results), style = MaterialTheme.typography.bodyMedium) }
                 } else {
-                    items(uiState.advisories, key = { it.id }) { adv ->
-                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                    items(filteredAdvisories, key = { it.id }) { adv ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { viewingAdvisory = adv },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                        ) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(adv.title, style = MaterialTheme.typography.titleMedium)
                                 Text("${adv.cropName} • ${adv.diseaseName}", style = MaterialTheme.typography.labelMedium, color = GreenPrimary)
-                                Text(adv.content, style = MaterialTheme.typography.bodyMedium)
+                                Text(adv.content, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
                                 adv.safetyNote?.let { Text("Safety: $it", style = MaterialTheme.typography.bodyMedium) }
                             }
                         }
@@ -329,7 +382,7 @@ fun ReportsHubScreen(
 
     if (showAddDiary && farms.isNotEmpty()) {
         AddDiaryDialog(
-            farmId = farms.first().id,
+            farms = farms,
             onDismiss = { showAddDiary = false },
             onSave = { fid, act, dt, notes -> onAddDiary(fid, act, dt, notes) { showAddDiary = false } },
         )
@@ -337,9 +390,54 @@ fun ReportsHubScreen(
 
     if (showAddExpense && farms.isNotEmpty()) {
         AddExpenseDialog(
-            farmId = farms.first().id,
+            farms = farms,
             onDismiss = { showAddExpense = false },
             onSave = { fid, cat, amt, dt, notes -> onAddExpense(fid, cat, amt, dt, notes) { showAddExpense = false } },
+        )
+    }
+
+    deletingDiary?.let { target ->
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.delete_diary_title),
+            message = stringResource(R.string.delete_record_confirm),
+            onConfirm = {
+                onDeleteDiary(target.id)
+                deletingDiary = null
+            },
+            onDismiss = { deletingDiary = null },
+        )
+    }
+
+    deletingExpense?.let { target ->
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.delete_expense_title),
+            message = stringResource(R.string.delete_record_confirm),
+            onConfirm = {
+                onDeleteExpense(target.id)
+                deletingExpense = null
+            },
+            onDismiss = { deletingExpense = null },
+        )
+    }
+
+    viewingAdvisory?.let { adv ->
+        AlertDialog(
+            onDismissRequest = { viewingAdvisory = null },
+            title = { Text(stringResource(R.string.advisory_detail_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(adv.title, style = MaterialTheme.typography.titleMedium)
+                    Text("${adv.cropName} • ${adv.diseaseName}", style = MaterialTheme.typography.labelMedium, color = GreenPrimary)
+                    Text("${stringResource(R.string.symptoms_label)}: ${adv.symptoms}", style = MaterialTheme.typography.bodyMedium)
+                    adv.prevention?.let { Text("${stringResource(R.string.prevention_label)}: $it", style = MaterialTheme.typography.bodyMedium) }
+                    Text(adv.content, style = MaterialTheme.typography.bodyMedium)
+                    adv.safetyNote?.let { Text("${stringResource(R.string.safety_note_label)}: $it", style = MaterialTheme.typography.bodyMedium) }
+                    Text(adv.updatedAt.take(10), style = MaterialTheme.typography.labelMedium)
+                }
+            },
+            confirmButton = {
+                Button(onClick = { viewingAdvisory = null }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
 }
@@ -371,12 +469,14 @@ private fun BarRow(label: String, valueText: String, fraction: Float) {
 
 @Composable
 private fun AddDiaryDialog(
-    farmId: String,
+    farms: List<Farm>,
     onDismiss: () -> Unit,
     onSave: (String, String, String, String?) -> Unit,
 ) {
+    val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    var selectedFarmId by rememberSaveable { mutableStateOf(farms.first().id) }
     var activity by rememberSaveable { mutableStateOf("Irrigation") }
-    var date by rememberSaveable { mutableStateOf("2026-12-30") }
+    var date by rememberSaveable { mutableStateOf(today) }
     var notes by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
@@ -384,42 +484,84 @@ private fun AddDiaryDialog(
         title = { Text(stringResource(R.string.add_diary_entry)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    farms.forEach { f ->
+                        FilterChip(
+                            selected = selectedFarmId == f.id,
+                            onClick = { selectedFarmId = f.id },
+                            label = { Text(f.name) },
+                        )
+                    }
+                }
                 OutlinedTextField(activity, { activity = it }, label = { Text(stringResource(R.string.activity_label)) }, singleLine = true)
                 OutlinedTextField(date, { date = it }, label = { Text(stringResource(R.string.date_iso_label)) }, singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.notes_label)) })
             }
         },
-        confirmButton = { Button(onClick = { onSave(farmId, activity, date, notes) }) { Text(stringResource(R.string.save)) } },
+        confirmButton = { Button(onClick = { onSave(selectedFarmId, activity, date, notes) }) { Text(stringResource(R.string.save)) } },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
 @Composable
 private fun AddExpenseDialog(
-    farmId: String,
+    farms: List<Farm>,
     onDismiss: () -> Unit,
     onSave: (String, String, Double, String, String?) -> Unit,
 ) {
+    val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    var selectedFarmId by rememberSaveable { mutableStateOf(farms.first().id) }
     var category by rememberSaveable { mutableStateOf("Seeds") }
     var amount by rememberSaveable { mutableStateOf("") }
-    var date by rememberSaveable { mutableStateOf("2026-12-30") }
+    var date by rememberSaveable { mutableStateOf(today) }
     var notes by rememberSaveable { mutableStateOf("") }
+    var amountError by remember { mutableStateOf<String?>(null) }
+    val invalidAmountText = stringResource(R.string.invalid_amount_error)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_expense)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    farms.forEach { f ->
+                        FilterChip(
+                            selected = selectedFarmId == f.id,
+                            onClick = { selectedFarmId = f.id },
+                            label = { Text(f.name) },
+                        )
+                    }
+                }
                 OutlinedTextField(category, { category = it }, label = { Text(stringResource(R.string.category_label)) }, singleLine = true)
-                OutlinedTextField(amount, { amount = it }, label = { Text(stringResource(R.string.amount_inr)) }, singleLine = true)
+                OutlinedTextField(
+                    amount,
+                    {
+                        amount = it
+                        amountError = null
+                    },
+                    label = { Text(stringResource(R.string.amount_inr)) },
+                    isError = amountError != null,
+                    singleLine = true,
+                )
+                amountError?.let { Text(it, color = ErrorRed, style = MaterialTheme.typography.labelMedium) }
                 OutlinedTextField(date, { date = it }, label = { Text(stringResource(R.string.date_iso_label)) }, singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.notes_label)) })
             }
         },
         confirmButton = {
             Button(onClick = {
-                val parsed = amount.toDoubleOrNull() ?: return@Button
-                onSave(farmId, category, parsed, date, notes)
+                val parsed = amount.trim().toDoubleOrNull()
+                if (parsed == null || parsed <= 0.0) {
+                    amountError = invalidAmountText
+                    return@Button
+                }
+                onSave(selectedFarmId, category, parsed, date, notes)
             }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

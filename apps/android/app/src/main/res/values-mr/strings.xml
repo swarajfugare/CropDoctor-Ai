@@ -218,4 +218,12 @@
     <string name="none_selected">काहीही नाही</string>
     <string name="search_scans_hint">पीक किंवा रोगानुसार स्कॅन शोधा</string>
     <string name="ai_preliminary_note">AI तपासणी ही केवळ प्राथमिक माहिती आहे, ती अंतिम निदान नाही.</string>
+    <string name="scans_by_crop">पिकानुसार स्कॅन</string>
+    <string name="search_advisories_hint">पीक किंवा रोगानुसार सल्ला शोधा</string>
+    <string name="advisory_detail_title">सल्ला तपशील</string>
+    <string name="delete_diary_title">दैनंदिनी नोंद हटवा</string>
+    <string name="delete_expense_title">खर्च हटवा</string>
+    <string name="delete_record_confirm">तुम्हाला ही नोंद नक्की हटवायची आहे का?</string>
+    <string name="invalid_amount_error">0 पेक्षा जास्त वैध रक्कम टाका.</string>
+    <string name="follow_ups_title">फॉलो-अप</string>
 </resources>
