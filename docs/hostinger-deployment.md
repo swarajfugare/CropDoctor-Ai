@@ -1,7 +1,7 @@
 # CropDoctor AI — Hostinger Custom Node.js Deployment Guide
 
 ## 1. Combined Single-Process Architecture (`Fastify 5 + Next.js 15`)
-- **Primary Process:** `services/api-node/dist/server.js` (`SERVE_ADMIN_UI=true`)
+- **Primary Process:** `server.js` (Hostinger root wrapper that loads `services/api-node/dist/server.js` in the same Node.js process with `SERVE_ADMIN_UI=true`)
 - **Routing:**
   - `/api/v1/*` → Fastify 5 API (JWT auth, `@fastify/multipart`, `@fastify/rate-limit`, `@fastify/cors`, Pino logs)
   - `/login`, `/`, `/farmers`, `/farms`, `/scans`, `/diseases`, `/advisories`, `/blogs`, `/_next/*` → Next.js 15 Admin Panel (`apps/admin`) via `nextBridge.ts`
@@ -20,7 +20,9 @@ Convert the Hostinger application from the Next.js preset to **`Other`** so Host
 - **Package manager:** `npm`
 - **Build command:** `npm run build`
 - **Output directory:** `hostinger-output`
-- **Entry file:** `services/api-node/dist/server.js`
+- **Entry file (Hostinger startup file):** `server.js`
+  - Hostinger's LiteSpeed Node.js launcher (`lsnode.js`) looks for `server.js` at the root of the published `hostinger-output` directory (`nodejs/server.js`).
+  - `hostinger-output/server.js` is a lightweight CommonJS wrapper generated during `npm run build` that loads `services/api-node/dist/server.js` in the **same Node.js process**.
 - **Runtime environment:**
   - `SERVE_ADMIN_UI=true`
   - `NODE_ENV=production`
@@ -69,6 +71,6 @@ See [`.env.hostinger.example`](../.env.hostinger.example) for the complete copy-
   4. Sign in with your Super Admin account at `https://farmer.refixer.in/login` and verify Dashboard loads.
 - **Rollback Strategy:** Revert Hostinger's application type back to Next.js (`Root Directory: apps/admin`, `Output Directory: .next`) and redeploy the previous working commit; `apps/admin` and `services/api-node` remain independently buildable.
 - **Troubleshooting `503 Service Unavailable`:**
-  - Verify **Entry file** is `services/api-node/dist/server.js` (relative to `Output directory: hostinger-output`, **not** `hostinger-output/services/api-node/dist/server.js`).
+  - Verify **Output directory** is `hostinger-output` and **Entry file** is `server.js` (Hostinger's `lsnode.js` requires `nodejs/server.js` at the published root; `hostinger-output/server.js` internally loads `services/api-node/dist/server.js`).
   - Verify `CORS_ALLOWED_ORIGINS` is explicitly set to `https://farmer.refixer.in` when `NODE_ENV=production` (without it, `env.ts` rejects the localhost fallback and exits on startup).
   - Verify `SERVE_ADMIN_UI=true` is set in Hostinger's environment variables so Fastify initializes `nextBridge.ts`.

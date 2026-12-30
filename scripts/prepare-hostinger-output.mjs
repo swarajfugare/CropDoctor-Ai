@@ -78,20 +78,48 @@ if (fs.existsSync(path.join(adminSrcDir, "public"))) {
 copyFiltered(path.join(adminSrcDir, ".next"), path.join(outAdminDir, ".next"));
 copyFiltered(path.join(adminSrcDir, "node_modules"), path.join(outAdminDir, "node_modules"), true);
 
-// 5. Write staged root package.json
+// 5. Write Hostinger root CommonJS startup wrapper (hostinger-output/server.js)
+// Hostinger's LiteSpeed Node.js launcher (lsnode.js) looks for server.js at the published root.
+const rootServerWrapper = `"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+if (!process.env.SERVE_ADMIN_UI) {
+  process.env.SERVE_ADMIN_UI = "true";
+}
+
+const targetPath = path.resolve(__dirname, "services", "api-node", "dist", "server.js");
+if (!fs.existsSync(targetPath)) {
+  console.error(\`Hostinger startup wrapper error: target entry file not found at \${targetPath}\`);
+  process.exit(1);
+}
+
+import(pathToFileURL(targetPath).href).catch((err) => {
+  const detail = err instanceof Error ? \`\${err.name}: \${err.message}\` : String(err);
+  console.error("Hostinger startup wrapper failed to start server:", detail);
+  process.exit(1);
+});
+`;
+fs.writeFileSync(path.join(outDir, "server.js"), rootServerWrapper);
+
+// 6. Write staged root package.json
 const stagedPkg = {
   name: "cropdoctor-ai-hostinger-runtime",
   version: "1.0.0",
   private: true,
+  main: "server.js",
   engines: { node: ">=20.0.0" },
   scripts: {
-    start: "SERVE_ADMIN_UI=true node services/api-node/dist/server.js",
+    start: "SERVE_ADMIN_UI=true node server.js",
   },
 };
 fs.writeFileSync(path.join(outDir, "package.json"), JSON.stringify(stagedPkg, null, 2) + "\n");
 
-// 6. Validate final staged directory structure
+// 7. Validate final staged directory structure
 const requiredOutputs = [
+  "server.js",
   "package.json",
   "services/api-node/package.json",
   "services/api-node/dist/server.js",
