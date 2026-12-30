@@ -5,6 +5,7 @@ import {
   PublicBlogItem,
   PublicDiseaseItem,
   PublicRepository,
+  SupabasePublicRepository,
 } from "../src/repositories/publicRepo.js";
 import { AdvisoryItemResult, AdvisoryRepository } from "../src/repositories/reportsAdvisoryRepo.js";
 import { ContactNotificationInput, EmailService, SmtpEmailService } from "../src/services/emailService.js";
@@ -410,13 +411,15 @@ describe("Phase 7.11 Public Website API Migration", () => {
         },
       });
       expect(ok.statusCode).toBe(202);
-      expect(ok.json().status).toBe("sent");
+      expect(ok.json().status).toBe("accepted");
+      expect(ok.json().message).toContain("accepted for delivery");
     }
     expect(emailService.sent).toHaveLength(5);
 
     const rateLimited = await app.inject({
       method: "POST",
       url: "/api/v1/public/contact",
+      headers: { "x-forwarded-for": "203.0.113.99" }, // spoofed header must not bypass limit
       payload: {
         name: "Farmer",
         email: "farmer@example.com",
@@ -426,5 +429,97 @@ describe("Phase 7.11 Public Website API Migration", () => {
     });
     expect(rateLimited.statusCode).toBe(429);
     expect(rateLimited.json().error.code).toBe("RATE_LIMITED");
+  });
+
+  it("validates empty name, short subject, short message, and handles SMTP auth/timeout/rejected-recipient failures safely", async () => {
+    const smtpCfg = loadConfig({
+      NODE_ENV: "test",
+      SUPABASE_JWT_SECRET: JWT_SECRET,
+      SMTP_HOST: "smtp.internal.example",
+      SMTP_PORT: "587",
+      SMTP_USERNAME: "mailer@example.com",
+      SMTP_PASSWORD: "TOP_SECRET_SMTP_PASSWORD",
+      SMTP_FROM_EMAIL: "noreply@example.com",
+      CONTACT_ADMIN_EMAIL: "admin@example.com",
+    });
+
+    // Validation edge cases: empty name, 1-char subject, <10-char message
+    const valApp = await buildApp({
+      config: smtpCfg,
+      publicRepo: new MemPublicRepo(),
+      advisoryRepo: new MemAdvisoryRepo(),
+      emailService: new MockEmailService(),
+    });
+    expect((await valApp.inject({ method: "POST", url: "/api/v1/public/contact", payload: { name: "  ", email: "f@example.com", subject: "Help", message: "Valid message body" } })).statusCode).toBe(422);
+    expect((await valApp.inject({ method: "POST", url: "/api/v1/public/contact", payload: { name: "Farmer", email: "f@example.com", subject: "A", message: "Valid message body" } })).statusCode).toBe(422);
+    expect((await valApp.inject({ method: "POST", url: "/api/v1/public/contact", payload: { name: "Farmer", email: "f@example.com", subject: "Help", message: "Too short" } })).statusCode).toBe(422);
+
+    // SMTP connection timeout -> 503 without leaking host/secrets
+    const timeoutApp = await buildApp({
+      config: smtpCfg,
+      publicRepo: new MemPublicRepo(),
+      advisoryRepo: new MemAdvisoryRepo(),
+      emailService: new SmtpEmailService(smtpCfg, () => ({
+        async sendMail() {
+          throw new Error("ETIMEDOUT connecting to smtp.internal.example:587");
+        },
+      })),
+    });
+    const rTimeout = await timeoutApp.inject({
+      method: "POST",
+      url: "/api/v1/public/contact",
+      payload: { name: "Farmer", email: "f@example.com", subject: "Help", message: "Need help with tomato leaf spots" },
+    });
+    expect(rTimeout.statusCode).toBe(503);
+    expect(rTimeout.json().error.code).toBe("EMAIL_DELIVERY_FAILED");
+    expect(JSON.stringify(rTimeout.json())).not.toContain("smtp.internal.example");
+
+    // SMTP authentication failure -> 503 without leaking password
+    const authFailApp = await buildApp({
+      config: smtpCfg,
+      publicRepo: new MemPublicRepo(),
+      advisoryRepo: new MemAdvisoryRepo(),
+      emailService: new SmtpEmailService(smtpCfg, () => ({
+        async sendMail() {
+          throw new Error("535 Authentication failed for TOP_SECRET_SMTP_PASSWORD");
+        },
+      })),
+    });
+    const rAuth = await authFailApp.inject({
+      method: "POST",
+      url: "/api/v1/public/contact",
+      payload: { name: "Farmer", email: "f@example.com", subject: "Help", message: "Need help with tomato leaf spots" },
+    });
+    expect(rAuth.statusCode).toBe(503);
+    expect(JSON.stringify(rAuth.json())).not.toContain("TOP_SECRET_SMTP_PASSWORD");
+
+    // SMTP rejected recipient -> 503 (never falsely returns 202)
+    const rejectedApp = await buildApp({
+      config: smtpCfg,
+      publicRepo: new MemPublicRepo(),
+      advisoryRepo: new MemAdvisoryRepo(),
+      emailService: new SmtpEmailService(smtpCfg, () => ({
+        async sendMail() {
+          return { accepted: [], rejected: ["admin@example.com"] };
+        },
+      })),
+    });
+    const rRej = await rejectedApp.inject({
+      method: "POST",
+      url: "/api/v1/public/contact",
+      payload: { name: "Farmer", email: "f@example.com", subject: "Help", message: "Need help with tomato leaf spots" },
+    });
+    expect(rRej.statusCode).toBe(503);
+    expect(rRej.json().error.code).toBe("EMAIL_DELIVERY_FAILED");
+
+    // Public repo requires SUPABASE_ANON_KEY and never falls back to SUPABASE_SERVICE_ROLE_KEY
+    const noAnonCfg = loadConfig({
+      NODE_ENV: "test",
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-should-not-be-used",
+    });
+    await expect(new SupabasePublicRepository(noAnonCfg).getPublishedDiseaseById(crypto.randomUUID())).rejects.toThrow(
+      "Supabase client configuration is missing.",
+    );
   });
 });

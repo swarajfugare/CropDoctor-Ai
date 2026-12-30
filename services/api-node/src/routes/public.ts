@@ -111,8 +111,8 @@ export function registerPublicRoutes(
     });
 
     return reply.code(202).send({
-      status: "sent",
-      message: "Your message has been delivered to the CropDoctor AI team.",
+      status: "accepted",
+      message: "Your message has been accepted for delivery by our mail server.",
     });
   });
 }

@@ -15,12 +15,25 @@ export interface EmailService {
   sendContactNotification(input: ContactNotificationInput): Promise<void>;
 }
 
+export interface MailTransporter {
+  sendMail(mailOptions: {
+    from: string;
+    to: string;
+    replyTo: string;
+    subject: string;
+    text: string;
+  }): Promise<{ accepted?: unknown[]; rejected?: unknown[] }>;
+}
+
 /**
  * Server-side SMTP email service for public website contact submissions.
- * Never pretends delivery succeeded when SMTP is unconfigured or fails.
+ * Never pretends delivery succeeded when SMTP is unconfigured, fails, or rejects recipients.
  */
 export class SmtpEmailService implements EmailService {
-  constructor(private readonly cfg: NodeApiConfig) {}
+  constructor(
+    private readonly cfg: NodeApiConfig,
+    private readonly transporterFactory?: () => MailTransporter,
+  ) {}
 
   get isConfigured(): boolean {
     return Boolean(this.cfg.smtpHost && this.cfg.smtpFromEmail && this.cfg.contactAdminEmail);
@@ -34,22 +47,25 @@ export class SmtpEmailService implements EmailService {
       );
     }
 
-    const transporter = nodemailer.createTransport({
-      host: this.cfg.smtpHost,
-      port: this.cfg.smtpPort,
-      secure: this.cfg.smtpPort === 465,
-      requireTLS: this.cfg.smtpUseTls && this.cfg.smtpPort !== 465,
-      auth:
-        this.cfg.smtpUsername && this.cfg.smtpPassword
-          ? { user: this.cfg.smtpUsername, pass: this.cfg.smtpPassword }
-          : undefined,
-      connectionTimeout: 15000,
-      greetingTimeout: 15000,
-      socketTimeout: 15000,
-    });
+    const transporter: MailTransporter = this.transporterFactory
+      ? this.transporterFactory()
+      : nodemailer.createTransport({
+          host: this.cfg.smtpHost,
+          port: this.cfg.smtpPort,
+          secure: this.cfg.smtpPort === 465,
+          requireTLS: this.cfg.smtpUseTls && this.cfg.smtpPort !== 465,
+          auth:
+            this.cfg.smtpUsername && this.cfg.smtpPassword
+              ? { user: this.cfg.smtpUsername, pass: this.cfg.smtpPassword }
+              : undefined,
+          connectionTimeout: 15000,
+          greetingTimeout: 15000,
+          socketTimeout: 15000,
+        });
 
+    let info: { accepted?: unknown[]; rejected?: unknown[] };
     try {
-      await transporter.sendMail({
+      info = await transporter.sendMail({
         from: this.cfg.smtpFromEmail,
         to: this.cfg.contactAdminEmail,
         replyTo: input.sender_email,
@@ -64,7 +80,16 @@ export class SmtpEmailService implements EmailService {
     } catch {
       throw new ServiceUnavailableError(
         "EMAIL_DELIVERY_FAILED",
-        "Unable to deliver your message right now. Please try again later.",
+        "Unable to accept your message for delivery right now. Please try again later.",
+      );
+    }
+
+    const rejectedCount = Array.isArray(info?.rejected) ? info.rejected.length : 0;
+    const acceptedCount = Array.isArray(info?.accepted) ? info.accepted.length : 0;
+    if (rejectedCount > 0 || acceptedCount === 0) {
+      throw new ServiceUnavailableError(
+        "EMAIL_DELIVERY_FAILED",
+        "Mail server did not accept the recipient for delivery.",
       );
     }
   }
