@@ -1,5 +1,7 @@
 package com.cropdoctor.ai.profile
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +37,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -216,6 +220,26 @@ fun ProfileScreen(
                     Text(stringResource(R.string.account_privacy_desc), style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(6.dp))
                     ProfileRow(stringResource(R.string.app_version_label), BuildConfig.VERSION_NAME)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val ctx = LocalContext.current
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            val lang = selectedLanguage.code
+                            ctx.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://farmer.refixer.in/$lang/privacy")),
+                            )
+                        }) {
+                            Text(stringResource(R.string.privacy_policy_link))
+                        }
+                        TextButton(onClick = {
+                            val lang = selectedLanguage.code
+                            ctx.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://farmer.refixer.in/$lang/contact")),
+                            )
+                        }) {
+                            Text(stringResource(R.string.request_account_deletion), color = ErrorRed)
+                        }
+                    }
                 }
             }
         }

@@ -249,4 +249,6 @@
     <string name="total_income_label">Income</string>
     <string name="net_balance_label">Net</string>
     <string name="farm_calendar_title">Farm Calendar</string>
+    <string name="privacy_policy_link">Privacy Policy</string>
+    <string name="request_account_deletion">Request Account Deletion</string>
 </resources>

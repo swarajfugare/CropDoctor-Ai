@@ -236,4 +236,6 @@
     <string name="total_income_label">उत्पन्न</string>
     <string name="net_balance_label">निव्वळ शिल्लक</string>
     <string name="farm_calendar_title">शेती दिनदर्शिका</string>
+    <string name="privacy_policy_link">गोपनीयता धोरण</string>
+    <string name="request_account_deletion">खाते हटवण्याची विनंती</string>
 </resources>

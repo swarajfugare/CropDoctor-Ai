@@ -236,4 +236,6 @@
     <string name="total_income_label">आय</string>
     <string name="net_balance_label">शुद्ध लाभ</string>
     <string name="farm_calendar_title">कृषि कैलेंडर</string>
+    <string name="privacy_policy_link">गोपनीयता नीति</string>
+    <string name="request_account_deletion">खाता हटाने का अनुरोध</string>
 </resources>
