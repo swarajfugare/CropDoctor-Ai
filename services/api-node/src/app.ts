@@ -136,6 +136,9 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
 
   app.addHook("onSend", async (req, reply, payload) => {
     reply.header("X-Request-ID", req.id);
+    if (req.url.startsWith("/api/v1/") && !reply.hasHeader("cache-control")) {
+      reply.header("Cache-Control", "private, no-store");
+    }
     return payload;
   });
 

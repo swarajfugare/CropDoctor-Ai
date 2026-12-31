@@ -1,3 +1,5 @@
+import { clearAdminQueryCache, invalidateAdminQueries } from "./adminQueryCache";
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -135,6 +137,7 @@ async function adminGet<T>(path: string): Promise<T> {
   });
   if (res.status === 401 || res.status === 403) {
     setStoredToken(null);
+    clearAdminQueryCache();
     throw new Error("UNAUTHORIZED");
   }
   if (!res.ok) {
@@ -438,6 +441,7 @@ async function adminMutate<T>(
   });
   if (res.status === 401 || res.status === 403) {
     setStoredToken(null);
+    clearAdminQueryCache();
     throw new Error("UNAUTHORIZED");
   }
   if (!res.ok) {
@@ -451,9 +455,12 @@ async function adminMutate<T>(
     throw new Error(message);
   }
   if (res.status === 204) {
+    invalidateAdminQueries();
     return undefined as T;
   }
-  return (await res.json()) as T;
+  const json = (await res.json()) as T;
+  invalidateAdminQueries();
+  return json;
 }
 
 export function fetchAdminScans(params: {
@@ -901,6 +908,7 @@ export async function downloadAdminCsv(
   });
   if (res.status === 401 || res.status === 403) {
     setStoredToken(null);
+    clearAdminQueryCache();
     throw new Error("UNAUTHORIZED");
   }
   if (!res.ok) {

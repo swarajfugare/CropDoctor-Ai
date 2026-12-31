@@ -36,6 +36,7 @@ class SupabaseAuthRepository(
     private val prefs: SessionPreferences,
     private val supabaseUrl: String = BuildConfig.SUPABASE_URL,
     private val supabaseAnonKey: String = BuildConfig.SUPABASE_ANON_KEY,
+    private val onSessionCleared: () -> Unit = {},
 ) : AuthRepository {
 
     private val _session = MutableStateFlow(prefs.getSession())
@@ -68,6 +69,10 @@ class SupabaseAuthRepository(
                 handleSessionExpired()
                 null
             }
+        } catch (_: java.io.IOException) {
+            // Preserve local offline session when network is unreachable; OkHttp authenticator will refresh when back online.
+            _session.value = current
+            current
         } catch (_: Throwable) {
             handleSessionExpired()
             null
@@ -174,11 +179,13 @@ class SupabaseAuthRepository(
             }
         }
         prefs.clearSession()
+        onSessionCleared()
         _session.value = null
     }
 
     override fun handleSessionExpired() {
         prefs.clearSession()
+        onSessionCleared()
         _session.value = null
     }
 

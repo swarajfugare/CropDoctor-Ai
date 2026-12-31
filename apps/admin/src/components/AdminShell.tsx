@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AdminMe, fetchAdminMe, setStoredToken } from "@/lib/adminApi";
+import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { ADMIN_DASHBOARD_ROUTE, buildLoginRedirectUrl } from "@/lib/adminRoutes";
 
 const NAV_ITEMS = [
@@ -43,30 +43,14 @@ function isActiveRoute(pathname: string, href: string): boolean {
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [admin, setAdmin] = useState<AdminMe | null>(null);
-  const [checking, setChecking] = useState(true);
+  const { admin, checking, signOut } = useAdminAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    fetchAdminMe()
-      .then((me) => {
-        if (active) {
-          setAdmin(me);
-          setChecking(false);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setStoredToken(null);
-          setChecking(false);
-          router.replace(buildLoginRedirectUrl(pathname));
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [pathname, router]);
+    if (!checking && !admin) {
+      router.replace(buildLoginRedirectUrl(pathname));
+    }
+  }, [admin, checking, pathname, router]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -141,7 +125,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               type="button"
               className="btn-outline btn-sm"
               onClick={() => {
-                setStoredToken(null);
+                signOut();
                 router.replace("/login");
               }}
             >

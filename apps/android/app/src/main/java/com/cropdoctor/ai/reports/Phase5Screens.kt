@@ -57,12 +57,12 @@ import androidx.compose.ui.unit.dp
 import com.cropdoctor.ai.R
 import com.cropdoctor.ai.core.design.BackgroundSoft
 import com.cropdoctor.ai.core.design.ConfirmDeleteDialog
+import com.cropdoctor.ai.core.design.DashboardSkeleton
 import com.cropdoctor.ai.core.design.EmptyStateCard
 import com.cropdoctor.ai.core.design.ErrorBanner
 import com.cropdoctor.ai.core.design.ErrorRed
 import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.LeafTint
-import com.cropdoctor.ai.core.design.LoadingStateView
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
 import com.cropdoctor.ai.domain.model.AdvisoryItem
@@ -112,7 +112,7 @@ fun ReportsHubScreen(
     }
 
     if (uiState.isLoading && uiState.overview == null && uiState.diaryEntries.isEmpty() && uiState.expenses.isEmpty()) {
-        LoadingStateView()
+        DashboardSkeleton()
         return
     }
 

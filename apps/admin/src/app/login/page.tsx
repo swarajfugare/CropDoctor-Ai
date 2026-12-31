@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
-import { fetchAdminMe, getStoredToken, setStoredToken, signInAsAdmin } from "@/lib/adminApi";
+import { useAdminAuth } from "@/components/AdminAuthProvider";
+import { signInAsAdmin } from "@/lib/adminApi";
 import { resolveSafeAdminRedirect } from "@/lib/adminRoutes";
 
 function readReturnToFromLocation(): string | null {
@@ -12,36 +13,25 @@ function readReturnToFromLocation(): string | null {
 
 export default function LoginPage() {
   const router = useRouter();
+  const { admin, checking, setVerifiedAdmin } = useAdminAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    if (!getStoredToken()) return;
-    fetchAdminMe()
-      .then(() => {
-        if (active) {
-          router.replace(resolveSafeAdminRedirect(readReturnToFromLocation()));
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setStoredToken(null);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [router]);
+    if (!checking && admin) {
+      router.replace(resolveSafeAdminRedirect(readReturnToFromLocation()));
+    }
+  }, [admin, checking, router]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      await signInAsAdmin(email.trim(), password);
+      const me = await signInAsAdmin(email.trim(), password);
+      setVerifiedAdmin(me);
       router.replace(resolveSafeAdminRedirect(readReturnToFromLocation()));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed.");

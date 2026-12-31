@@ -61,7 +61,7 @@ import com.cropdoctor.ai.core.design.ErrorBanner
 import com.cropdoctor.ai.core.design.ErrorRed
 import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.LeafTint
-import com.cropdoctor.ai.core.design.LoadingStateView
+import com.cropdoctor.ai.core.design.ProfileSkeleton
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
 import com.cropdoctor.ai.domain.model.AppLanguage
@@ -81,7 +81,7 @@ fun ProfileScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     if (uiState.isLoading && uiState.profile == null) {
-        LoadingStateView()
+        ProfileSkeleton()
         return
     }
 

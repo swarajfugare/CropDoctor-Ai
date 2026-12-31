@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cropdoctor.ai.R
 import com.cropdoctor.ai.core.design.BackgroundSoft
+import com.cropdoctor.ai.core.design.DashboardSkeleton
 import com.cropdoctor.ai.core.design.ErrorRed
 import com.cropdoctor.ai.core.design.GreenAccent
 import com.cropdoctor.ai.core.design.GreenPrimary
@@ -85,6 +86,14 @@ fun DashboardScreen(
     onOpenFarmDetail: (Farm) -> Unit,
     onOpenScanDetail: (ScanReport) -> Unit,
 ) {
+    if (farmUiState.isLoading && farmUiState.farms.isEmpty() &&
+        scanState.isLoadingHistory && scanState.scans.isEmpty() &&
+        phase5State.isLoading && phase5State.overview == null
+    ) {
+        DashboardSkeleton()
+        return
+    }
+
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = when {
         hour < 12 -> stringResource(R.string.greeting_morning)

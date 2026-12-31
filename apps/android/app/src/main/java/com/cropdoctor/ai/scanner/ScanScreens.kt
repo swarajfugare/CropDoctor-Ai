@@ -77,7 +77,7 @@ import com.cropdoctor.ai.core.design.EmptyStateCard
 import com.cropdoctor.ai.core.design.ErrorBanner
 import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.LeafTint
-import com.cropdoctor.ai.core.design.LoadingStateView
+import com.cropdoctor.ai.core.design.ScanReportSkeleton
 import com.cropdoctor.ai.core.design.StatusPill
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
@@ -524,7 +524,7 @@ fun ReportsScreen(
 
         if (uiState.errorMessage != null) item { ErrorBanner(uiState.errorMessage) }
         if (uiState.isLoadingHistory && uiState.scans.isEmpty()) {
-            item { LoadingStateView(modifier = Modifier.height(180.dp)) }
+            item { ScanReportSkeleton(itemCount = 3) }
         } else if (uiState.scans.isEmpty()) {
             item {
                 EmptyStateCard(

@@ -62,9 +62,11 @@ export interface PublicAdvisoryItem {
   updated_at: string;
 }
 
-async function safeGet<T>(path: string, fallback: T): Promise<T> {
+async function safeGet<T>(path: string, fallback: T, revalidateSeconds = 600): Promise<T> {
   try {
-    const res = await fetch(`${API_BASE_URL}${path}`, { next: { revalidate: 60 } });
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      next: { revalidate: revalidateSeconds },
+    });
     if (!res.ok) return fallback;
     return (await res.json()) as T;
   } catch {

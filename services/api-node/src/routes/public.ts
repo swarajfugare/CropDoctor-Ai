@@ -51,42 +51,46 @@ export function registerPublicRoutes(
     contactHits.set(clientIp, recent);
   }
 
-  app.get("/api/v1/public/diseases", async (request) => {
+  app.get("/api/v1/public/diseases", async (request, reply) => {
     const parsed = diseaseQuerySchema.safeParse(request.query);
     if (!parsed.success) {
       throw new ValidationError("Invalid query parameters", parsed.error.flatten());
     }
+    reply.header("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
     return publicRepo.listPublishedDiseases(parsed.data);
   });
 
   app.get<{ Params: { disease_id: string } }>(
     "/api/v1/public/diseases/:disease_id",
-    async (request) => {
+    async (request, reply) => {
       const idOk = uuidSchema.safeParse(request.params.disease_id);
       if (!idOk.success) throw new ValidationError("Invalid disease_id UUID");
       const item = await publicRepo.getPublishedDiseaseById(idOk.data);
       if (!item) throw new NotFoundError("Disease knowledge entry");
+      reply.header("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
       return item;
     },
   );
 
-  app.get("/api/v1/public/blogs", async (request) => {
+  app.get("/api/v1/public/blogs", async (request, reply) => {
     const parsed = blogQuerySchema.safeParse(request.query);
     if (!parsed.success) {
       throw new ValidationError("Invalid query parameters", parsed.error.flatten());
     }
+    reply.header("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
     return publicRepo.listPublishedBlogs(parsed.data);
   });
 
   app.get<{ Params: { slug: string }; Querystring: { language?: string } }>(
     "/api/v1/public/blogs/:slug",
-    async (request) => {
+    async (request, reply) => {
       const slugOk = slugSchema.safeParse(request.params.slug);
       if (!slugOk.success) throw new ValidationError("Invalid blog slug");
       const langOk = languageCodeEnum.default("mr").safeParse(request.query.language);
       if (!langOk.success) throw new ValidationError("Invalid language");
       const item = await publicRepo.getPublishedBlogBySlug(slugOk.data, langOk.data);
       if (!item) throw new NotFoundError("Blog post");
+      reply.header("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
       return item;
     },
   );

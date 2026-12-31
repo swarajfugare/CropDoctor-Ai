@@ -172,8 +172,10 @@ fun CropDoctorNavRoot(container: AppContainer) {
             scanViewModel.loadScans(language = selectedLanguage.code)
             phase5ViewModel.loadAll(language = selectedLanguage.code)
             while (true) {
-                delay(15_000L)
-                container.serverHealthChecker.checkHealth()
+                delay(60_000L)
+                if (isOnline) {
+                    container.serverHealthChecker.checkHealth()
+                }
             }
         }
 

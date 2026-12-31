@@ -63,9 +63,9 @@ import com.cropdoctor.ai.core.design.ConfirmDeleteDialog
 import com.cropdoctor.ai.core.design.EmptyStateCard
 import com.cropdoctor.ai.core.design.ErrorBanner
 import com.cropdoctor.ai.core.design.ErrorRed
+import com.cropdoctor.ai.core.design.FarmListSkeleton
 import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.LeafTint
-import com.cropdoctor.ai.core.design.LoadingStateView
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
 import com.cropdoctor.ai.domain.model.Crop
@@ -112,7 +112,7 @@ fun FarmListScreen(
         },
     ) { padding ->
         if (uiState.isLoading && uiState.farms.isEmpty()) {
-            LoadingStateView(modifier = Modifier.padding(padding))
+            FarmListSkeleton(modifier = Modifier.padding(padding))
         } else {
             LazyColumn(
                 modifier = Modifier
@@ -334,7 +334,7 @@ fun FarmDetailScreen(
 
             item { Text(stringResource(R.string.plots_title), style = MaterialTheme.typography.titleLarge) }
             if (uiState.isLoading && uiState.plots.isEmpty()) {
-                item { LoadingStateView(modifier = Modifier.height(160.dp)) }
+                item { FarmListSkeleton(itemCount = 2) }
             } else if (uiState.plots.isEmpty()) {
                 item {
                     EmptyStateCard(
@@ -527,7 +527,7 @@ fun PlotDetailScreen(
                 }
             }
             if (uiState.isLoading && uiState.crops.isEmpty()) {
-                item { LoadingStateView(modifier = Modifier.height(160.dp)) }
+                item { FarmListSkeleton(itemCount = 2) }
             } else if (uiState.crops.isEmpty()) {
                 item {
                     EmptyStateCard(

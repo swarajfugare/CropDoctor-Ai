@@ -26,8 +26,15 @@ class AuthViewModel(
     private val authRepository: AuthRepository,
 ) : ViewModel() {
 
+    private val initialSession = authRepository.session.value
+    private val needsImmediateRefresh = initialSession != null && initialSession.isExpired()
+
     private val _uiState = MutableStateFlow(
-        AuthUiState(isConfigured = authRepository.isConfigured()),
+        AuthUiState(
+            isCheckingSession = needsImmediateRefresh,
+            session = initialSession,
+            isConfigured = authRepository.isConfigured(),
+        ),
     )
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
@@ -37,9 +44,11 @@ class AuthViewModel(
                 _uiState.update { it.copy(session = sess) }
             }
         }
-        viewModelScope.launch {
-            val restored = authRepository.restoreSession()
-            _uiState.update { it.copy(isCheckingSession = false, session = restored) }
+        if (needsImmediateRefresh) {
+            viewModelScope.launch {
+                val restored = authRepository.restoreSession()
+                _uiState.update { it.copy(isCheckingSession = false, session = restored) }
+            }
         }
     }
 

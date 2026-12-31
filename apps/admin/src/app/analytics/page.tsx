@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
+import { SkeletonGridCards } from "@/components/AdminSkeletons";
 import { DailyBarChart, HorizontalDistribution } from "@/components/SvgCharts";
 import { useToast } from "@/components/ToastProvider";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 import {
   AdminAiMonitoring,
   AdminAnalytics,
@@ -24,52 +26,40 @@ export default function AnalyticsPage() {
   const { notify } = useToast();
   const [dateFrom, setDateFrom] = useState(isoDaysAgo(30));
   const [dateTo, setDateTo] = useState(isoDaysAgo(0));
-  const [data, setData] = useState<AdminAnalytics | null>(null);
-  const [aiMon, setAiMon] = useState<AdminAiMonitoring | null>(null);
-  const [lifecycle, setLifecycle] = useState<AdminLifecycleAnalytics | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
 
-  async function load(from?: string, to?: string) {
-    setLoading(true);
-    setError(null);
-    try {
-      const [res, mon, lc] = await Promise.all([
-        fetchAdminAnalytics({
-          date_from: from || undefined,
-          date_to: to || undefined,
-        }),
-        fetchAdminAiMonitoring(),
-        fetchAdminLifecycleAnalytics(),
-      ]);
-      setData(res);
-      setAiMon(mon);
-      setLifecycle(lc);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load analytics.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const analyticsQuery = useAdminQuery(
+    `admin:analytics:${dateFrom}:${dateTo}`,
+    () =>
+      fetchAdminAnalytics({
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+      }),
+    { staleTimeMs: 45_000 },
+  );
+  const aiMonQuery = useAdminQuery("admin:ai-monitoring", () => fetchAdminAiMonitoring(), {
+    staleTimeMs: 45_000,
+  });
+  const lifecycleQuery = useAdminQuery(
+    "admin:lifecycle-analytics",
+    () => fetchAdminLifecycleAnalytics(),
+    { staleTimeMs: 45_000 },
+  );
 
-  useEffect(() => {
-    load(dateFrom, dateTo);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const data = analyticsQuery.data;
+  const aiMon = aiMonQuery.data;
+  const lifecycle = lifecycleQuery.data;
+  const loading = analyticsQuery.isLoading || aiMonQuery.isLoading || lifecycleQuery.isLoading;
+  const error = analyticsQuery.error ?? aiMonQuery.error ?? lifecycleQuery.error;
 
   function applyPreset(days: number | null) {
     if (days === null) {
       setDateFrom("");
       setDateTo("");
-      load("", "");
       return;
     }
-    const from = isoDaysAgo(days);
-    const to = isoDaysAgo(0);
-    setDateFrom(from);
-    setDateTo(to);
-    load(from, to);
+    setDateFrom(isoDaysAgo(days));
+    setDateTo(isoDaysAgo(0));
   }
 
   async function handleExport(kind: "farmers" | "farms" | "scans") {
@@ -149,14 +139,22 @@ export default function AnalyticsPage() {
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
           />
-          <button type="button" className="btn btn-sm" onClick={() => load(dateFrom, dateTo)}>
-            Apply Range
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              void analyticsQuery.refetch(true);
+              void aiMonQuery.refetch(true);
+              void lifecycleQuery.refetch(true);
+            }}
+          >
+            Refresh Data
           </button>
         </div>
       </div>
 
       {error && <div className="error">{error}</div>}
-      {loading && <div className="card">Loading analytics…</div>}
+      {loading && !data && <SkeletonGridCards count={4} />}
 
       {!loading && data && (
         <>

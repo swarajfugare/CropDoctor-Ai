@@ -3,6 +3,7 @@ package com.cropdoctor.ai.core.di
 import android.content.Context
 import androidx.room.Room
 import com.cropdoctor.ai.BuildConfig
+import com.cropdoctor.ai.core.cache.UserScopedCache
 import com.cropdoctor.ai.core.network.AuthInterceptor
 import com.cropdoctor.ai.core.network.NetworkMonitor
 import com.cropdoctor.ai.core.network.ServerHealthChecker
@@ -131,12 +132,22 @@ class AppContainer(private val context: Context) {
         backendRetrofit.create(CropDoctorApi::class.java)
     }
 
+    val userCache = UserScopedCache()
+
     val authRepository: AuthRepository by lazy {
-        SupabaseAuthRepository(supabaseAuthApi, sessionPreferences)
+        SupabaseAuthRepository(
+            authApi = supabaseAuthApi,
+            prefs = sessionPreferences,
+            onSessionCleared = { kotlinx.coroutines.runBlocking { userCache.clearAll() } },
+        )
     }
 
     val profileRepository: ProfileRepository by lazy {
-        RemoteProfileRepository(cropDoctorApi)
+        RemoteProfileRepository(
+            api = cropDoctorApi,
+            cache = userCache,
+            userIdProvider = { sessionPreferences.getSession()?.userId ?: "anonymous" },
+        )
     }
 
     val farmRepository: FarmRepository by lazy {
