@@ -123,3 +123,43 @@ data class ExpenseUpdateRequest(
     @SerializedName("expense_date") val expenseDate: String? = null,
     val notes: String? = null,
 )
+
+data class CropExpenseSummaryDto(
+    @SerializedName("crop_name") val cropName: String,
+    @SerializedName("total_expense") val totalExpense: Double,
+)
+
+data class WeatherSnapshotDto(
+    val available: Boolean = false,
+    val provider: String = "open-meteo",
+    @SerializedName("location_label") val locationLabel: String? = null,
+    @SerializedName("temperature_c") val temperatureC: Double? = null,
+    @SerializedName("humidity_pct") val humidityPct: Double? = null,
+    @SerializedName("precipitation_mm") val precipitationMm: Double? = null,
+    @SerializedName("wind_kmh") val windKmh: Double? = null,
+    @SerializedName("fetched_at") val fetchedAt: String? = null,
+    val reason: String? = null,
+)
+
+data class CropLifecycleRecommendationDto(
+    @SerializedName("crop_id") val cropId: String? = null,
+    @SerializedName("crop_name") val cropName: String,
+    val stage: String? = null,
+    val category: String,
+    val title: String,
+    val guidance: String,
+    @SerializedName("uncertainty_note") val uncertaintyNote: String,
+)
+
+data class IntelligenceOverviewDto(
+    @SerializedName("total_farm_area") val totalFarmArea: Double = 0.0,
+    @SerializedName("area_unit_summary") val areaUnitSummary: String = "acre",
+    @SerializedName("active_crops_count") val activeCropsCount: Int = 0,
+    @SerializedName("total_expenses") val totalExpenses: Double = 0.0,
+    @SerializedName("total_income") val totalIncome: Double = 0.0,
+    @SerializedName("net_balance") val netBalance: Double = 0.0,
+    val currency: String = "INR",
+    @SerializedName("crop_wise_expenses") val cropWiseExpenses: List<CropExpenseSummaryDto> = emptyList(),
+    val weather: WeatherSnapshotDto = WeatherSnapshotDto(),
+    val recommendations: List<CropLifecycleRecommendationDto> = emptyList(),
+)

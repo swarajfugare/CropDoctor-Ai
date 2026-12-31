@@ -19,12 +19,15 @@ import com.cropdoctor.ai.data.remote.FollowUpUpdateRequest
 import com.cropdoctor.ai.domain.model.AdvisoryItem
 import com.cropdoctor.ai.domain.model.CategoryAmount
 import com.cropdoctor.ai.domain.model.CropHealthTimeline
+import com.cropdoctor.ai.domain.model.CropLifecycleRecommendation
 import com.cropdoctor.ai.domain.model.DiaryEntryItem
 import com.cropdoctor.ai.domain.model.ExpenseItem
 import com.cropdoctor.ai.domain.model.FollowUpItem
+import com.cropdoctor.ai.domain.model.IntelligenceOverview
 import com.cropdoctor.ai.domain.model.LabelCount
 import com.cropdoctor.ai.domain.model.ReportsOverview
 import com.cropdoctor.ai.domain.model.TimelineEventItem
+import com.cropdoctor.ai.domain.model.WeatherSnapshot
 import com.cropdoctor.ai.offline.CoalescedAction
 import com.cropdoctor.ai.offline.SyncPolicy
 import com.cropdoctor.ai.offline.SyncWorker
@@ -486,5 +489,43 @@ class Phase5Repository(
         }
         SyncWorker.enqueue(context)
         return ApiResult.Success(Unit)
+    }
+
+    suspend fun getIntelligence(): ApiResult<IntelligenceOverview> {
+        return try {
+            val d = api.getIntelligenceOverview()
+            ApiResult.Success(
+                IntelligenceOverview(
+                    totalFarmArea = d.totalFarmArea,
+                    areaUnitSummary = d.areaUnitSummary,
+                    activeCropsCount = d.activeCropsCount,
+                    totalExpenses = d.totalExpenses,
+                    totalIncome = d.totalIncome,
+                    netBalance = d.netBalance,
+                    currency = d.currency,
+                    weather = WeatherSnapshot(
+                        available = d.weather.available,
+                        provider = d.weather.provider,
+                        locationLabel = d.weather.locationLabel,
+                        temperatureC = d.weather.temperatureC,
+                        humidityPct = d.weather.humidityPct,
+                        windKmh = d.weather.windKmh,
+                        fetchedAt = d.weather.fetchedAt,
+                        reason = d.weather.reason,
+                    ),
+                    recommendations = d.recommendations.map {
+                        CropLifecycleRecommendation(
+                            cropName = it.cropName,
+                            category = it.category,
+                            title = it.title,
+                            guidance = it.guidance,
+                            uncertaintyNote = it.uncertaintyNote,
+                        )
+                    },
+                ),
+            )
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
     }
 }

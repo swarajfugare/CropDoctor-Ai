@@ -227,6 +227,30 @@ fun ReportsHubScreen(
                         }
                     }
                 }
+                uiState.intelligence?.let { intel ->
+                    item {
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(R.string.smart_intelligence_title), style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "${stringResource(R.string.total_farm_area_label)}: ${intel.totalFarmArea} ${intel.areaUnitSummary} • ${stringResource(R.string.active_crops_label)}: ${intel.activeCropsCount}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    if (intel.weather.available) {
+                                        "${stringResource(R.string.weather_label)}: ${intel.weather.locationLabel ?: ""} • ${intel.weather.temperatureC}°C • ${intel.weather.humidityPct ?: "-"}%"
+                                    } else {
+                                        "${stringResource(R.string.weather_label)}: ${intel.weather.reason ?: stringResource(R.string.weather_unavailable)}"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                intel.recommendations.take(2).forEach { rec ->
+                                    Text("• ${rec.title}: ${rec.guidance}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
                 if (uiState.followUps.isNotEmpty() && notifState != NotificationPermissionState.GRANTED) {
                     item {
                         Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {

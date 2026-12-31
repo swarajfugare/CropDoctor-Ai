@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
 import {
+  AdminAiMonitoringResult,
   AdminAnalyticsResult,
   AdminOverviewResult,
   AdminRepository,
@@ -359,6 +360,20 @@ class MemAdminRepo implements AdminRepository {
       top_crops: [{ crop_name: "Tomato", count: 1 }],
       farmers_by_language: [{ language: "mr", count: 1 }],
       farms_by_state: [{ state: "Maharashtra", count: 1 }],
+    };
+  }
+  async getAiMonitoring(): Promise<AdminAiMonitoringResult> {
+    const scans = [...this.scans.values()];
+    return {
+      total_scans: scans.length,
+      scans_last_24h: scans.length,
+      scans_last_7d: scans.length,
+      low_confidence_count: scans.filter((s) => s.is_low_confidence).length,
+      low_confidence_rate_pct: 0,
+      reviewed_count: scans.filter((s) => s.review_status === "reviewed").length,
+      pending_review_count: scans.filter((s) => s.review_status === "pending_review").length,
+      flagged_count: scans.filter((s) => s.review_status === "flagged").length,
+      models_in_use: [],
     };
   }
   async recordExportAudit(
@@ -1041,6 +1056,9 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
       },
       async getAnalytics(_t, f) {
         return adminRepo.getAnalytics(_t, f);
+      },
+      async getAiMonitoring() {
+        return adminRepo.getAiMonitoring();
       },
       async recordExportAudit() {
         return;

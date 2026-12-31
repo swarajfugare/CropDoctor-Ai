@@ -79,3 +79,34 @@ data class ExpenseItem(
     val expenseDate: String,
     val notes: String?,
 )
+
+data class WeatherSnapshot(
+    val available: Boolean,
+    val provider: String,
+    val locationLabel: String?,
+    val temperatureC: Double?,
+    val humidityPct: Double?,
+    val windKmh: Double?,
+    val fetchedAt: String?,
+    val reason: String?,
+)
+
+data class CropLifecycleRecommendation(
+    val cropName: String,
+    val category: String,
+    val title: String,
+    val guidance: String,
+    val uncertaintyNote: String,
+)
+
+data class IntelligenceOverview(
+    val totalFarmArea: Double,
+    val areaUnitSummary: String,
+    val activeCropsCount: Int,
+    val totalExpenses: Double,
+    val totalIncome: Double,
+    val netBalance: Double,
+    val currency: String,
+    val weather: WeatherSnapshot,
+    val recommendations: List<CropLifecycleRecommendation>,
+)

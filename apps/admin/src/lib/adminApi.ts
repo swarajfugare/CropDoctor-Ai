@@ -755,6 +755,19 @@ export interface AiDiagnosticsResult {
   latency_ms: number | null;
 }
 
+export interface AdminAiMonitoring {
+  total_scans: number;
+  scans_last_24h: number;
+  scans_last_7d: number;
+  low_confidence_count: number;
+  low_confidence_rate_pct: number;
+  reviewed_count: number;
+  pending_review_count: number;
+  flagged_count: number;
+  models_in_use: Array<{ model_version: string; count: number }>;
+  provider: AiDiagnosticsResult;
+}
+
 export function fetchAdminPlots(params: {
   q?: string;
   farm_id?: string;
@@ -803,6 +816,8 @@ export function fetchAdminAnalytics(params: {
 }
 
 export const fetchAiDiagnostics = () => adminGet<AiDiagnosticsResult>("/admin/ai-diagnostics");
+
+export const fetchAdminAiMonitoring = () => adminGet<AdminAiMonitoring>("/admin/ai-monitoring");
 
 export const updateAdminFarmer = (
   farmerId: string,

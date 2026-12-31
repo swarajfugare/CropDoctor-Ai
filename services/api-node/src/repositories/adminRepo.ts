@@ -82,6 +82,18 @@ export interface AdminAnalyticsResult {
   farms_by_state: Array<{ state: string; count: number }>;
 }
 
+export interface AdminAiMonitoringResult {
+  total_scans: number;
+  scans_last_24h: number;
+  scans_last_7d: number;
+  low_confidence_count: number;
+  low_confidence_rate_pct: number;
+  reviewed_count: number;
+  pending_review_count: number;
+  flagged_count: number;
+  models_in_use: Array<{ model_version: string; count: number }>;
+}
+
 export interface AdminRepository {
   getOverview(accessToken: string): Promise<AdminOverviewResult>;
   updateAdminSelf(
@@ -129,6 +141,7 @@ export interface AdminRepository {
     accessToken: string,
     filters: { date_from?: string; date_to?: string },
   ): Promise<AdminAnalyticsResult>;
+  getAiMonitoring(accessToken: string): Promise<AdminAiMonitoringResult>;
   recordExportAudit(
     accessToken: string,
     adminId: string,
@@ -1840,5 +1853,58 @@ export class SupabaseAdminRepository implements AdminRepository {
       language: row.language,
       title: row.title,
     });
+  }
+
+  async getAiMonitoring(accessToken: string): Promise<AdminAiMonitoringResult> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const { data, error } = await sb
+      .from("scan_reports")
+      .select("model_version, is_low_confidence, review_status, created_at")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    if (error) throwAdminDbError("scan_reports", "select", error);
+
+    const rows = (data ?? []) as Array<{
+      model_version: string;
+      is_low_confidence: boolean;
+      review_status: string;
+      created_at: string;
+    }>;
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    let last24h = 0;
+    let last7d = 0;
+    let lowConf = 0;
+    let reviewed = 0;
+    let pending = 0;
+    let flagged = 0;
+    const models = new Map<string, number>();
+
+    for (const r of rows) {
+      const age = now - new Date(r.created_at).getTime();
+      if (age <= dayMs) last24h += 1;
+      if (age <= 7 * dayMs) last7d += 1;
+      if (r.is_low_confidence) lowConf += 1;
+      if (r.review_status === "reviewed") reviewed += 1;
+      if (r.review_status === "pending_review") pending += 1;
+      if (r.review_status === "flagged") flagged += 1;
+      const mv = r.model_version || "unknown";
+      models.set(mv, (models.get(mv) ?? 0) + 1);
+    }
+
+    return {
+      total_scans: rows.length,
+      scans_last_24h: last24h,
+      scans_last_7d: last7d,
+      low_confidence_count: lowConf,
+      low_confidence_rate_pct: rows.length > 0 ? Number(((lowConf / rows.length) * 100).toFixed(1)) : 0,
+      reviewed_count: reviewed,
+      pending_review_count: pending,
+      flagged_count: flagged,
+      models_in_use: [...models.entries()]
+        .sort(([, a], [, b]) => b - a)
+        .map(([model_version, count]) => ({ model_version, count })),
+    };
   }
 }

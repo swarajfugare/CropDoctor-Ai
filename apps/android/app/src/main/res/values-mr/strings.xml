@@ -227,4 +227,9 @@
     <string name="invalid_amount_error">0 पेक्षा जास्त वैध रक्कम टाका.</string>
     <string name="follow_ups_title">फॉलो-अप</string>
     <string name="resend_confirmation_email">पुष्टी ईमेल पुन्हा पाठवा</string>
+    <string name="smart_intelligence_title">स्मार्ट शेती व हवामान माहिती</string>
+    <string name="total_farm_area_label">एकूण क्षेत्र</string>
+    <string name="active_crops_label">सक्रिय पिके</string>
+    <string name="weather_label">हवामान</string>
+    <string name="weather_unavailable">उपलब्ध नाही</string>
 </resources>

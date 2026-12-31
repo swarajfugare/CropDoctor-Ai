@@ -41,6 +41,7 @@ import { registerExpenseRoutes } from "./routes/expenses.js";
 import { registerFarmRoutes } from "./routes/farms.js";
 import { registerFollowUpRoutes } from "./routes/followUps.js";
 import { registerHealthRoutes } from "./routes/health.js";
+import { registerIntelligenceRoutes } from "./routes/intelligence.js";
 import { registerPlotRoutes } from "./routes/plots.js";
 import { registerProfileRoutes } from "./routes/profile.js";
 import { registerPublicRoutes } from "./routes/public.js";
@@ -49,6 +50,7 @@ import { registerScanRoutes } from "./routes/scans.js";
 import { EmailService, SmtpEmailService } from "./services/emailService.js";
 import { GeminiCropAdapter } from "./services/geminiAdapter.js";
 import { StorageService, SupabaseStorageService } from "./services/storageService.js";
+import { OpenMeteoWeatherService, WeatherService } from "./services/weatherService.js";
 import { AppError, formatErrorEnvelope } from "./utils/errors.js";
 
 export interface AppDependencies {
@@ -69,6 +71,7 @@ export interface AppDependencies {
   publicRepo?: PublicRepository;
   emailService?: EmailService;
   adminRepo?: AdminRepository;
+  weatherService?: WeatherService;
   nextHandler?: (req: IncomingMessage, res: ServerResponse) => Promise<void> | void;
 }
 
@@ -90,6 +93,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   const publicRepo = deps.publicRepo ?? new SupabasePublicRepository(cfg);
   const emailService = deps.emailService ?? new SmtpEmailService(cfg);
   const adminRepo = deps.adminRepo ?? new SupabaseAdminRepository(cfg, storageService);
+  const weatherService = deps.weatherService ?? new OpenMeteoWeatherService(cfg.openMeteoBaseUrl);
 
   const app = Fastify({
     logger: {
@@ -214,6 +218,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   });
   registerAdvisoryRoutes(app, advisoryRepo);
   registerPublicRoutes(app, cfg, publicRepo, emailService);
+  registerIntelligenceRoutes(app, cfg, authenticate, weatherService);
   registerAdminRoutes(app, authenticate, profileRepo, adminRepo, geminiAdapter);
 
   const nextHandler = deps.nextHandler;

@@ -227,4 +227,9 @@
     <string name="invalid_amount_error">0 से अधिक वैध राशि दर्ज करें।</string>
     <string name="follow_ups_title">फ़ॉलो-अप</string>
     <string name="resend_confirmation_email">पुष्टिकरण ईमेल पुनः भेजें</string>
+    <string name="smart_intelligence_title">स्मार्ट खेती और मौसम जानकारी</string>
+    <string name="total_farm_area_label">कुल क्षेत्रफल</string>
+    <string name="active_crops_label">सक्रिय फसलें</string>
+    <string name="weather_label">मौसम</string>
+    <string name="weather_unavailable">उपलब्ध नहीं</string>
 </resources>

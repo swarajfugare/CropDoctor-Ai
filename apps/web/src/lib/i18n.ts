@@ -260,10 +260,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     legal: {
       privacyTitle: "गोपनीयता धोरण",
       privacyBody: [
-        "शेतकऱ्यांनी अपलोड केलेले पीक स्कॅन फोटो खाजगी स्टोरेजमध्ये ठेवले जातात आणि ते सार्वजनिकरीत्या उघडे केले जात नाहीत.",
-        "प्रत्येक शेतकऱ्याचा डेटा केवळ त्यांच्या अधिकृत खात्यापुरता मर्यादित ठेवला जातो.",
-        "संपर्क फॉर्मद्वारे दिलेले नाव, ईमेल आणि संदेश केवळ तुमच्या चौकशीला उत्तर देण्यासाठी वापरले जातात आणि डेटाबेसमध्ये साठवले जात नाहीत.",
-        "अॅपमध्ये किंवा वेबसाइटवर कोणतेही पासवर्ड साध्या मजकुरात साठवले जात नाहीत.",
+        "खाते व ओळख डेटा: नोंदणी व लॉगिनसाठी ईमेल पत्ता आणि Supabase Auth द्वारे तयार केलेला युझर आयडी वापरला जातो. पासवर्ड कधीही साध्या मजकुरात साठवले जात नाहीत.",
+        "प्रोफाइल व शेती डेटा: शेतकऱ्याचे नाव, ऐच्छिक फोन क्रमांक, जिल्हा/राज्य, पसंतीची भाषा, शेत/प्लॉट/पीक नोंदी, शेती डायरी, खर्च आणि फॉलो-अप नोंदी केवळ संबंधित खात्यापुरत्या मर्यादित ठेवल्या जातात.",
+        "कॅमेरा व फोटो वापर: पिकांच्या पानांचे फोटो कॅमेरा (CAMERA परवानगी) किंवा गॅलरीमधून केवळ तुम्ही स्कॅन सबमिट केल्यावर घेतले जातात. फोटो खाजगी Supabase स्टोरेजमध्ये सुरक्षित ठेवले जातात आणि सार्वजनिक केले जात नाहीत.",
+        "AI विश्लेषण (Google Gemini API): तुम्ही स्कॅनसाठी पाठवलेला पानांचा फोटो प्राथमिक दृश्य तपासणीसाठी सर्व्हरमार्फत Google Gemini API कडे पाठवला जातो. AI निष्कर्ष हे केवळ प्राथमिक मार्गदर्शन आहेत, निश्चित निदान नाहीत.",
+        "सुरक्षा व ऑफलाइन सिंक: सर्व नेटवर्क संवाद HTTPS द्वारे एनक्रिप्टेड असतो. डिव्हाइसवरील टोकन Android Keystore ने सुरक्षित ठेवले जातात आणि स्थानिक Room डेटा बॅकअपमधून वगळलेला आहे.",
+        "डेटा हटवण्याची विनंती: तुमचे खाते किंवा डेटा हटवण्यासाठी कृपया या वेबसाइटवरील संपर्क (Contact) पृष्ठाद्वारे विनंती पाठवा.",
+        "संपर्क फॉर्म डेटा: नाव, ईमेल व संदेश केवळ तुमच्या चौकशीला ईमेलद्वारे उत्तर देण्यासाठी वापरले जातात आणि डेटाबेसमध्ये साठवले जात नाहीत.",
       ],
       termsTitle: "वापर अटी व शर्ती",
       termsBody: [
@@ -400,10 +403,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     legal: {
       privacyTitle: "गोपनीयता नीति",
       privacyBody: [
-        "किसानों की स्कैन तस्वीरें निजी स्टोरेज में रखी जाती हैं और सार्वजनिक नहीं की जातीं।",
-        "प्रत्येक किसान का डेटा केवल उसके अधिकृत खाते तक सीमित रहता है।",
-        "संपर्क फ़ॉर्म में दिया गया नाम, ईमेल और संदेश केवल आपकी पूछताछ के उत्तर के लिए उपयोग किए जाते हैं और डेटाबेस में संग्रहीत नहीं होते।",
-        "कोई भी पासवर्ड एप्लिकेशन डेटाबेस में सादे पाठ के रूप में संग्रहीत नहीं किया जाता।",
+        "खाता और पहचान डेटा: पंजीकरण और लॉगिन के लिए ईमेल पता और Supabase Auth द्वारा जारी उपयोगकर्ता आईडी उपयोग की जाती है। पासवर्ड कभी भी सादे पाठ में संग्रहीत नहीं होते।",
+        "प्रोफ़ाइल और कृषि रिकॉर्ड: किसान का नाम, वैकल्पिक फ़ोन नंबर, जिला/राज्य, पसंदीदा भाषा, खेत/प्लॉट/फसल विवरण, डायरी, खर्च और फॉलो-अप रिकॉर्ड केवल अधिकृत खाते तक सीमित रहते हैं।",
+        "कैमरा और फ़ोटो उपयोग: फसल/पत्ती की तस्वीरें कैमरा (CAMERA अनुमति) या गैलरी से केवल तभी ली जाती हैं जब आप स्कैन सबमिट करते हैं। तस्वीरें निजी Supabase स्टोरेज में रखी जाती हैं और सार्वजनिक नहीं की जातीं।",
+        "AI विश्लेषण (Google Gemini API): आपके द्वारा भेजा गया पत्ती का फ़ोटो प्रारंभिक दृश्य जांच के लिए सर्वर के माध्यम से Google Gemini API को भेजा जाता है। AI परिणाम केवल प्रारंभिक जानकारी हैं, निश्चित निदान नहीं।",
+        "सुरक्षा और ऑफ़लाइन सिंक: सभी नेटवर्क संचार HTTPS द्वारा एन्क्रिप्टेड हैं। डिवाइस पर टोकन Android Keystore से सुरक्षित रहते हैं और स्थानीय Room डेटा क्लाउड बैकअप से बाहर रखा गया है।",
+        "डेटा हटाने का अनुरोध: अपने खाते या डेटा को हटाने का अनुरोध करने के लिए कृपया वेबसाइट के संपर्क (Contact) पृष्ठ के माध्यम से संपर्क करें।",
+        "संपर्क फ़ॉर्म डेटा: नाम, ईमेल और संदेश केवल आपकी पूछताछ का उत्तर देने के लिए उपयोग किए जाते हैं और डेटाबेस में संग्रहीत नहीं होते।",
       ],
       termsTitle: "नियम और शर्तें",
       termsBody: [
@@ -544,10 +550,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     legal: {
       privacyTitle: "Privacy Policy",
       privacyBody: [
-        "Farmer scan images are stored in private storage and are never exposed publicly.",
-        "Farmer records are scoped strictly to each authenticated account.",
-        "Contact form details (name, email, subject, and message) are used solely to respond to your inquiry via email and are not stored in the database.",
-        "Passwords are never stored in plain text in application tables.",
+        "Account & Identity Data: Email address and Supabase Auth user ID are used for registration, login, and session management. Passwords are never stored in plain text.",
+        "Profile & Farm Records: Farmer full name, optional phone number, district/state, preferred language, farm/plot/crop records, farm diary, expense logs, and follow-up records are scoped strictly to the authenticated farmer account.",
+        "Camera & Photo Handling: Crop and leaf images are captured via CAMERA permission or selected from your device gallery only when you submit a scan. Images are stored in private Supabase Storage and are never exposed publicly.",
+        "AI Image Processing (Google Gemini API): Submitted crop leaf images are transmitted securely through our backend to the Google Gemini API for preliminary visual screening. AI outputs are informational screening indicators, not guaranteed diagnoses.",
+        "Security & Local Storage: All network traffic uses HTTPS. Session tokens on Android are protected with Android Keystore encryption, and local Room offline data is excluded from Android cloud backup.",
+        "Data Deletion Requests: To request deletion of your account or stored farm/scan records, please submit a request via the Contact page on this website.",
+        "Contact Form Data: Name, email, subject, and message submitted on the Contact page are used solely to respond via email and are not stored in the database.",
       ],
       termsTitle: "Terms & Conditions",
       termsBody: [

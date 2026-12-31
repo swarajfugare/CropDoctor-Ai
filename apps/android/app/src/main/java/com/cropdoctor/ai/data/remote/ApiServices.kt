@@ -204,4 +204,8 @@ interface CropDoctorApi {
 
     @DELETE("expenses/{id}")
     suspend fun deleteExpense(@Path("id") id: String): Response<Unit>
+
+    // Phase 12: Smart Farming & Weather Intelligence
+    @GET("intelligence/overview")
+    suspend fun getIntelligenceOverview(@Query("farm_id") farmId: String? = null): IntelligenceOverviewDto
 }

@@ -162,6 +162,25 @@ export function registerAdminRoutes(
     return geminiAdapter.diagnose();
   });
 
+  app.get("/api/v1/admin/ai-monitoring", async (request) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const [stats, provider] = await Promise.all([
+      adminRepo.getAiMonitoring(user.accessToken),
+      geminiAdapter
+        ? geminiAdapter.diagnose()
+        : Promise.resolve({
+            configured: false,
+            model: null,
+            timeout_ms: null,
+            reachable: false,
+            status_code: null,
+            error_code: "GEMINI_NOT_CONFIGURED",
+            latency_ms: null,
+          }),
+    ]);
+    return { ...stats, provider };
+  });
+
   app.get<{ Querystring: { limit?: string; action?: string; target_type?: string } }>(
     "/api/v1/admin/audit-logs",
     async (request) => {

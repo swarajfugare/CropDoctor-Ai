@@ -5,8 +5,10 @@ import { AdminShell } from "@/components/AdminShell";
 import { DailyBarChart, HorizontalDistribution } from "@/components/SvgCharts";
 import { useToast } from "@/components/ToastProvider";
 import {
+  AdminAiMonitoring,
   AdminAnalytics,
   downloadAdminCsv,
+  fetchAdminAiMonitoring,
   fetchAdminAnalytics,
 } from "@/lib/adminApi";
 
@@ -21,6 +23,7 @@ export default function AnalyticsPage() {
   const [dateFrom, setDateFrom] = useState(isoDaysAgo(30));
   const [dateTo, setDateTo] = useState(isoDaysAgo(0));
   const [data, setData] = useState<AdminAnalytics | null>(null);
+  const [aiMon, setAiMon] = useState<AdminAiMonitoring | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
@@ -29,11 +32,15 @@ export default function AnalyticsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchAdminAnalytics({
-        date_from: from || undefined,
-        date_to: to || undefined,
-      });
+      const [res, mon] = await Promise.all([
+        fetchAdminAnalytics({
+          date_from: from || undefined,
+          date_to: to || undefined,
+        }),
+        fetchAdminAiMonitoring(),
+      ]);
       setData(res);
+      setAiMon(mon);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load analytics.");
     } finally {
@@ -193,6 +200,22 @@ export default function AnalyticsPage() {
               />
             </div>
           </div>
+
+          {aiMon && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <h2 style={{ marginTop: 0, fontSize: "1.1rem" }}>AI Inference Monitoring</h2>
+              <div className="grid">
+                <div><h3>Scans (24h / 7d)</h3><div className="metric">{aiMon.scans_last_24h} / {aiMon.scans_last_7d}</div></div>
+                <div><h3>Low-Confidence Rate</h3><div className="metric">{aiMon.low_confidence_rate_pct}%</div></div>
+                <div><h3>Provider Status</h3><div className="metric">{aiMon.provider.reachable ? "Online" : "Offline"}</div></div>
+                <div><h3>Provider Latency</h3><div className="metric">{aiMon.provider.latency_ms !== null ? `${aiMon.provider.latency_ms}ms` : "—"}</div></div>
+              </div>
+              <p className="muted" style={{ marginTop: 12, marginBottom: 0 }}>
+                Active model: <code>{aiMon.provider.model ?? "—"}</code> | Models recorded:{" "}
+                {aiMon.models_in_use.map((m) => `${m.model_version} (${m.count})`).join(", ") || "None"}
+              </p>
+            </div>
+          )}
         </>
       )}
     </AdminShell>

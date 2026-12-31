@@ -240,4 +240,9 @@
     <string name="invalid_amount_error">Enter a valid amount greater than 0.</string>
     <string name="follow_ups_title">Follow-ups</string>
     <string name="resend_confirmation_email">Resend Confirmation Email</string>
+    <string name="smart_intelligence_title">Smart Farm &amp; Weather Intelligence</string>
+    <string name="total_farm_area_label">Total Area</string>
+    <string name="active_crops_label">Active Crops</string>
+    <string name="weather_label">Weather</string>
+    <string name="weather_unavailable">Unavailable</string>
 </resources>

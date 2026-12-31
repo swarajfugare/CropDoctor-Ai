@@ -10,6 +10,7 @@ import com.cropdoctor.ai.domain.model.CropHealthTimeline
 import com.cropdoctor.ai.domain.model.DiaryEntryItem
 import com.cropdoctor.ai.domain.model.ExpenseItem
 import com.cropdoctor.ai.domain.model.FollowUpItem
+import com.cropdoctor.ai.domain.model.IntelligenceOverview
 import com.cropdoctor.ai.domain.model.ReportsOverview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 data class Phase5UiState(
     val isLoading: Boolean = false,
     val overview: ReportsOverview? = null,
+    val intelligence: IntelligenceOverview? = null,
     val timeline: CropHealthTimeline? = null,
     val advisories: List<AdvisoryItem> = emptyList(),
     val followUps: List<FollowUpItem> = emptyList(),
@@ -48,6 +50,7 @@ class Phase5ViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val ov = repo.getOverview(dateFrom, dateTo)
+            val intel = repo.getIntelligence()
             val adv = repo.listAdvisories(language)
             val fu = repo.listFollowUps()
             val dr = repo.listDiary()
@@ -62,6 +65,7 @@ class Phase5ViewModel(
                 it.copy(
                     isLoading = false,
                     overview = (ov as? ApiResult.Success)?.data ?: it.overview,
+                    intelligence = (intel as? ApiResult.Success)?.data ?: it.intelligence,
                     advisories = (adv as? ApiResult.Success)?.data ?: it.advisories,
                     followUps = (fu as? ApiResult.Success)?.data ?: it.followUps,
                     diaryEntries = (dr as? ApiResult.Success)?.data ?: it.diaryEntries,
