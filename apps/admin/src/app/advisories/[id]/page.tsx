@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { AdvisoryForm } from "@/components/AdvisoryForm";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
 import {
   AdminAdvisoryDetail,
   AdvisoryStatus,
+  deleteAdminAdvisory,
   fetchAdminAdvisoryDetail,
   updateAdminAdvisory,
 } from "@/lib/adminApi";
@@ -30,12 +33,16 @@ const NEXT_ACTIONS: Record<AdvisoryStatus, { label: string; next: AdvisoryStatus
 };
 
 export default function AdvisoryDetailPage() {
+  const router = useRouter();
+  const { notify } = useToast();
   const params = useParams<{ id: string }>();
   const advisoryId = params?.id ?? "";
   const [item, setItem] = useState<AdminAdvisoryDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [pendingTransition, setPendingTransition] = useState<{
     label: string;
     next: AdvisoryStatus;
@@ -78,12 +85,36 @@ export default function AdvisoryDetailPage() {
     }
   }
 
+  async function handleDelete() {
+    if (!item) return;
+    setDeleting(true);
+    try {
+      await deleteAdminAdvisory(item.id);
+      notify("Advisory deleted.", "success");
+      router.replace("/advisories");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Delete failed.", "error");
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <AdminShell>
-      <div style={{ marginBottom: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <Link className="link-primary" href="/advisories">
           ← Back to Advisory Management
         </Link>
+        {item && (
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete Advisory
+          </button>
+        )}
       </div>
 
       {error && <div className="error">{error}</div>}
@@ -247,6 +278,16 @@ export default function AdvisoryDetailPage() {
           </div>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete Advisory?"
+        message="This permanently removes this advisory and records the deletion in the audit log."
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </AdminShell>
   );
 }

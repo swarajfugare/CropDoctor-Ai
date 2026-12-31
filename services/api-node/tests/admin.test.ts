@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
 import {
+  AdminAnalyticsResult,
   AdminOverviewResult,
   AdminRepository,
   AuditLogItemResult,
 } from "../src/repositories/adminRepo.js";
 import { ProfileRecord, ProfileRepository } from "../src/repositories/profileRepo.js";
 import {
+  AdminFarmerUpdateInput,
+  AdminSelfUpdateInput,
   AdvisoryCreateInput,
   AdvisoryUpdateInput,
   BlogCreateInput,
@@ -203,8 +206,36 @@ class MemAdminRepo implements AdminRepository {
       model_version: "gemini:gemini-2.5-flash",
     };
   }
-  async listAuditLogs(_t: string, limit: number) {
-    return this.audits.slice(0, limit);
+  farmerActive = true;
+  farmerName = "Farmer User";
+  adminName = "Super Admin";
+
+  async updateAdminSelf(_t: string, adminId: string, payload: AdminSelfUpdateInput) {
+    if (payload.full_name) this.adminName = payload.full_name;
+    this.addAudit(adminId, "admin_profile:update", "profile", adminId, {
+      updated_fields: Object.keys(payload),
+    });
+    return {
+      id: adminId,
+      full_name: this.adminName,
+      phone: payload.phone ?? null,
+      preferred_language: payload.preferred_language ?? "en",
+      role: "super_admin",
+      district: payload.district ?? null,
+      state: payload.state ?? null,
+      is_active: true,
+    };
+  }
+
+  async listAuditLogs(
+    _t: string,
+    limit: number,
+    filters?: { action?: string; target_type?: string },
+  ) {
+    return this.audits
+      .filter((a) => (!filters?.action || a.action === filters.action))
+      .filter((a) => (!filters?.target_type || a.target_type === filters.target_type))
+      .slice(0, limit);
   }
   async listFarmers(_t: string, f: { limit: number; offset: number }) {
     return {
@@ -214,12 +245,12 @@ class MemAdminRepo implements AdminRepository {
       items: [
         {
           id: FARMER_ID,
-          full_name: "Farmer User",
+          full_name: this.farmerName,
           phone: null,
           preferred_language: "mr",
           district: "Pune",
           state: "Maharashtra",
-          is_active: true,
+          is_active: this.farmerActive,
           farm_count: 1,
           scan_count: 0,
           created_at: "2026-06-01T00:00:00.000Z",
@@ -229,13 +260,116 @@ class MemAdminRepo implements AdminRepository {
   }
   async getFarmerDetail(_t: string, farmerId: string) {
     if (farmerId !== FARMER_ID) return null;
-    return { id: FARMER_ID, full_name: "Farmer User", is_active: true, scan_count: 0, farms: [] };
+    return {
+      id: FARMER_ID,
+      full_name: this.farmerName,
+      is_active: this.farmerActive,
+      scan_count: 0,
+      farms: [],
+    };
+  }
+  async updateFarmer(
+    _t: string,
+    farmerId: string,
+    adminId: string,
+    payload: AdminFarmerUpdateInput,
+  ) {
+    if (farmerId !== FARMER_ID) throw new NotFoundError("Farmer");
+    const prev = this.farmerActive;
+    if (typeof payload.is_active === "boolean") this.farmerActive = payload.is_active;
+    if (typeof payload.full_name === "string") this.farmerName = payload.full_name;
+    this.addAudit(
+      adminId,
+      this.farmerActive !== prev
+        ? this.farmerActive
+          ? "farmer:activate"
+          : "farmer:deactivate"
+        : "farmer:update",
+      "profile",
+      farmerId,
+      { previous_is_active: prev, new_is_active: this.farmerActive },
+    );
+    return this.getFarmerDetail(_t, farmerId);
   }
   async listFarms(_t: string, f: { limit: number; offset: number }) {
     return { total: 0, limit: f.limit, offset: f.offset, items: [] };
   }
   async getFarmDetail() {
     return null;
+  }
+  async listPlots(_t: string, f: { q?: string; limit: number; offset: number }) {
+    const all = [
+      {
+        id: "33333333-3333-4333-8333-333333333333",
+        farm_id: "22222222-2222-4222-8222-222222222222",
+        owner_id: FARMER_ID,
+        name: "North Plot",
+        area: 2.5,
+        area_unit: "acre",
+        soil_type: "Black Cotton",
+        irrigation_type: "Drip",
+        farm_name: "Demo Farm",
+        owner_name: this.farmerName,
+        crop_count: 1,
+        created_at: "2026-06-01T00:00:00.000Z",
+      },
+    ].filter((p) => !f.q || p.name.toLowerCase().includes(f.q.toLowerCase()));
+    return { total: all.length, limit: f.limit, offset: f.offset, items: all };
+  }
+  async listCrops(_t: string, f: { status?: string; limit: number; offset: number }) {
+    const all = [
+      {
+        id: "44444444-4444-4444-8444-444444444444",
+        plot_id: "33333333-3333-4333-8333-333333333333",
+        owner_id: FARMER_ID,
+        crop_name: "Tomato",
+        variety: "Roma",
+        sowing_date: "2026-06-01",
+        current_stage: "vegetative",
+        status: "active",
+        plot_name: "North Plot",
+        farm_id: "22222222-2222-4222-8222-222222222222",
+        farm_name: "Demo Farm",
+        owner_name: this.farmerName,
+        created_at: "2026-06-01T00:00:00.000Z",
+      },
+    ].filter((c) => !f.status || c.status === f.status);
+    return { total: all.length, limit: f.limit, offset: f.offset, items: all };
+  }
+  async getAnalytics(
+    _t: string,
+    filters: { date_from?: string; date_to?: string },
+  ): Promise<AdminAnalyticsResult> {
+    const scans = [...this.scans.values()];
+    return {
+      date_from: filters.date_from ?? null,
+      date_to: filters.date_to ?? null,
+      summary: {
+        new_farmers: 1,
+        new_farms: 1,
+        scans_in_range: scans.length,
+        pending_reviews_in_range: scans.filter((s) => s.review_status === "pending_review").length,
+        reviewed_scans_in_range: scans.filter((s) => s.review_status === "reviewed").length,
+        flagged_scans_in_range: scans.filter((s) => s.review_status === "flagged").length,
+        low_confidence_scans_in_range: scans.filter((s) => s.is_low_confidence).length,
+      },
+      scans_by_day: scans.length > 0 ? [{ date: "2026-06-01", count: scans.length }] : [],
+      scans_by_review_status: [{ status: "pending_review", count: scans.length }],
+      top_predicted_issues: scans.length > 0 ? [{ issue: scans[0].predicted_issue, count: 1 }] : [],
+      top_crops: [{ crop_name: "Tomato", count: 1 }],
+      farmers_by_language: [{ language: "mr", count: 1 }],
+      farms_by_state: [{ state: "Maharashtra", count: 1 }],
+    };
+  }
+  async recordExportAudit(
+    _t: string,
+    adminId: string,
+    exportType: "farmers" | "farms" | "scans",
+    rowCount: number,
+  ) {
+    this.addAudit(adminId, `export:${exportType}_csv`, "export", exportType, {
+      row_count: rowCount,
+    });
   }
   async listScans(_t: string, f: { review_status?: string; limit: number; offset: number }) {
     const items = [...this.scans.values()].filter(
@@ -341,6 +475,11 @@ class MemAdminRepo implements AdminRepository {
     });
     return next;
   }
+  async deleteDisease(_t: string, diseaseId: string, adminId: string) {
+    if (!this.diseases.has(diseaseId)) throw new NotFoundError("Disease knowledge entry");
+    this.diseases.delete(diseaseId);
+    this.addAudit(adminId, "disease_knowledge:delete", "disease_knowledge", diseaseId, {});
+  }
   async listAdvisories(_t: string, f: { limit: number; offset: number }) {
     return { total: this.advisories.size, limit: f.limit, offset: f.offset, items: [...this.advisories.values()] };
   }
@@ -398,6 +537,11 @@ class MemAdminRepo implements AdminRepository {
       is_visible_to_farmers: next.review_status === "approved" && Boolean(dis?.is_published),
     };
   }
+  async deleteAdvisory(_t: string, advisoryId: string, adminId: string) {
+    if (!this.advisories.has(advisoryId)) throw new NotFoundError("Advisory");
+    this.advisories.delete(advisoryId);
+    this.addAudit(adminId, "advisory:delete", "advisory_content", advisoryId, {});
+  }
   async listBlogs(_t: string, f: { limit: number; offset: number }) {
     return { total: this.blogs.size, limit: f.limit, offset: f.offset, items: [...this.blogs.values()] };
   }
@@ -448,6 +592,11 @@ class MemAdminRepo implements AdminRepository {
       new_status: nextStatus,
     });
     return next;
+  }
+  async deleteBlog(_t: string, blogId: string, adminId: string) {
+    if (!this.blogs.has(blogId)) throw new NotFoundError("Blog post");
+    this.blogs.delete(blogId);
+    this.addAudit(adminId, "blog_post:delete", "blog_post", blogId, {});
   }
 }
 
@@ -866,6 +1015,9 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
       async getOverview() {
         return adminRepo.getOverview("");
       },
+      async updateAdminSelf(_t, id, p) {
+        return adminRepo.updateAdminSelf(_t, id, p);
+      },
       async listAuditLogs() {
         return adminRepo.listAuditLogs("", 20);
       },
@@ -875,8 +1027,23 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
       async getFarmerDetail() {
         return null;
       },
+      async updateFarmer(_t, id, a, p) {
+        return adminRepo.updateFarmer(_t, id, a, p);
+      },
       async getFarmDetail() {
         return null;
+      },
+      async listPlots(_t, f) {
+        return adminRepo.listPlots(_t, f);
+      },
+      async listCrops(_t, f) {
+        return adminRepo.listCrops(_t, f);
+      },
+      async getAnalytics(_t, f) {
+        return adminRepo.getAnalytics(_t, f);
+      },
+      async recordExportAudit() {
+        return;
       },
       async listScans(_t, f) {
         return adminRepo.listScans(_t, f);
@@ -899,6 +1066,9 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
       async updateDisease() {
         return {};
       },
+      async deleteDisease() {
+        return;
+      },
       async listAdvisories(_t, f) {
         return adminRepo.listAdvisories(_t, f);
       },
@@ -911,6 +1081,9 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
       async updateAdvisory() {
         return {};
       },
+      async deleteAdvisory() {
+        return;
+      },
       async listBlogs(_t, f) {
         return adminRepo.listBlogs(_t, f);
       },
@@ -922,6 +1095,9 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
       },
       async updateBlog() {
         return {};
+      },
+      async deleteBlog() {
+        return;
       },
     };
     const errApp = await buildApp({
@@ -937,5 +1113,70 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
     expect(farmsErr.statusCode).toBe(500);
     expect(farmsErr.json().error.code).toBe("ADMIN_DB_ERROR");
     expect(farmsErr.json().error.message).toContain("42501");
+  });
+
+  it("supports Phase 9 plots, crops, analytics, farmer updates, self profile update, deletes, and CSV exports", async () => {
+    const adminRepo = new MemAdminRepo();
+    const app = await buildApp({
+      config: loadConfig({ NODE_ENV: "test", SUPABASE_JWT_SECRET: JWT_SECRET }),
+      profileRepo: new MemProfileRepo(),
+      adminRepo,
+    });
+    const adminAuth = { authorization: `Bearer ${await signJwt(ADMIN_ID)}` };
+    const farmerAuth = { authorization: `Bearer ${await signJwt(FARMER_ID)}` };
+
+    // Farmer forbidden on new endpoints
+    expect((await app.inject({ method: "GET", url: "/api/v1/admin/plots", headers: farmerAuth })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: "/api/v1/admin/crops", headers: farmerAuth })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: "/api/v1/admin/analytics", headers: farmerAuth })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: "/api/v1/admin/exports/farmers.csv", headers: farmerAuth })).statusCode).toBe(403);
+
+    // Plots & Crops
+    const plotsRes = await app.inject({ method: "GET", url: "/api/v1/admin/plots", headers: adminAuth });
+    expect(plotsRes.statusCode).toBe(200);
+    expect(plotsRes.json().items[0].name).toBe("North Plot");
+
+    const cropsRes = await app.inject({ method: "GET", url: "/api/v1/admin/crops?status=active", headers: adminAuth });
+    expect(cropsRes.statusCode).toBe(200);
+    expect(cropsRes.json().items[0].crop_name).toBe("Tomato");
+
+    // Analytics & date range validation
+    expect((await app.inject({ method: "GET", url: "/api/v1/admin/analytics?date_from=2026-07-02&date_to=2026-07-01", headers: adminAuth })).statusCode).toBe(422);
+    const analyticsRes = await app.inject({ method: "GET", url: "/api/v1/admin/analytics?date_from=2026-06-01&date_to=2026-06-30", headers: adminAuth });
+    expect(analyticsRes.statusCode).toBe(200);
+    expect(analyticsRes.json().summary.new_farmers).toBe(1);
+
+    // Farmer suspend & reactivate + role rejection
+    expect((await app.inject({ method: "PATCH", url: `/api/v1/admin/farmers/${FARMER_ID}`, headers: adminAuth, payload: { role: "super_admin" } })).statusCode).toBe(422);
+    const suspendRes = await app.inject({ method: "PATCH", url: `/api/v1/admin/farmers/${FARMER_ID}`, headers: adminAuth, payload: { is_active: false } });
+    expect(suspendRes.statusCode).toBe(200);
+    expect(suspendRes.json().is_active).toBe(false);
+    expect(adminRepo.audits[0].action).toBe("farmer:deactivate");
+
+    // Self profile update
+    const selfRes = await app.inject({ method: "PATCH", url: "/api/v1/admin/me", headers: adminAuth, payload: { full_name: "Lead Agronomist" } });
+    expect(selfRes.statusCode).toBe(200);
+    expect(selfRes.json().full_name).toBe("Lead Agronomist");
+
+    // CSV exports
+    const csvRes = await app.inject({ method: "GET", url: "/api/v1/admin/exports/farmers.csv", headers: adminAuth });
+    expect(csvRes.statusCode).toBe(200);
+    expect(csvRes.headers["content-type"]).toContain("text/csv");
+    expect(csvRes.body).toContain("full_name");
+    expect(csvRes.body).toContain("Farmer User");
+
+    // Delete disease / advisory / blog
+    const dCreated = await app.inject({ method: "POST", url: "/api/v1/admin/diseases", headers: adminAuth, payload: { crop_name: "Tomato", disease_name: "Wilt", symptoms: "Wilting" } });
+    const dId = dCreated.json().id;
+    expect((await app.inject({ method: "DELETE", url: `/api/v1/admin/diseases/${dId}`, headers: adminAuth })).statusCode).toBe(204);
+
+    const bCreated = await app.inject({ method: "POST", url: "/api/v1/admin/blogs", headers: adminAuth, payload: { slug: "delete-me", language: "en", title: "Delete Me", body: "Body" } });
+    const bId = bCreated.json().id;
+    expect((await app.inject({ method: "DELETE", url: `/api/v1/admin/blogs/${bId}`, headers: adminAuth })).statusCode).toBe(204);
+
+    // Audit log filtering
+    const filteredLogs = await app.inject({ method: "GET", url: "/api/v1/admin/audit-logs?action=farmer:deactivate", headers: adminAuth });
+    expect(filteredLogs.statusCode).toBe(200);
+    expect(filteredLogs.json().length).toBe(1);
   });
 });

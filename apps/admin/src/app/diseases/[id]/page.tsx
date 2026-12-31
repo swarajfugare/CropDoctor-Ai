@@ -1,23 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DiseaseForm } from "@/components/DiseaseForm";
+import { useToast } from "@/components/ToastProvider";
 import {
   AdminDiseaseItem,
+  deleteAdminDisease,
   fetchAdminDiseaseDetail,
   updateAdminDisease,
 } from "@/lib/adminApi";
 
 export default function DiseaseDetailPage() {
+  const router = useRouter();
+  const { notify } = useToast();
   const params = useParams<{ id: string }>();
   const diseaseId = params?.id ?? "";
   const [item, setItem] = useState<AdminDiseaseItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDelete() {
+    if (!item) return;
+    setDeleting(true);
+    try {
+      await deleteAdminDisease(item.id);
+      notify("Disease entry deleted.", "success");
+      router.replace("/diseases");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Delete failed.", "error");
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   useEffect(() => {
     if (!diseaseId) return;
@@ -37,7 +59,18 @@ export default function DiseaseDetailPage() {
         </Link>
       </div>
 
-      <h1 style={{ margin: "0 0 12px" }}>Edit Disease Knowledge</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12 }}>
+        <h1 style={{ margin: 0 }}>Edit Disease Knowledge</h1>
+        {item && (
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete Entry
+          </button>
+        )}
+      </div>
 
       {error && <div className="error">{error}</div>}
       {savedMsg && (
@@ -70,6 +103,16 @@ export default function DiseaseDetailPage() {
           }}
         />
       ) : null}
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete Disease Knowledge Entry?"
+        message="This permanently removes this disease entry and records the deletion in the audit log."
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </AdminShell>
   );
 }

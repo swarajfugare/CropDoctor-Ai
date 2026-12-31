@@ -4,14 +4,38 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { AdminFarmerDetail, fetchFarmerDetail } from "@/lib/adminApi";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
+import { AdminFarmerDetail, fetchFarmerDetail, updateAdminFarmer } from "@/lib/adminApi";
 
 export default function FarmerDetailPage() {
+  const { notify } = useToast();
   const params = useParams<{ id: string }>();
   const farmerId = params?.id ?? "";
   const [farmer, setFarmer] = useState<AdminFarmerDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmToggle, setConfirmToggle] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  async function toggleFarmerStatus() {
+    if (!farmer) return;
+    setUpdatingStatus(true);
+    try {
+      const nextActive = !farmer.is_active;
+      const updated = await updateAdminFarmer(farmer.id, { is_active: nextActive });
+      setFarmer(updated);
+      setConfirmToggle(false);
+      notify(
+        nextActive ? "Farmer account reactivated." : "Farmer account suspended.",
+        "success",
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Failed to update farmer status.", "error");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
 
   useEffect(() => {
     if (!farmerId) return;
@@ -57,9 +81,18 @@ export default function FarmerDetailPage() {
                   Farmer ID: <code>{farmer.id}</code>
                 </p>
               </div>
-              <span className={`badge ${farmer.is_active ? "badge-active" : "badge-inactive"}`}>
-                {farmer.is_active ? "Active" : "Inactive"}
-              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span className={`badge ${farmer.is_active ? "badge-active" : "badge-inactive"}`}>
+                  {farmer.is_active ? "Active" : "Inactive"}
+                </span>
+                <button
+                  type="button"
+                  className={farmer.is_active ? "btn btn-danger btn-sm" : "btn btn-sm"}
+                  onClick={() => setConfirmToggle(true)}
+                >
+                  {farmer.is_active ? "Suspend Account" : "Reactivate Account"}
+                </button>
+              </div>
             </div>
 
             <div className="grid">
@@ -137,6 +170,20 @@ export default function FarmerDetailPage() {
           </div>
         </>
       ) : null}
+      <ConfirmDialog
+        open={confirmToggle}
+        title={farmer?.is_active ? "Suspend Farmer Account?" : "Reactivate Farmer Account?"}
+        message={
+          farmer?.is_active
+            ? `Suspending ${farmer.full_name} will mark their profile inactive and record an audit log entry.`
+            : `Reactivating ${farmer?.full_name ?? "this farmer"} will restore active status and record an audit log entry.`
+        }
+        confirmLabel={farmer?.is_active ? "Suspend" : "Reactivate"}
+        danger={Boolean(farmer?.is_active)}
+        busy={updatingStatus}
+        onConfirm={() => void toggleFarmerStatus()}
+        onCancel={() => setConfirmToggle(false)}
+      />
     </AdminShell>
   );
 }

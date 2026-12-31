@@ -5,6 +5,8 @@ import { AdminRepository } from "../repositories/adminRepo.js";
 import { ProfileRepository } from "../repositories/profileRepo.js";
 import { GeminiCropAdapter } from "../services/geminiAdapter.js";
 import {
+  adminFarmerUpdateSchema,
+  adminSelfUpdateSchema,
   advisoryCreateSchema,
   advisoryStatusEnum,
   advisoryUpdateSchema,
@@ -19,6 +21,26 @@ import {
   uuidSchema,
 } from "../schemas/api.js";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
+
+function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  let str = String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function buildCsv(headers: string[], rows: Array<Record<string, unknown>>): string {
+  const lines = [headers.join(",")];
+  for (const row of rows) {
+    lines.push(headers.map((h) => escapeCsvCell(row[h])).join(","));
+  }
+  return `${lines.join("\r\n")}\r\n`;
+}
 
 const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -82,14 +104,46 @@ export function registerAdminRoutes(
       user_id: user.userId,
       email: user.email,
       full_name: profile.full_name,
+      phone: profile.phone,
+      preferred_language: profile.preferred_language,
+      district: profile.district,
+      state: profile.state,
       role: profile.role,
       is_active: profile.is_active,
     };
   });
 
+  app.patch("/api/v1/admin/me", async (request) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const parsed = adminSelfUpdateSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw new ValidationError("Request validation failed", parsed.error.flatten());
+    }
+    return adminRepo.updateAdminSelf(user.accessToken, user.userId, parsed.data);
+  });
+
   app.get("/api/v1/admin/overview", async (request) => {
     const { user } = await requireSuperAdmin(request.headers.authorization);
     return adminRepo.getOverview(user.accessToken);
+  });
+
+  app.get("/api/v1/admin/analytics", async (request) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const parsed = z
+      .object({
+        date_from: isoDateSchema.optional(),
+        date_to: isoDateSchema.optional(),
+      })
+      .safeParse(request.query);
+    if (!parsed.success) throw new ValidationError("Invalid query", parsed.error.flatten());
+    if (
+      parsed.data.date_from &&
+      parsed.data.date_to &&
+      parsed.data.date_from > parsed.data.date_to
+    ) {
+      throw new ValidationError("date_from must not be after date_to");
+    }
+    return adminRepo.getAnalytics(user.accessToken, parsed.data);
   });
 
   app.get("/api/v1/admin/ai-diagnostics", async (request) => {
@@ -108,14 +162,24 @@ export function registerAdminRoutes(
     return geminiAdapter.diagnose();
   });
 
-  app.get<{ Querystring: { limit?: string } }>("/api/v1/admin/audit-logs", async (request) => {
-    const { user } = await requireSuperAdmin(request.headers.authorization);
-    const parsed = z
-      .object({ limit: z.coerce.number().int().min(1).max(200).default(50) })
-      .safeParse(request.query);
-    if (!parsed.success) throw new ValidationError("Invalid limit", parsed.error.flatten());
-    return adminRepo.listAuditLogs(user.accessToken, parsed.data.limit);
-  });
+  app.get<{ Querystring: { limit?: string; action?: string; target_type?: string } }>(
+    "/api/v1/admin/audit-logs",
+    async (request) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const parsed = z
+        .object({
+          limit: z.coerce.number().int().min(1).max(200).default(50),
+          action: z.string().trim().max(120).optional(),
+          target_type: z.string().trim().max(80).optional(),
+        })
+        .safeParse(request.query);
+      if (!parsed.success) throw new ValidationError("Invalid query", parsed.error.flatten());
+      return adminRepo.listAuditLogs(user.accessToken, parsed.data.limit, {
+        action: parsed.data.action || undefined,
+        target_type: parsed.data.target_type || undefined,
+      });
+    },
+  );
 
   app.get("/api/v1/admin/farmers", async (request) => {
     const { user } = await requireSuperAdmin(request.headers.authorization);
@@ -147,6 +211,20 @@ export function registerAdminRoutes(
     },
   );
 
+  app.patch<{ Params: { farmer_id: string } }>(
+    "/api/v1/admin/farmers/:farmer_id",
+    async (request) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.farmer_id);
+      if (!idOk.success) throw new ValidationError("Invalid farmer_id UUID");
+      const parsed = adminFarmerUpdateSchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new ValidationError("Request validation failed", parsed.error.flatten());
+      }
+      return adminRepo.updateFarmer(user.accessToken, idOk.data, user.userId, parsed.data);
+    },
+  );
+
   app.get("/api/v1/admin/farms", async (request) => {
     const { user } = await requireSuperAdmin(request.headers.authorization);
     const parsed = paginationSchema
@@ -163,6 +241,33 @@ export function registerAdminRoutes(
     const detail = await adminRepo.getFarmDetail(user.accessToken, idOk.data);
     if (!detail) throw new NotFoundError("Farm");
     return detail;
+  });
+
+  app.get("/api/v1/admin/plots", async (request) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const parsed = paginationSchema
+      .extend({
+        q: z.string().max(120).optional(),
+        farm_id: uuidSchema.optional(),
+        soil_type: z.string().max(80).optional(),
+        irrigation_type: z.string().max(80).optional(),
+      })
+      .safeParse(request.query);
+    if (!parsed.success) throw new ValidationError("Invalid query", parsed.error.flatten());
+    return adminRepo.listPlots(user.accessToken, parsed.data);
+  });
+
+  app.get("/api/v1/admin/crops", async (request) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const parsed = paginationSchema
+      .extend({
+        q: z.string().max(120).optional(),
+        status: z.enum(["planned", "active", "harvested", "archived"]).optional(),
+        plot_id: uuidSchema.optional(),
+      })
+      .safeParse(request.query);
+    if (!parsed.success) throw new ValidationError("Invalid query", parsed.error.flatten());
+    return adminRepo.listCrops(user.accessToken, parsed.data);
   });
 
   // --- Scan Review & Disease Knowledge ---
@@ -266,6 +371,17 @@ export function registerAdminRoutes(
     },
   );
 
+  app.delete<{ Params: { disease_id: string } }>(
+    "/api/v1/admin/diseases/:disease_id",
+    async (request, reply) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.disease_id);
+      if (!idOk.success) throw new ValidationError("Invalid disease_id UUID");
+      await adminRepo.deleteDisease(user.accessToken, idOk.data, user.userId);
+      return reply.code(204).send();
+    },
+  );
+
   // --- Advisories ---
   app.get("/api/v1/admin/advisories", async (request) => {
     const { user } = await requireSuperAdmin(request.headers.authorization);
@@ -318,6 +434,17 @@ export function registerAdminRoutes(
     },
   );
 
+  app.delete<{ Params: { advisory_id: string } }>(
+    "/api/v1/admin/advisories/:advisory_id",
+    async (request, reply) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.advisory_id);
+      if (!idOk.success) throw new ValidationError("Invalid advisory_id UUID");
+      await adminRepo.deleteAdvisory(user.accessToken, idOk.data, user.userId);
+      return reply.code(204).send();
+    },
+  );
+
   // --- Blogs ---
   app.get("/api/v1/admin/blogs", async (request) => {
     const { user } = await requireSuperAdmin(request.headers.authorization);
@@ -360,5 +487,96 @@ export function registerAdminRoutes(
       throw new ValidationError("Request validation failed", parsed.error.flatten());
     }
     return adminRepo.updateBlog(user.accessToken, idOk.data, user.userId, parsed.data);
+  });
+
+  app.delete<{ Params: { blog_id: string } }>(
+    "/api/v1/admin/blogs/:blog_id",
+    async (request, reply) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.blog_id);
+      if (!idOk.success) throw new ValidationError("Invalid blog_id UUID");
+      await adminRepo.deleteBlog(user.accessToken, idOk.data, user.userId);
+      return reply.code(204).send();
+    },
+  );
+
+  // --- CSV Exports ---
+  app.get("/api/v1/admin/exports/farmers.csv", async (request, reply) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const result = await adminRepo.listFarmers(user.accessToken, { limit: 1000, offset: 0 });
+    const rows = result.items as Array<Record<string, unknown>>;
+    await adminRepo.recordExportAudit(user.accessToken, user.userId, "farmers", rows.length);
+    const csv = buildCsv(
+      [
+        "id",
+        "full_name",
+        "phone",
+        "preferred_language",
+        "district",
+        "state",
+        "is_active",
+        "farm_count",
+        "scan_count",
+        "created_at",
+      ],
+      rows,
+    );
+    return reply
+      .header("Content-Type", "text/csv; charset=utf-8")
+      .header("Content-Disposition", 'attachment; filename="cropdoctor-farmers.csv"')
+      .send(csv);
+  });
+
+  app.get("/api/v1/admin/exports/farms.csv", async (request, reply) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const result = await adminRepo.listFarms(user.accessToken, { limit: 1000, offset: 0 });
+    const rows = result.items as Array<Record<string, unknown>>;
+    await adminRepo.recordExportAudit(user.accessToken, user.userId, "farms", rows.length);
+    const csv = buildCsv(
+      [
+        "id",
+        "name",
+        "owner_name",
+        "village",
+        "district",
+        "state",
+        "area",
+        "area_unit",
+        "plot_count",
+        "crop_count",
+        "created_at",
+      ],
+      rows,
+    );
+    return reply
+      .header("Content-Type", "text/csv; charset=utf-8")
+      .header("Content-Disposition", 'attachment; filename="cropdoctor-farms.csv"')
+      .send(csv);
+  });
+
+  app.get("/api/v1/admin/exports/scans.csv", async (request, reply) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const result = await adminRepo.listScans(user.accessToken, { limit: 1000, offset: 0 });
+    const rows = result.items as Array<Record<string, unknown>>;
+    await adminRepo.recordExportAudit(user.accessToken, user.userId, "scans", rows.length);
+    const csv = buildCsv(
+      [
+        "id",
+        "owner_name",
+        "farm_name",
+        "crop_name",
+        "predicted_issue",
+        "confidence",
+        "model_version",
+        "is_low_confidence",
+        "review_status",
+        "created_at",
+      ],
+      rows,
+    );
+    return reply
+      .header("Content-Type", "text/csv; charset=utf-8")
+      .header("Content-Disposition", 'attachment; filename="cropdoctor-scans.csv"')
+      .send(csv);
   });
 }

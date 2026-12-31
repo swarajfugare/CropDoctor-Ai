@@ -7,21 +7,45 @@ import { AdminMe, fetchAdminMe, setStoredToken } from "@/lib/adminApi";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard" },
+  { href: "/analytics", label: "Analytics & Exports" },
   { href: "/farmers", label: "Farmers" },
-  { href: "/farms", label: "Farms & Crops" },
+  { href: "/farms", label: "Farms" },
+  { href: "/plots", label: "Plots" },
+  { href: "/crops", label: "Crops" },
   { href: "/scans", label: "Scan Reports" },
   { href: "/diseases", label: "Disease Knowledge" },
   { href: "/advisories", label: "Advisory Management" },
   { href: "/content", label: "Blog & Content" },
   { href: "/audit-logs", label: "Audit Logs" },
-  { href: "/settings", label: "Settings" },
+  { href: "/settings", label: "Settings & Profile" },
 ];
+
+const SEGMENT_LABELS: Record<string, string> = {
+  analytics: "Analytics & Exports",
+  farmers: "Farmers",
+  farms: "Farms",
+  plots: "Plots",
+  crops: "Crops",
+  scans: "Scan Reports",
+  diseases: "Disease Knowledge",
+  advisories: "Advisory Management",
+  content: "Blog & Content",
+  "audit-logs": "Audit Logs",
+  settings: "Settings & Profile",
+  new: "New",
+};
+
+function isActiveRoute(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [admin, setAdmin] = useState<AdminMe | null>(null);
   const [checking, setChecking] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -43,6 +67,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     };
   }, [router]);
 
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
   if (checking) {
     return (
       <div style={{ padding: 40, textAlign: "center" }}>
@@ -52,15 +80,29 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
   if (!admin) return null;
 
+  const segments = pathname.split("/").filter(Boolean);
+  const breadcrumbs = segments.map((seg, idx) => {
+    const href = `/${segments.slice(0, idx + 1).join("/")}`;
+    const label = SEGMENT_LABELS[seg] ?? (seg.length > 16 ? `${seg.slice(0, 8)}…` : seg);
+    return { href, label, isLast: idx === segments.length - 1 };
+  });
+
   return (
     <div className="layout">
-      <aside className="sidebar">
+      {drawerOpen && (
+        <div
+          className="drawer-backdrop"
+          aria-hidden="true"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+      <aside className={`sidebar${drawerOpen ? " open" : ""}`} aria-label="Primary navigation">
         <div className="brand">CropDoctor AI Admin</div>
         {NAV_ITEMS.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className={`nav-link${pathname === item.href ? " active" : ""}`}
+            className={`nav-link${isActiveRoute(pathname, item.href) ? " active" : ""}`}
           >
             {item.label}
           </Link>
@@ -68,23 +110,52 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="main">
         <header className="topbar">
-          <div>
-            <strong>{admin.full_name}</strong>{" "}
-            <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-              ({admin.role})
-            </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button
+              type="button"
+              className="menu-toggle"
+              aria-label="Toggle navigation menu"
+              onClick={() => setDrawerOpen((v) => !v)}
+            >
+              ☰
+            </button>
+            <div>
+              <strong>{admin.full_name}</strong>{" "}
+              <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                ({admin.role})
+              </span>
+            </div>
           </div>
-          <button
-            className="btn-outline"
-            onClick={() => {
-              setStoredToken(null);
-              router.replace("/login");
-            }}
-          >
-            Sign Out
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Link href="/settings" className="btn-outline btn-sm" style={{ textDecoration: "none" }}>
+              Profile
+            </Link>
+            <button
+              type="button"
+              className="btn-outline btn-sm"
+              onClick={() => {
+                setStoredToken(null);
+                router.replace("/login");
+              }}
+            >
+              Sign Out
+            </button>
+          </div>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          {breadcrumbs.length > 0 && (
+            <nav className="breadcrumbs" aria-label="Breadcrumb">
+              <Link href="/">Dashboard</Link>
+              {breadcrumbs.map((b) => (
+                <span key={b.href} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <span>/</span>
+                  {b.isLast ? <span>{b.label}</span> : <Link href={b.href}>{b.label}</Link>}
+                </span>
+              ))}
+            </nav>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

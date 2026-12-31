@@ -9,6 +9,10 @@ export interface AdminMe {
   user_id: string;
   email: string | null;
   full_name: string;
+  phone?: string | null;
+  preferred_language?: LanguageCode;
+  district?: string | null;
+  state?: string | null;
   role: string;
   is_active: boolean;
 }
@@ -141,7 +145,18 @@ async function adminGet<T>(path: string): Promise<T> {
 
 export const fetchAdminMe = () => adminGet<AdminMe>("/admin/me");
 export const fetchAdminOverview = () => adminGet<AdminOverview>("/admin/overview");
-export const fetchAuditLogs = () => adminGet<AuditLogItem[]>("/admin/audit-logs");
+export function fetchAuditLogs(params: {
+  limit?: number;
+  action?: string;
+  target_type?: string;
+} = {}): Promise<AuditLogItem[]> {
+  const qs = new URLSearchParams();
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params.action?.trim()) qs.set("action", params.action.trim());
+  if (params.target_type?.trim()) qs.set("target_type", params.target_type.trim());
+  const query = qs.toString();
+  return adminGet<AuditLogItem[]>(`/admin/audit-logs${query ? `?${query}` : ""}`);
+}
 
 // --- Phase 6.2: Read-Only Farmer & Farm Management ---
 
@@ -403,16 +418,23 @@ export interface DiseasePayload {
   is_published: boolean;
 }
 
-async function adminMutate<T>(path: string, method: "POST" | "PUT", body: unknown): Promise<T> {
+async function adminMutate<T>(
+  path: string,
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  body?: unknown,
+): Promise<T> {
   const token = getStoredToken();
   if (!token) throw new Error("UNAUTHORIZED");
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (res.status === 401 || res.status === 403) {
     setStoredToken(null);
@@ -427,6 +449,9 @@ async function adminMutate<T>(path: string, method: "POST" | "PUT", body: unknow
       // ignore parse failure
     }
     throw new Error(message);
+  }
+  if (res.status === 204) {
+    return undefined as T;
   }
   return (await res.json()) as T;
 }
@@ -652,3 +677,212 @@ export const createAdminBlog = (payload: BlogPayload) =>
 
 export const updateAdminBlog = (blogId: string, payload: Partial<BlogPayload>) =>
   adminMutate<AdminBlogItem>(`/admin/blogs/${encodeURIComponent(blogId)}`, "PUT", payload);
+
+// --- Phase 9: Complete Super Admin Panel Extensions ---
+
+export interface AdminPlotListItem {
+  id: string;
+  farm_id: string;
+  owner_id: string;
+  name: string;
+  area: number | string | null;
+  area_unit: string;
+  soil_type: string | null;
+  irrigation_type: string | null;
+  farm_name: string | null;
+  owner_name: string | null;
+  crop_count: number;
+  created_at: string;
+}
+
+export interface PaginatedAdminPlots {
+  total: number;
+  limit: number;
+  offset: number;
+  items: AdminPlotListItem[];
+}
+
+export interface AdminCropListItem {
+  id: string;
+  plot_id: string;
+  owner_id: string;
+  crop_name: string;
+  variety: string | null;
+  sowing_date: string | null;
+  current_stage: string | null;
+  status: "planned" | "active" | "harvested" | "archived";
+  plot_name: string | null;
+  farm_id: string | null;
+  farm_name: string | null;
+  owner_name: string | null;
+  created_at: string;
+}
+
+export interface PaginatedAdminCrops {
+  total: number;
+  limit: number;
+  offset: number;
+  items: AdminCropListItem[];
+}
+
+export interface AdminAnalytics {
+  date_from: string | null;
+  date_to: string | null;
+  summary: {
+    new_farmers: number;
+    new_farms: number;
+    scans_in_range: number;
+    pending_reviews_in_range: number;
+    reviewed_scans_in_range: number;
+    flagged_scans_in_range: number;
+    low_confidence_scans_in_range: number;
+  };
+  scans_by_day: Array<{ date: string; count: number }>;
+  scans_by_review_status: Array<{ status: string; count: number }>;
+  top_predicted_issues: Array<{ issue: string; count: number }>;
+  top_crops: Array<{ crop_name: string; count: number }>;
+  farmers_by_language: Array<{ language: string; count: number }>;
+  farms_by_state: Array<{ state: string; count: number }>;
+}
+
+export interface AiDiagnosticsResult {
+  configured: boolean;
+  model: string | null;
+  timeout_ms: number | null;
+  reachable: boolean;
+  status_code: number | null;
+  error_code: string | null;
+  latency_ms: number | null;
+}
+
+export function fetchAdminPlots(params: {
+  q?: string;
+  farm_id?: string;
+  soil_type?: string;
+  irrigation_type?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<PaginatedAdminPlots> {
+  const qs = new URLSearchParams();
+  if (params.q?.trim()) qs.set("q", params.q.trim());
+  if (params.farm_id) qs.set("farm_id", params.farm_id);
+  if (params.soil_type?.trim()) qs.set("soil_type", params.soil_type.trim());
+  if (params.irrigation_type?.trim()) qs.set("irrigation_type", params.irrigation_type.trim());
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString();
+  return adminGet<PaginatedAdminPlots>(`/admin/plots${query ? `?${query}` : ""}`);
+}
+
+export function fetchAdminCrops(params: {
+  q?: string;
+  status?: string;
+  plot_id?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<PaginatedAdminCrops> {
+  const qs = new URLSearchParams();
+  if (params.q?.trim()) qs.set("q", params.q.trim());
+  if (params.status) qs.set("status", params.status);
+  if (params.plot_id) qs.set("plot_id", params.plot_id);
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString();
+  return adminGet<PaginatedAdminCrops>(`/admin/crops${query ? `?${query}` : ""}`);
+}
+
+export function fetchAdminAnalytics(params: {
+  date_from?: string;
+  date_to?: string;
+} = {}): Promise<AdminAnalytics> {
+  const qs = new URLSearchParams();
+  if (params.date_from) qs.set("date_from", params.date_from);
+  if (params.date_to) qs.set("date_to", params.date_to);
+  const query = qs.toString();
+  return adminGet<AdminAnalytics>(`/admin/analytics${query ? `?${query}` : ""}`);
+}
+
+export const fetchAiDiagnostics = () => adminGet<AiDiagnosticsResult>("/admin/ai-diagnostics");
+
+export const updateAdminFarmer = (
+  farmerId: string,
+  payload: {
+    full_name?: string;
+    phone?: string | null;
+    preferred_language?: LanguageCode;
+    district?: string | null;
+    state?: string | null;
+    is_active?: boolean;
+  },
+) => adminMutate<AdminFarmerDetail>(`/admin/farmers/${encodeURIComponent(farmerId)}`, "PATCH", payload);
+
+export const updateAdminMe = (payload: {
+  full_name?: string;
+  phone?: string | null;
+  preferred_language?: LanguageCode;
+  district?: string | null;
+  state?: string | null;
+}) => adminMutate<AdminMe>("/admin/me", "PATCH", payload);
+
+export async function updateAdminPassword(newPassword: string): Promise<void> {
+  const token = getStoredToken();
+  if (!token) throw new Error("UNAUTHORIZED");
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    throw new Error("Supabase client environment variables are not configured.");
+  }
+  const res = await fetch(`${SUPABASE_URL.replace(/\/$/, "")}/auth/v1/user`, {
+    method: "PUT",
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password: newPassword }),
+  });
+  if (!res.ok) {
+    let message = `Password update failed (${res.status})`;
+    try {
+      const err = (await res.json()) as { msg?: string; message?: string };
+      if (err.msg || err.message) message = err.msg ?? err.message ?? message;
+    } catch {
+      // ignore parse failure
+    }
+    throw new Error(message);
+  }
+}
+
+export const deleteAdminDisease = (diseaseId: string) =>
+  adminMutate<void>(`/admin/diseases/${encodeURIComponent(diseaseId)}`, "DELETE");
+
+export const deleteAdminAdvisory = (advisoryId: string) =>
+  adminMutate<void>(`/admin/advisories/${encodeURIComponent(advisoryId)}`, "DELETE");
+
+export const deleteAdminBlog = (blogId: string) =>
+  adminMutate<void>(`/admin/blogs/${encodeURIComponent(blogId)}`, "DELETE");
+
+export async function downloadAdminCsv(
+  kind: "farmers" | "farms" | "scans",
+  filename: string,
+): Promise<void> {
+  const token = getStoredToken();
+  if (!token) throw new Error("UNAUTHORIZED");
+  const res = await fetch(`${API_BASE_URL}/admin/exports/${kind}.csv`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401 || res.status === 403) {
+    setStoredToken(null);
+    throw new Error("UNAUTHORIZED");
+  }
+  if (!res.ok) {
+    throw new Error(`Export failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { NodeApiConfig } from "../config/env.js";
 import {
+  AdminFarmerUpdateInput,
+  AdminSelfUpdateInput,
   AdvisoryCreateInput,
   AdvisoryUpdateInput,
   BlogCreateInput,
@@ -60,19 +62,79 @@ export interface AuditLogItemResult {
   created_at: string;
 }
 
+export interface AdminAnalyticsResult {
+  date_from: string | null;
+  date_to: string | null;
+  summary: {
+    new_farmers: number;
+    new_farms: number;
+    scans_in_range: number;
+    pending_reviews_in_range: number;
+    reviewed_scans_in_range: number;
+    flagged_scans_in_range: number;
+    low_confidence_scans_in_range: number;
+  };
+  scans_by_day: Array<{ date: string; count: number }>;
+  scans_by_review_status: Array<{ status: string; count: number }>;
+  top_predicted_issues: Array<{ issue: string; count: number }>;
+  top_crops: Array<{ crop_name: string; count: number }>;
+  farmers_by_language: Array<{ language: string; count: number }>;
+  farms_by_state: Array<{ state: string; count: number }>;
+}
+
 export interface AdminRepository {
   getOverview(accessToken: string): Promise<AdminOverviewResult>;
-  listAuditLogs(accessToken: string, limit: number): Promise<AuditLogItemResult[]>;
+  updateAdminSelf(
+    accessToken: string,
+    adminId: string,
+    payload: AdminSelfUpdateInput,
+  ): Promise<unknown>;
+  listAuditLogs(
+    accessToken: string,
+    limit: number,
+    filters?: { action?: string; target_type?: string },
+  ): Promise<AuditLogItemResult[]>;
   listFarmers(
     accessToken: string,
     filters: { q?: string; is_active?: boolean; limit: number; offset: number },
   ): Promise<{ total: number; limit: number; offset: number; items: unknown[] }>;
   getFarmerDetail(accessToken: string, farmerId: string): Promise<unknown | null>;
+  updateFarmer(
+    accessToken: string,
+    farmerId: string,
+    adminId: string,
+    payload: AdminFarmerUpdateInput,
+  ): Promise<unknown>;
   listFarms(
     accessToken: string,
     filters: { q?: string; limit: number; offset: number },
   ): Promise<{ total: number; limit: number; offset: number; items: unknown[] }>;
   getFarmDetail(accessToken: string, farmId: string): Promise<unknown | null>;
+  listPlots(
+    accessToken: string,
+    filters: {
+      q?: string;
+      farm_id?: string;
+      soil_type?: string;
+      irrigation_type?: string;
+      limit: number;
+      offset: number;
+    },
+  ): Promise<{ total: number; limit: number; offset: number; items: unknown[] }>;
+  listCrops(
+    accessToken: string,
+    filters: { q?: string; status?: string; plot_id?: string; limit: number; offset: number },
+  ): Promise<{ total: number; limit: number; offset: number; items: unknown[] }>;
+  getAnalytics(
+    accessToken: string,
+    filters: { date_from?: string; date_to?: string },
+  ): Promise<AdminAnalyticsResult>;
+  recordExportAudit(
+    accessToken: string,
+    adminId: string,
+    exportType: "farmers" | "farms" | "scans",
+    rowCount: number,
+  ): Promise<void>;
   listScans(
     accessToken: string,
     filters: {
@@ -112,6 +174,7 @@ export interface AdminRepository {
     adminId: string,
     payload: DiseaseUpdateInput,
   ): Promise<unknown>;
+  deleteDisease(accessToken: string, diseaseId: string, adminId: string): Promise<void>;
   listAdvisories(
     accessToken: string,
     filters: {
@@ -136,6 +199,7 @@ export interface AdminRepository {
     adminId: string,
     payload: AdvisoryUpdateInput,
   ): Promise<unknown>;
+  deleteAdvisory(accessToken: string, advisoryId: string, adminId: string): Promise<void>;
   listBlogs(
     accessToken: string,
     filters: { language?: string; status?: string; q?: string; limit: number; offset: number },
@@ -148,6 +212,7 @@ export interface AdminRepository {
     adminId: string,
     payload: BlogUpdateInput,
   ): Promise<unknown>;
+  deleteBlog(accessToken: string, blogId: string, adminId: string): Promise<void>;
 }
 
 function normalizeNullableText(val: string | null | undefined): string | null {
@@ -196,7 +261,7 @@ export class SupabaseAdminRepository implements AdminRepository {
     adminId: string,
     action: string,
     targetType: string,
-    targetId: string,
+    targetId: string | null,
     metadata: Record<string, unknown>,
   ): Promise<AuditLogItemResult> {
     const sb = createUserSupabaseClient(this.cfg, accessToken);
@@ -273,13 +338,20 @@ export class SupabaseAdminRepository implements AdminRepository {
     };
   }
 
-  async listAuditLogs(accessToken: string, limit: number): Promise<AuditLogItemResult[]> {
+  async listAuditLogs(
+    accessToken: string,
+    limit: number,
+    filters?: { action?: string; target_type?: string },
+  ): Promise<AuditLogItemResult[]> {
     const sb = createUserSupabaseClient(this.cfg, accessToken);
-    const { data, error } = await sb
+    let query = sb
       .from("admin_audit_log")
       .select("id, admin_id, action, target_type, target_id, metadata, created_at")
       .order("created_at", { ascending: false })
       .limit(limit);
+    if (filters?.action) query = query.eq("action", filters.action);
+    if (filters?.target_type) query = query.eq("target_type", filters.target_type);
+    const { data, error } = await query;
     if (error) throw new Error(error.message);
     return ((data ?? []) as AuditLogItemResult[]).map((r) => ({
       ...r,
@@ -1336,5 +1408,437 @@ export class SupabaseAdminRepository implements AdminRepository {
       updated_fields: Object.keys(updates).sort(),
     });
     return updated;
+  }
+
+  async updateAdminSelf(accessToken: string, adminId: string, payload: AdminSelfUpdateInput) {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const updates: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(payload)) {
+      if (v === undefined) continue;
+      updates[k] = typeof v === "string" ? normalizeNullableText(v) : v;
+    }
+    if (Object.keys(updates).length === 0) {
+      const { data: current, error: getErr } = await sb
+        .from("profiles")
+        .select("id, full_name, phone, preferred_language, role, district, state, is_active")
+        .eq("id", adminId)
+        .single();
+      if (getErr) throwAdminDbError("profiles", "select", getErr);
+      return current;
+    }
+    const { data, error } = await sb
+      .from("profiles")
+      .update(updates)
+      .eq("id", adminId)
+      .select("id, full_name, phone, preferred_language, role, district, state, is_active")
+      .single();
+    if (error) throwAdminDbError("profiles", "update", error);
+    await this.recordAudit(accessToken, adminId, "admin_profile:update", "profile", adminId, {
+      updated_fields: Object.keys(updates).sort(),
+    });
+    return data;
+  }
+
+  async updateFarmer(
+    accessToken: string,
+    farmerId: string,
+    adminId: string,
+    payload: AdminFarmerUpdateInput,
+  ) {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const { data: existing, error: getErr } = await sb
+      .from("profiles")
+      .select("id, role, is_active")
+      .eq("id", farmerId)
+      .eq("role", "farmer")
+      .maybeSingle();
+    if (getErr) throwAdminDbError("profiles", "select", getErr);
+    if (!existing) throw new NotFoundError("Farmer");
+
+    const updates: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(payload)) {
+      if (v === undefined) continue;
+      updates[k] = typeof v === "string" ? normalizeNullableText(v) : v;
+    }
+    if (Object.keys(updates).length === 0) {
+      return this.getFarmerDetail(accessToken, farmerId);
+    }
+
+    const { error: updErr } = await sb
+      .from("profiles")
+      .update(updates)
+      .eq("id", farmerId)
+      .eq("role", "farmer");
+    if (updErr) throwAdminDbError("profiles", "update", updErr);
+
+    const prevActive = (existing as { is_active: boolean }).is_active;
+    const nextActive = typeof updates.is_active === "boolean" ? updates.is_active : prevActive;
+    const action =
+      nextActive !== prevActive
+        ? nextActive
+          ? "farmer:activate"
+          : "farmer:deactivate"
+        : "farmer:update";
+    await this.recordAudit(accessToken, adminId, action, "profile", farmerId, {
+      previous_is_active: prevActive,
+      new_is_active: nextActive,
+      updated_fields: Object.keys(updates).sort(),
+    });
+    return this.getFarmerDetail(accessToken, farmerId);
+  }
+
+  async listPlots(
+    accessToken: string,
+    filters: {
+      q?: string;
+      farm_id?: string;
+      soil_type?: string;
+      irrigation_type?: string;
+      limit: number;
+      offset: number;
+    },
+  ) {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    let query = sb
+      .from("plots")
+      .select(
+        "id, farm_id, owner_id, name, area, area_unit, soil_type, irrigation_type, created_at",
+        { count: "exact" },
+      )
+      .is("deleted_at", null);
+
+    if (filters.farm_id) query = query.eq("farm_id", filters.farm_id);
+    if (filters.soil_type?.trim()) query = query.ilike("soil_type", `%${filters.soil_type.trim()}%`);
+    if (filters.irrigation_type?.trim()) {
+      query = query.ilike("irrigation_type", `%${filters.irrigation_type.trim()}%`);
+    }
+    if (filters.q?.trim()) {
+      const safe = filters.q.trim().replace(/,/g, " ");
+      query = query.or(
+        `name.ilike.%${safe}%,soil_type.ilike.%${safe}%,irrigation_type.ilike.%${safe}%`,
+      );
+    }
+
+    const { data, error, count } = await query
+      .order("created_at", { ascending: false })
+      .range(filters.offset, filters.offset + filters.limit - 1);
+    if (error) throwAdminDbError("plots", "select", error);
+
+    const rows = (data ?? []) as Array<
+      Record<string, unknown> & { id: string; farm_id: string; owner_id: string }
+    >;
+    const farmIds = [...new Set(rows.map((r) => r.farm_id))];
+    const ownerIds = [...new Set(rows.map((r) => r.owner_id))];
+
+    const [farmsRes, ownersRes] = await Promise.all([
+      farmIds.length > 0
+        ? sb.from("farms").select("id, name").in("id", farmIds)
+        : Promise.resolve({ data: [], error: null }),
+      ownerIds.length > 0
+        ? sb.from("profiles").select("id, full_name").in("id", ownerIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    const farmMap = new Map<string, string>();
+    for (const f of (farmsRes.data ?? []) as Array<{ id: string; name: string }>) {
+      farmMap.set(f.id, f.name);
+    }
+    const ownerMap = new Map<string, string>();
+    for (const o of (ownersRes.data ?? []) as Array<{ id: string; full_name: string }>) {
+      ownerMap.set(o.id, o.full_name);
+    }
+
+    const items = await Promise.all(
+      rows.map(async (pl) => {
+        const { count: cropCount } = await sb
+          .from("crops")
+          .select("id", { count: "exact", head: true })
+          .eq("plot_id", pl.id)
+          .is("deleted_at", null);
+        return {
+          ...pl,
+          farm_name: farmMap.get(pl.farm_id) ?? null,
+          owner_name: ownerMap.get(pl.owner_id) ?? null,
+          crop_count: cropCount ?? 0,
+        };
+      }),
+    );
+
+    return { total: count ?? 0, limit: filters.limit, offset: filters.offset, items };
+  }
+
+  async listCrops(
+    accessToken: string,
+    filters: { q?: string; status?: string; plot_id?: string; limit: number; offset: number },
+  ) {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    let query = sb
+      .from("crops")
+      .select(
+        "id, plot_id, owner_id, crop_name, variety, sowing_date, current_stage, status, created_at",
+        { count: "exact" },
+      )
+      .is("deleted_at", null);
+
+    if (filters.plot_id) query = query.eq("plot_id", filters.plot_id);
+    if (filters.status) query = query.eq("status", filters.status);
+    if (filters.q?.trim()) {
+      const safe = filters.q.trim().replace(/,/g, " ");
+      query = query.or(
+        `crop_name.ilike.%${safe}%,variety.ilike.%${safe}%,current_stage.ilike.%${safe}%`,
+      );
+    }
+
+    const { data, error, count } = await query
+      .order("created_at", { ascending: false })
+      .range(filters.offset, filters.offset + filters.limit - 1);
+    if (error) throwAdminDbError("crops", "select", error);
+
+    const rows = (data ?? []) as Array<
+      Record<string, unknown> & { id: string; plot_id: string; owner_id: string }
+    >;
+    const plotIds = [...new Set(rows.map((r) => r.plot_id))];
+    const ownerIds = [...new Set(rows.map((r) => r.owner_id))];
+
+    const [plotsRes, ownersRes] = await Promise.all([
+      plotIds.length > 0
+        ? sb.from("plots").select("id, name, farm_id").in("id", plotIds)
+        : Promise.resolve({ data: [], error: null }),
+      ownerIds.length > 0
+        ? sb.from("profiles").select("id, full_name").in("id", ownerIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    const plotMap = new Map<string, { name: string; farm_id: string }>();
+    const farmIds = new Set<string>();
+    for (const pl of (plotsRes.data ?? []) as Array<{ id: string; name: string; farm_id: string }>) {
+      plotMap.set(pl.id, { name: pl.name, farm_id: pl.farm_id });
+      farmIds.add(pl.farm_id);
+    }
+    const farmRes =
+      farmIds.size > 0
+        ? await sb.from("farms").select("id, name").in("id", [...farmIds])
+        : { data: [], error: null };
+    const farmMap = new Map<string, string>();
+    for (const f of (farmRes.data ?? []) as Array<{ id: string; name: string }>) {
+      farmMap.set(f.id, f.name);
+    }
+    const ownerMap = new Map<string, string>();
+    for (const o of (ownersRes.data ?? []) as Array<{ id: string; full_name: string }>) {
+      ownerMap.set(o.id, o.full_name);
+    }
+
+    const items = rows.map((c) => {
+      const plot = plotMap.get(c.plot_id);
+      return {
+        ...c,
+        plot_name: plot?.name ?? null,
+        farm_id: plot?.farm_id ?? null,
+        farm_name: plot?.farm_id ? (farmMap.get(plot.farm_id) ?? null) : null,
+        owner_name: ownerMap.get(c.owner_id) ?? null,
+      };
+    });
+
+    return { total: count ?? 0, limit: filters.limit, offset: filters.offset, items };
+  }
+
+  async getAnalytics(
+    accessToken: string,
+    filters: { date_from?: string; date_to?: string },
+  ): Promise<AdminAnalyticsResult> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const fromIso = filters.date_from ? `${filters.date_from}T00:00:00.000Z` : null;
+    const toIso = filters.date_to ? `${filters.date_to}T23:59:59.999Z` : null;
+
+    let farmersQ = sb
+      .from("profiles")
+      .select("id, preferred_language, created_at")
+      .eq("role", "farmer");
+    let farmsQ = sb.from("farms").select("id, state, created_at").is("deleted_at", null);
+    let scansQ = sb
+      .from("scan_reports")
+      .select("id, predicted_issue, review_status, is_low_confidence, crop_id, created_at")
+      .is("deleted_at", null);
+    const cropsQ = sb.from("crops").select("crop_name").is("deleted_at", null);
+
+    if (fromIso) {
+      farmersQ = farmersQ.gte("created_at", fromIso);
+      farmsQ = farmsQ.gte("created_at", fromIso);
+      scansQ = scansQ.gte("created_at", fromIso);
+    }
+    if (toIso) {
+      farmersQ = farmersQ.lte("created_at", toIso);
+      farmsQ = farmsQ.lte("created_at", toIso);
+      scansQ = scansQ.lte("created_at", toIso);
+    }
+
+    const [farmersRes, farmsRes, scansRes, cropsRes] = await Promise.all([
+      farmersQ.limit(1000),
+      farmsQ.limit(1000),
+      scansQ.limit(1000),
+      cropsQ.limit(1000),
+    ]);
+
+    if (farmersRes.error) throwAdminDbError("profiles", "select", farmersRes.error);
+    if (farmsRes.error) throwAdminDbError("farms", "select", farmsRes.error);
+    if (scansRes.error) throwAdminDbError("scan_reports", "select", scansRes.error);
+    if (cropsRes.error) throwAdminDbError("crops", "select", cropsRes.error);
+
+    const farmers = (farmersRes.data ?? []) as Array<{ preferred_language: string | null }>;
+    const farms = (farmsRes.data ?? []) as Array<{ state: string | null }>;
+    const scans = (scansRes.data ?? []) as Array<{
+      predicted_issue: string;
+      review_status: string;
+      is_low_confidence: boolean;
+      created_at: string;
+    }>;
+    const crops = (cropsRes.data ?? []) as Array<{ crop_name: string }>;
+
+    const byDay = new Map<string, number>();
+    const byStatus = new Map<string, number>();
+    const byIssue = new Map<string, number>();
+    let pendingCount = 0;
+    let reviewedCount = 0;
+    let flaggedCount = 0;
+    let lowConfCount = 0;
+
+    for (const s of scans) {
+      const day = s.created_at.slice(0, 10);
+      byDay.set(day, (byDay.get(day) ?? 0) + 1);
+      byStatus.set(s.review_status, (byStatus.get(s.review_status) ?? 0) + 1);
+      byIssue.set(s.predicted_issue, (byIssue.get(s.predicted_issue) ?? 0) + 1);
+      if (s.review_status === "pending_review") pendingCount += 1;
+      if (s.review_status === "reviewed") reviewedCount += 1;
+      if (s.review_status === "flagged") flaggedCount += 1;
+      if (s.is_low_confidence) lowConfCount += 1;
+    }
+
+    const byCrop = new Map<string, number>();
+    for (const c of crops) {
+      const name = c.crop_name.trim() || "Unknown";
+      byCrop.set(name, (byCrop.get(name) ?? 0) + 1);
+    }
+
+    const byLang = new Map<string, number>();
+    for (const f of farmers) {
+      const lang = f.preferred_language || "en";
+      byLang.set(lang, (byLang.get(lang) ?? 0) + 1);
+    }
+
+    const byState = new Map<string, number>();
+    for (const fm of farms) {
+      const st = fm.state?.trim() || "Unspecified";
+      byState.set(st, (byState.get(st) ?? 0) + 1);
+    }
+
+    return {
+      date_from: filters.date_from ?? null,
+      date_to: filters.date_to ?? null,
+      summary: {
+        new_farmers: farmers.length,
+        new_farms: farms.length,
+        scans_in_range: scans.length,
+        pending_reviews_in_range: pendingCount,
+        reviewed_scans_in_range: reviewedCount,
+        flagged_scans_in_range: flaggedCount,
+        low_confidence_scans_in_range: lowConfCount,
+      },
+      scans_by_day: [...byDay.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, count]) => ({ date, count })),
+      scans_by_review_status: [...byStatus.entries()]
+        .sort(([, a], [, b]) => b - a)
+        .map(([status, count]) => ({ status, count })),
+      top_predicted_issues: [...byIssue.entries()]
+        .sort(([, a], [, b]) => b - a)
+        .slice(0, 8)
+        .map(([issue, count]) => ({ issue, count })),
+      top_crops: [...byCrop.entries()]
+        .sort(([, a], [, b]) => b - a)
+        .slice(0, 8)
+        .map(([crop_name, count]) => ({ crop_name, count })),
+      farmers_by_language: [...byLang.entries()]
+        .sort(([, a], [, b]) => b - a)
+        .map(([language, count]) => ({ language, count })),
+      farms_by_state: [...byState.entries()]
+        .sort(([, a], [, b]) => b - a)
+        .slice(0, 8)
+        .map(([state, count]) => ({ state, count })),
+    };
+  }
+
+  async recordExportAudit(
+    accessToken: string,
+    adminId: string,
+    exportType: "farmers" | "farms" | "scans",
+    rowCount: number,
+  ) {
+    await this.recordAudit(accessToken, adminId, `export:${exportType}_csv`, "export", null, {
+      export_type: exportType,
+      row_count: rowCount,
+    });
+  }
+
+  async deleteDisease(accessToken: string, diseaseId: string, adminId: string) {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const { data: existing, error: getErr } = await sb
+      .from("disease_knowledge")
+      .select("id, crop_name, disease_name, language")
+      .eq("id", diseaseId)
+      .maybeSingle();
+    if (getErr) throwAdminDbError("disease_knowledge", "select", getErr);
+    if (!existing) throw new NotFoundError("Disease knowledge entry");
+
+    const { error: delErr } = await sb.from("disease_knowledge").delete().eq("id", diseaseId);
+    if (delErr) throwAdminDbError("disease_knowledge", "delete", delErr);
+
+    const row = existing as { crop_name: string; disease_name: string; language: string };
+    await this.recordAudit(accessToken, adminId, "disease_knowledge:delete", "disease_knowledge", diseaseId, {
+      crop_name: row.crop_name,
+      disease_name: row.disease_name,
+      language: row.language,
+    });
+  }
+
+  async deleteAdvisory(accessToken: string, advisoryId: string, adminId: string) {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const { data: existing, error: getErr } = await sb
+      .from("advisory_content")
+      .select("id, title, language, review_status")
+      .eq("id", advisoryId)
+      .maybeSingle();
+    if (getErr) throwAdminDbError("advisory_content", "select", getErr);
+    if (!existing) throw new NotFoundError("Advisory");
+
+    const { error: delErr } = await sb.from("advisory_content").delete().eq("id", advisoryId);
+    if (delErr) throwAdminDbError("advisory_content", "delete", delErr);
+
+    const row = existing as { title: string; language: string; review_status: string };
+    await this.recordAudit(accessToken, adminId, "advisory:delete", "advisory_content", advisoryId, {
+      title: row.title,
+      language: row.language,
+      review_status: row.review_status,
+    });
+  }
+
+  async deleteBlog(accessToken: string, blogId: string, adminId: string) {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const { data: existing, error: getErr } = await sb
+      .from("blog_posts")
+      .select("id, slug, language, title")
+      .eq("id", blogId)
+      .maybeSingle();
+    if (getErr) throwAdminDbError("blog_posts", "select", getErr);
+    if (!existing) throw new NotFoundError("Blog post");
+
+    const { error: delErr } = await sb.from("blog_posts").delete().eq("id", blogId);
+    if (delErr) throwAdminDbError("blog_posts", "delete", delErr);
+
+    const row = existing as { slug: string; language: string; title: string };
+    await this.recordAudit(accessToken, adminId, "blog_post:delete", "blog_post", blogId, {
+      slug: row.slug,
+      language: row.language,
+      title: row.title,
+    });
   }
 }

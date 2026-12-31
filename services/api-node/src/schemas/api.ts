@@ -259,6 +259,27 @@ export const blogCreateSchema = z
 
 export const blogUpdateSchema = blogCreateSchema.partial().strict();
 
+export const adminFarmerUpdateSchema = z
+  .object({
+    full_name: z.string().trim().min(1).max(160).optional(),
+    phone: z.string().trim().max(30).nullable().optional(),
+    preferred_language: languageCodeEnum.optional(),
+    district: z.string().trim().max(120).nullable().optional(),
+    state: z.string().trim().max(120).nullable().optional(),
+    is_active: z.boolean().optional(),
+  })
+  .strict();
+
+export const adminSelfUpdateSchema = z
+  .object({
+    full_name: z.string().trim().min(1).max(160).optional(),
+    phone: z.string().trim().max(30).nullable().optional(),
+    preferred_language: languageCodeEnum.optional(),
+    district: z.string().trim().max(120).nullable().optional(),
+    state: z.string().trim().max(120).nullable().optional(),
+  })
+  .strict();
+
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 export type FarmCreateInput = z.infer<typeof farmCreateSchema>;
 export type FarmUpdateInput = z.infer<typeof farmUpdateSchema>;
@@ -278,6 +299,8 @@ export type ContactSubmitInput = z.infer<typeof contactSubmitSchema>;
 export type ScanReviewInput = z.infer<typeof scanReviewSchema>;
 export type DiseaseCreateInput = z.infer<typeof diseaseCreateSchema>;
 export type DiseaseUpdateInput = z.infer<typeof diseaseUpdateSchema>;
+export type AdminFarmerUpdateInput = z.infer<typeof adminFarmerUpdateSchema>;
+export type AdminSelfUpdateInput = z.infer<typeof adminSelfUpdateSchema>;
 export type AdvisoryCreateInput = z.infer<typeof advisoryCreateSchema>;
 export type AdvisoryUpdateInput = z.infer<typeof advisoryUpdateSchema>;
 export type BlogCreateInput = z.infer<typeof blogCreateSchema>;

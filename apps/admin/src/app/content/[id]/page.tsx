@@ -1,19 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { BlogForm } from "@/components/BlogForm";
-import { AdminBlogDetail, fetchAdminBlogDetail, updateAdminBlog } from "@/lib/adminApi";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
+import {
+  AdminBlogDetail,
+  deleteAdminBlog,
+  fetchAdminBlogDetail,
+  updateAdminBlog,
+} from "@/lib/adminApi";
 
 export default function ContentDetailPage() {
+  const router = useRouter();
+  const { notify } = useToast();
   const params = useParams<{ id: string }>();
   const blogId = params?.id ?? "";
   const [item, setItem] = useState<AdminBlogDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDelete() {
+    if (!item) return;
+    setDeleting(true);
+    try {
+      await deleteAdminBlog(item.id);
+      notify("Blog article deleted.", "success");
+      router.replace("/content");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Delete failed.", "error");
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   const load = useCallback(async () => {
     if (!blogId) return;
@@ -39,7 +65,18 @@ export default function ContentDetailPage() {
           ← Back to Blog &amp; Content
         </Link>
       </div>
-      <h1 style={{ margin: "0 0 12px" }}>Edit Blog Article</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12 }}>
+        <h1 style={{ margin: 0 }}>Edit Blog Article</h1>
+        {item && (
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete Article
+          </button>
+        )}
+      </div>
 
       {error && <div className="error">{error}</div>}
       {savedMsg && (
@@ -108,6 +145,16 @@ export default function ContentDetailPage() {
           </div>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete Blog Article?"
+        message="This permanently removes this article and records the deletion in the audit log."
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </AdminShell>
   );
 }

@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { fetchFarmers, PaginatedFarmers } from "@/lib/adminApi";
+import { useToast } from "@/components/ToastProvider";
+import { downloadAdminCsv, fetchFarmers, PaginatedFarmers } from "@/lib/adminApi";
 
 const PAGE_SIZE = 20;
 
 export default function FarmersPage() {
+  const { notify } = useToast();
+  const [exporting, setExporting] = useState(false);
   const [data, setData] = useState<PaginatedFarmers | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,12 +53,31 @@ export default function FarmersPage() {
 
   return (
     <AdminShell>
-      <div style={{ marginBottom: 16 }}>
-        <h1 style={{ margin: "0 0 6px" }}>Farmers</h1>
-        <p className="muted" style={{ margin: 0 }}>
-          Read-only farmer directory from <code>public.profiles</code>. Email addresses are managed
-          solely by Supabase Auth (<code>auth.users</code>) and are not stored in profile records.
-        </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
+        <div>
+          <h1 style={{ margin: "0 0 6px" }}>Farmers</h1>
+          <p className="muted" style={{ margin: 0 }}>
+            Farmer directory from <code>public.profiles</code>. Click a farmer to view details or manage account status.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn-outline btn-sm"
+          disabled={exporting}
+          onClick={async () => {
+            setExporting(true);
+            try {
+              await downloadAdminCsv("farmers", "cropdoctor-farmers.csv");
+              notify("Exported farmers CSV.", "success");
+            } catch (err) {
+              notify(err instanceof Error ? err.message : "CSV export failed.", "error");
+            } finally {
+              setExporting(false);
+            }
+          }}
+        >
+          {exporting ? "Exporting…" : "Export CSV"}
+        </button>
       </div>
 
       <form className="toolbar" onSubmit={onSearchSubmit}>
