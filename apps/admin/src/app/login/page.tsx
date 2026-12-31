@@ -41,10 +41,17 @@ export default function LoginPage() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
-      <form className="card" style={{ width: "100%", maxWidth: 400 }} onSubmit={onSubmit}>
-        <h1 style={{ margin: "0 0 6px", fontSize: "1.4rem", color: "var(--primary)" }}>
-          CropDoctor AI Admin
+    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "linear-gradient(160deg, #f2f7f2 0%, #f7faf7 100%)" }}>
+      <form className="card" style={{ width: "100%", maxWidth: 420, padding: 28, boxShadow: "var(--shadow-md)" }} onSubmit={onSubmit}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <img src="/brand/symbol.png" alt="CropDoctor AI" width={36} height={36} style={{ borderRadius: 10 }} />
+          <div>
+            <div style={{ fontWeight: 800, fontSize: "1.1rem", color: "var(--primary)" }}>CropDoctor AI</div>
+            <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>Super Admin Command Center</div>
+          </div>
+        </div>
+        <h1 style={{ margin: "0 0 6px", fontSize: "1.35rem", color: "var(--text)" }}>
+          Sign in to Admin Panel
         </h1>
         <p style={{ margin: "0 0 20px", color: "var(--muted)", fontSize: "0.9rem" }}>
           Authorized Super Admin sign-in only. Public registration is disabled.

@@ -117,12 +117,35 @@ export default function ContactMessagesPage() {
 
   return (
     <AdminShell>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
+      <div className="page-header">
         <div>
-          <h1 style={{ margin: 0 }}>Contact Messages</h1>
-          <p style={{ margin: "4px 0 0", color: "var(--muted)" }}>
+          <h1>Contact Messages</h1>
+          <p className="muted" style={{ margin: 0 }}>
             Review, triage, and manage public website enquiries ({total} total).
           </p>
+        </div>
+      </div>
+
+      <div className="kpi-grid" style={{ marginBottom: 16 }}>
+        <div className="kpi-card">
+          <span className="kpi-label">Total Loaded</span>
+          <div className="metric" style={{ fontSize: "1.5rem" }}>{total}</div>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Unread (Page)</span>
+          <div className="metric" style={{ fontSize: "1.5rem" }}>{items.filter((m) => !m.is_read).length}</div>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">New (Page)</span>
+          <div className="metric" style={{ fontSize: "1.5rem" }}>{items.filter((m) => m.status === "new").length}</div>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">In Progress (Page)</span>
+          <div className="metric" style={{ fontSize: "1.5rem" }}>{items.filter((m) => m.status === "in_progress").length}</div>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Resolved (Page)</span>
+          <div className="metric" style={{ fontSize: "1.5rem" }}>{items.filter((m) => m.status === "resolved").length}</div>
         </div>
       </div>
 
