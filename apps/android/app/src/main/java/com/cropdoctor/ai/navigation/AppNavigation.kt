@@ -1,5 +1,6 @@
 package com.cropdoctor.ai.navigation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Agriculture
@@ -7,11 +8,19 @@ import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
+import com.cropdoctor.ai.core.design.GreenPrimary
+import com.cropdoctor.ai.core.design.LeafTint
+import com.cropdoctor.ai.core.design.OutlineSoft
+import com.cropdoctor.ai.core.design.SurfaceWhite
+import com.cropdoctor.ai.core.design.TextSecondary
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -186,20 +195,33 @@ fun CropDoctorNavRoot(container: AppContainer) {
         Scaffold(
             bottomBar = {
                 if (MAIN_TABS.any { it.route == currentRoute }) {
-                    NavigationBar {
-                        MAIN_TABS.forEach { tab ->
-                            NavigationBarItem(
-                                selected = currentRoute == tab.route,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                                label = { Text(stringResource(tab.labelRes)) },
-                            )
+                    Column {
+                        HorizontalDivider(thickness = 1.dp, color = OutlineSoft)
+                        NavigationBar(
+                            containerColor = SurfaceWhite,
+                            tonalElevation = 0.dp,
+                        ) {
+                            MAIN_TABS.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = currentRoute == tab.route,
+                                    onClick = {
+                                        navController.navigate(tab.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                                    label = { Text(stringResource(tab.labelRes), maxLines = 1) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = GreenPrimary,
+                                        selectedTextColor = GreenPrimary,
+                                        indicatorColor = LeafTint,
+                                        unselectedIconColor = TextSecondary,
+                                        unselectedTextColor = TextSecondary,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }

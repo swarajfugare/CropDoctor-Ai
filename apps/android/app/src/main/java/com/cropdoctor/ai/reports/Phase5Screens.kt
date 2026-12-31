@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalContext
 import com.cropdoctor.ai.notifications.NotificationPermissionHelper
@@ -23,14 +24,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -62,9 +68,17 @@ import com.cropdoctor.ai.core.design.EmptyStateCard
 import com.cropdoctor.ai.core.design.ErrorBanner
 import com.cropdoctor.ai.core.design.ErrorRed
 import com.cropdoctor.ai.core.design.GreenPrimary
+import com.cropdoctor.ai.core.design.GreenSecondary
 import com.cropdoctor.ai.core.design.LeafTint
+import com.cropdoctor.ai.core.design.OutlineSoft
+import com.cropdoctor.ai.core.design.PremiumSurfaceCard
+import com.cropdoctor.ai.core.design.PremiumTopHeader
+import com.cropdoctor.ai.core.design.StatusBadgePill
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
+import com.cropdoctor.ai.core.design.TextPrimary
+import com.cropdoctor.ai.core.design.TextSecondary
+import com.cropdoctor.ai.core.design.WarningAmber
 import com.cropdoctor.ai.domain.model.AdvisoryItem
 import com.cropdoctor.ai.domain.model.DiaryEntryItem
 import com.cropdoctor.ai.domain.model.ExpenseItem
@@ -121,17 +135,22 @@ fun ReportsHubScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.reports_title), style = MaterialTheme.typography.headlineMedium)
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, tint = GreenPrimary)
-                }
-            }
+        item(key = "hub_header") {
+            PremiumTopHeader(
+                title = stringResource(R.string.reports_title),
+                subtitle = stringResource(REPORT_TAB_RES[selectedTab]),
+                trailing = {
+                    androidx.compose.material3.Surface(
+                        shape = CircleShape,
+                        color = SurfaceWhite,
+                        border = BorderStroke(1.dp, OutlineSoft),
+                    ) {
+                        IconButton(onClick = onRefresh, modifier = Modifier.padding(0.dp)) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = GreenPrimary)
+                        }
+                    }
+                },
+            )
         }
 
         item {
@@ -338,24 +357,38 @@ fun ReportsHubScreen(
                 }
             }
             2 -> {
-                item {
-                    Button(onClick = { showAddDiary = true }, enabled = farms.isNotEmpty(), shape = RoundedCornerShape(14.dp)) {
+                item(key = "diary_add") {
+                    Button(
+                        onClick = { showAddDiary = true },
+                        enabled = farms.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Icon(Icons.Rounded.Add, contentDescription = null)
                         Text(stringResource(R.string.add_diary_entry))
                     }
                 }
                 if (uiState.diaryEntries.isEmpty()) {
-                    item { Text(stringResource(R.string.no_diary_entries), style = MaterialTheme.typography.bodyMedium) }
+                    item(key = "diary_empty") {
+                        EmptyStateCard(
+                            icon = Icons.Rounded.Book,
+                            title = stringResource(R.string.dashboard_diary),
+                            subtitle = stringResource(R.string.no_diary_entries),
+                        )
+                    }
                 } else {
                     items(uiState.diaryEntries, key = { it.id }) { d ->
-                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                        PremiumSurfaceCard {
                             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("${d.activityType} • ${d.activityDate}", style = MaterialTheme.typography.titleMedium)
-                                    d.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        StatusBadgePill(text = d.activityType, fgColor = GreenPrimary, bgColor = LeafTint)
+                                        Text(d.activityDate, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                                    }
+                                    d.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = TextPrimary) }
                                 }
                                 IconButton(onClick = { deletingDiary = d }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = ErrorRed)
+                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.delete), tint = ErrorRed)
                                 }
                             }
                         }
@@ -363,24 +396,58 @@ fun ReportsHubScreen(
                 }
             }
             3 -> {
-                item {
-                    Button(onClick = { showAddExpense = true }, enabled = farms.isNotEmpty(), shape = RoundedCornerShape(14.dp)) {
+                item(key = "exp_add") {
+                    Button(
+                        onClick = { showAddExpense = true },
+                        enabled = farms.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Icon(Icons.Rounded.Add, contentDescription = null)
                         Text(stringResource(R.string.add_expense))
                     }
                 }
+                if (uiState.expenses.isNotEmpty()) {
+                    item(key = "exp_summary") {
+                        val totalSpent = uiState.expenses.sumOf { it.amount }
+                        val byCategory = uiState.expenses.groupBy { it.category }.mapValues { (_, list) -> list.sumOf { it.amount } }
+                        val maxCat = (byCategory.values.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
+                        PremiumSurfaceCard {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.finance_summary_title), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text(
+                                    "${stringResource(R.string.total_expenses)}: ₹${"%.2f".format(totalSpent)}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = GreenPrimary,
+                                )
+                                byCategory.forEach { (cat, sum) ->
+                                    BarRow(cat, "₹${"%.0f".format(sum)}", (sum / maxCat).toFloat())
+                                }
+                            }
+                        }
+                    }
+                }
                 if (uiState.expenses.isEmpty()) {
-                    item { Text(stringResource(R.string.no_expenses_yet), style = MaterialTheme.typography.bodyMedium) }
+                    item(key = "exp_empty") {
+                        EmptyStateCard(
+                            icon = Icons.Rounded.CurrencyRupee,
+                            title = stringResource(R.string.finance_summary_title),
+                            subtitle = stringResource(R.string.no_expenses_yet),
+                        )
+                    }
                 } else {
                     items(uiState.expenses, key = { it.id }) { e ->
-                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                        PremiumSurfaceCard {
                             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("${e.category} — ₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleMedium)
-                                    Text("${e.expenseDate}${e.notes?.let { " • $it" } ?: ""}", style = MaterialTheme.typography.bodyMedium)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        StatusBadgePill(text = e.category, fgColor = GreenPrimary, bgColor = LeafTint)
+                                        Text("₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    }
+                                    Text("${e.expenseDate}${e.notes?.let { " • $it" } ?: ""}", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                                 }
                                 IconButton(onClick = { deletingExpense = e }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = ErrorRed)
+                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.delete), tint = ErrorRed)
                                 }
                             }
                         }
@@ -411,7 +478,7 @@ fun ReportsHubScreen(
                 if (uiState.advisories.isEmpty()) {
                     item {
                         EmptyStateCard(
-                            icon = Icons.Rounded.Assessment,
+                            icon = Icons.Rounded.TipsAndUpdates,
                             title = stringResource(R.string.reviewed_advisories_title),
                             subtitle = stringResource(R.string.no_reviewed_advisory),
                         )
@@ -420,16 +487,15 @@ fun ReportsHubScreen(
                     item { Text(stringResource(R.string.no_matching_results), style = MaterialTheme.typography.bodyMedium) }
                 } else {
                     items(filteredAdvisories, key = { it.id }) { adv ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable { viewingAdvisory = adv },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                        ) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(adv.title, style = MaterialTheme.typography.titleMedium)
-                                Text("${adv.cropName} • ${adv.diseaseName}", style = MaterialTheme.typography.labelMedium, color = GreenPrimary)
-                                Text(adv.content, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
-                                adv.safetyNote?.let { Text("Safety: $it", style = MaterialTheme.typography.bodyMedium) }
+                        PremiumSurfaceCard(onClick = { viewingAdvisory = adv }) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    StatusBadgePill(text = adv.cropName, fgColor = GreenPrimary, bgColor = LeafTint)
+                                    StatusBadgePill(text = adv.diseaseName, fgColor = GreenSecondary, bgColor = GreenSecondary.copy(alpha = 0.12f))
+                                }
+                                Text(adv.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text(adv.content, style = MaterialTheme.typography.bodyMedium, color = TextSecondary, maxLines = 3)
+                                adv.safetyNote?.let { Text("Safety: $it", style = MaterialTheme.typography.labelMedium, color = WarningAmber) }
                             }
                         }
                     }

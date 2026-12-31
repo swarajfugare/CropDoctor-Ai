@@ -266,4 +266,12 @@
     <string name="scanner_notes_label">टिप्पणियाँ (वैकल्पिक)</string>
     <string name="scanner_ready_title">स्कैन के लिए तैयार</string>
     <string name="scanner_ready_subtitle">पत्ती की लाइव फोटो लें या अपनी गैलरी से चुनें।</string>
+    <string name="reports_search_hint">रोग, फसल या टिप्पणी खोजें</string>
+    <string name="filter_needs_review">जांच आवश्यक</string>
+    <string name="filter_screened">स्क्रीन किया गया</string>
+    <string name="scan_status_confirmed">पुष्ट समीक्षा</string>
+    <string name="scan_status_ai_prediction">AI स्क्रीनिंग</string>
+    <string name="scan_status_needs_review">कम विश्वास / समीक्षा</string>
+    <string name="share_report">साझा करें</string>
+    <string name="scan_detail_title">स्कैन रिपोर्ट</string>
 </resources>

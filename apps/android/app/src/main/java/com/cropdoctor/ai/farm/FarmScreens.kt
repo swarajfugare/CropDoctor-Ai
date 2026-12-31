@@ -1,5 +1,6 @@
 package com.cropdoctor.ai.farm
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -66,6 +68,9 @@ import com.cropdoctor.ai.core.design.ErrorRed
 import com.cropdoctor.ai.core.design.FarmListSkeleton
 import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.LeafTint
+import com.cropdoctor.ai.core.design.OutlineSoft
+import com.cropdoctor.ai.core.design.PremiumSurfaceCard
+import com.cropdoctor.ai.core.design.PremiumTopHeader
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
 import com.cropdoctor.ai.domain.model.Crop
@@ -121,15 +126,48 @@ fun FarmListScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.farms_title), style = MaterialTheme.typography.headlineMedium)
-                        IconButton(onClick = onRefresh) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = GreenPrimary)
+                item(key = "farm_header") {
+                    PremiumTopHeader(
+                        title = stringResource(R.string.farms_title),
+                        subtitle = "${uiState.farms.size} ${stringResource(R.string.dashboard_farms)} • ${uiState.totalPlots} ${stringResource(R.string.dashboard_plots)} • ${uiState.activeCrops} ${stringResource(R.string.dashboard_active_crops)}",
+                        trailing = {
+                            Surface(
+                                shape = CircleShape,
+                                color = SurfaceWhite,
+                                border = BorderStroke(1.dp, OutlineSoft),
+                            ) {
+                                IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp)) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = GreenPrimary)
+                                }
+                            }
+                        },
+                    )
+                }
+                if (uiState.farms.isNotEmpty()) {
+                    item(key = "farm_summary_strip") {
+                        val totalArea = remember(uiState.farms) { uiState.farms.mapNotNull { it.area }.sum() }
+                        val areaUnit = uiState.farms.firstOrNull()?.areaUnit ?: "acre"
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PremiumSurfaceCard(modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(stringResource(R.string.dashboard_farms), style = MaterialTheme.typography.labelMedium)
+                                    Text("${uiState.farms.size}", style = MaterialTheme.typography.titleLarge, color = GreenPrimary)
+                                }
+                            }
+                            PremiumSurfaceCard(modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(stringResource(R.string.dashboard_active_crops), style = MaterialTheme.typography.labelMedium)
+                                    Text("${uiState.activeCrops}", style = MaterialTheme.typography.titleLarge, color = GreenPrimary)
+                                }
+                            }
+                            if (totalArea > 0.0) {
+                                PremiumSurfaceCard(modifier = Modifier.weight(1f)) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(stringResource(R.string.total_farm_area_label), style = MaterialTheme.typography.labelMedium)
+                                        Text(String.format(java.util.Locale.getDefault(), "%.1f %s", totalArea, areaUnit), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -225,7 +263,7 @@ private fun FarmCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, OutlineSoft),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -304,21 +342,16 @@ fun FarmDetailScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
-                    }
-                    Text(farm?.name ?: stringResource(R.string.farms_title), style = MaterialTheme.typography.headlineMedium)
-                }
+            item(key = "farm_detail_header") {
+                PremiumTopHeader(
+                    title = farm?.name ?: stringResource(R.string.farms_title),
+                    subtitle = "${uiState.plots.size} ${stringResource(R.string.plots_title)}",
+                    onBack = onBack,
+                )
             }
             if (farm != null) {
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                    ) {
+                    PremiumSurfaceCard {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             val loc = listOfNotNull(farm.village, farm.district, farm.state).joinToString(", ")
                             if (loc.isNotBlank()) Text(loc, style = MaterialTheme.typography.bodyLarge)
@@ -463,24 +496,19 @@ fun PlotDetailScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
-                    }
-                    Text(plot?.name ?: stringResource(R.string.crops_title), style = MaterialTheme.typography.headlineMedium)
-                }
+            item(key = "plot_detail_header") {
+                PremiumTopHeader(
+                    title = plot?.name ?: stringResource(R.string.crops_title),
+                    subtitle = "${uiState.crops.size} ${stringResource(R.string.crops_title)}",
+                    onBack = onBack,
+                )
             }
             if (uiState.errorMessage != null) item { ErrorBanner(uiState.errorMessage) }
             if (uiState.successMessage != null) item { SuccessBanner(uiState.successMessage) }
 
             if (plot != null) {
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                    ) {
+                    PremiumSurfaceCard {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             val meta = listOfNotNull(
                                 plot.area?.let { "${stringResource(R.string.area)}: $it ${plot.areaUnit}" },

@@ -266,4 +266,12 @@
     <string name="scanner_notes_label">नोंदी (ऐच्छिक)</string>
     <string name="scanner_ready_title">स्कॅनसाठी सज्ज</string>
     <string name="scanner_ready_subtitle">पानाचा थेट फोटो काढा किंवा गॅलरीमधून निवडा.</string>
+    <string name="reports_search_hint">रोग, पीक किंवा नोंद शोधा</string>
+    <string name="filter_needs_review">तपासणी आवश्यक</string>
+    <string name="filter_screened">तपासलेले</string>
+    <string name="scan_status_confirmed">पुष्ट तपासणी</string>
+    <string name="scan_status_ai_prediction">AI तपासणी</string>
+    <string name="scan_status_needs_review">कमी विश्वास / तपासणी</string>
+    <string name="share_report">शेअर करा</string>
+    <string name="scan_detail_title">स्कॅन अहवाल</string>
 </resources>

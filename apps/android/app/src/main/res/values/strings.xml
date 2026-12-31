@@ -279,4 +279,12 @@
     <string name="scanner_notes_label">Notes (optional)</string>
     <string name="scanner_ready_title">Ready to Scan</string>
     <string name="scanner_ready_subtitle">Capture a live leaf photo or pick one from your gallery.</string>
+    <string name="reports_search_hint">Search disease, crop, or notes</string>
+    <string name="filter_needs_review">Needs Review</string>
+    <string name="filter_screened">Screened</string>
+    <string name="scan_status_confirmed">Confirmed Review</string>
+    <string name="scan_status_ai_prediction">AI Screening</string>
+    <string name="scan_status_needs_review">Low Confidence / Review</string>
+    <string name="share_report">Share</string>
+    <string name="scan_detail_title">Scan Report</string>
 </resources>

@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
@@ -68,6 +69,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -109,7 +111,10 @@ import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.GreenSecondary
 import com.cropdoctor.ai.core.design.LeafTint
 import com.cropdoctor.ai.core.design.OutlineSoft
+import com.cropdoctor.ai.core.design.PremiumSurfaceCard
+import com.cropdoctor.ai.core.design.PremiumTopHeader
 import com.cropdoctor.ai.core.design.ScanReportSkeleton
+import com.cropdoctor.ai.core.design.StatusBadgePill
 import com.cropdoctor.ai.core.design.StatusPill
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
@@ -849,30 +854,71 @@ private fun CameraCaptureView(
 @Composable
 private fun ScanResultCard(report: ScanReport, onOpenFull: () -> Unit) {
     val isUnknown = report.isLowConfidence || report.predictedIssue == "unable_to_identify_reliably"
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenFull),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-    ) {
+    val isConfirmed = report.reviewStatus.equals("approved", ignoreCase = true) ||
+        report.reviewStatus.equals("confirmed", ignoreCase = true)
+    val badgeText = when {
+        isConfirmed -> stringResource(R.string.scan_status_confirmed)
+        isUnknown -> stringResource(R.string.scan_status_needs_review)
+        else -> stringResource(R.string.scan_status_ai_prediction)
+    }
+    val badgeFg = when {
+        isConfirmed -> GreenPrimary
+        isUnknown -> WarningAmber
+        else -> GreenSecondary
+    }
+    val badgeBg = when {
+        isConfirmed -> LeafTint
+        isUnknown -> WarningAmber.copy(alpha = 0.14f)
+        else -> GreenSecondary.copy(alpha = 0.12f)
+    }
+
+    PremiumSurfaceCard(onClick = onOpenFull) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    if (isUnknown) Icons.Rounded.WarningAmber else Icons.Rounded.CheckCircle,
-                    contentDescription = null,
-                    tint = if (isUnknown) WarningAmber else GreenPrimary,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        if (isUnknown) Icons.Rounded.WarningAmber else Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = badgeFg,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        if (isUnknown) stringResource(R.string.unable_to_identify)
+                        else report.predictedIssue.replace("_", " "),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    if (isUnknown) stringResource(R.string.unable_to_identify)
-                    else report.predictedIssue.replace("_", " "),
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                StatusBadgePill(text = badgeText, fgColor = badgeFg, bgColor = badgeBg)
             }
+            Text(
+                text = listOfNotNull(report.cropName, report.createdAt.take(10)).joinToString(" • "),
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary,
+            )
             if (report.confidence != null) {
-                Text(
-                    "${stringResource(R.string.confidence_label)}: ${(report.confidence * 100).toInt()}%",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(stringResource(R.string.confidence_label), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        Text("${(report.confidence * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = badgeFg)
+                    }
+                    LinearProgressIndicator(
+                        progress = { report.confidence.toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
+                        color = badgeFg,
+                        trackColor = OutlineSoft,
+                    )
+                }
             }
             report.quality?.let { q ->
                 if (!q.isAcceptable && q.guidance.isNotEmpty()) {
@@ -881,13 +927,7 @@ private fun ScanResultCard(report: ScanReport, onOpenFull: () -> Unit) {
                     }
                 }
             }
-            Text(report.limitations, style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.ai_preliminary_note), style = MaterialTheme.typography.labelMedium, color = WarningAmber)
-            Text(
-                "Model: ${report.modelVersion} • Tap for full report",
-                style = MaterialTheme.typography.labelMedium,
-                color = GreenPrimary,
-            )
+            Text(report.limitations, style = MaterialTheme.typography.bodyMedium, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -900,51 +940,96 @@ fun ReportsScreen(
     onRefresh: (String?) -> Unit,
     onScanClick: (ScanReport) -> Unit,
 ) {
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var statusFilter by rememberSaveable { mutableStateOf("all") }
+
+    val filteredScans = remember(uiState.scans, searchQuery, statusFilter) {
+        uiState.scans.filter { s ->
+            val matchesQuery = searchQuery.isBlank() ||
+                s.predictedIssue.contains(searchQuery, ignoreCase = true) ||
+                (s.cropName?.contains(searchQuery, ignoreCase = true) == true) ||
+                (s.farmerNotes?.contains(searchQuery, ignoreCase = true) == true)
+            val matchesStatus = when (statusFilter) {
+                "needs_review" -> s.isLowConfidence || s.reviewStatus.equals("needs_review", ignoreCase = true)
+                "screened" -> !s.isLowConfidence && !s.reviewStatus.equals("needs_review", ignoreCase = true)
+                else -> true
+            }
+            matchesQuery && matchesStatus
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(BackgroundSoft),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.reports_title), style = MaterialTheme.typography.headlineMedium)
-                IconButton(onClick = { onRefresh(uiState.selectedFarmFilter) }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = GreenPrimary)
-                }
-            }
+        item(key = "reports_header") {
+            PremiumTopHeader(
+                title = stringResource(R.string.reports_title),
+                subtitle = "${uiState.scans.size} ${stringResource(R.string.dashboard_scans)}",
+                trailing = {
+                    Surface(
+                        shape = CircleShape,
+                        color = SurfaceWhite,
+                        border = BorderStroke(1.dp, OutlineSoft),
+                    ) {
+                        IconButton(onClick = { onRefresh(uiState.selectedFarmFilter) }, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = GreenPrimary)
+                        }
+                    }
+                },
+            )
         }
 
-        if (farms.isNotEmpty()) {
-            item {
+        item(key = "reports_search") {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = GreenPrimary) },
+                placeholder = { Text(stringResource(R.string.reports_search_hint)) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        item(key = "reports_filters") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(
-                        selected = uiState.selectedFarmFilter == null,
-                        onClick = { onRefresh(null) },
-                        label = { Text(stringResource(R.string.all_farms)) },
-                    )
-                    farms.forEach { farm ->
+                    FilterChip(selected = statusFilter == "all", onClick = { statusFilter = "all" }, label = { Text(stringResource(R.string.filter_all_status)) })
+                    FilterChip(selected = statusFilter == "needs_review", onClick = { statusFilter = "needs_review" }, label = { Text(stringResource(R.string.filter_needs_review)) })
+                    FilterChip(selected = statusFilter == "screened", onClick = { statusFilter = "screened" }, label = { Text(stringResource(R.string.filter_screened)) })
+                }
+                if (farms.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         FilterChip(
-                            selected = uiState.selectedFarmFilter == farm.id,
-                            onClick = { onRefresh(farm.id) },
-                            label = { Text(farm.name) },
+                            selected = uiState.selectedFarmFilter == null,
+                            onClick = { onRefresh(null) },
+                            label = { Text(stringResource(R.string.all_farms)) },
                         )
+                        farms.forEach { farm ->
+                            FilterChip(
+                                selected = uiState.selectedFarmFilter == farm.id,
+                                onClick = { onRefresh(farm.id) },
+                                label = { Text(farm.name) },
+                            )
+                        }
                     }
                 }
             }
         }
 
-        if (uiState.errorMessage != null) item { ErrorBanner(uiState.errorMessage) }
+        if (uiState.errorMessage != null) item(key = "reports_err") { ErrorBanner(uiState.errorMessage) }
         if (uiState.isLoadingHistory && uiState.scans.isEmpty()) {
-            item { ScanReportSkeleton(itemCount = 3) }
-        } else if (uiState.scans.isEmpty()) {
-            item {
+            item(key = "reports_skel") { ScanReportSkeleton(itemCount = 3) }
+        } else if (filteredScans.isEmpty()) {
+            item(key = "reports_empty") {
                 EmptyStateCard(
                     icon = Icons.Rounded.Assessment,
                     title = stringResource(R.string.reports_title),
@@ -952,7 +1037,7 @@ fun ReportsScreen(
                 )
             }
         } else {
-            items(uiState.scans, key = { it.id }) { report ->
+            items(filteredScans, key = { it.id }) { report ->
                 ScanResultCard(report = report, onOpenFull = { onScanClick(report) })
             }
         }
@@ -967,94 +1052,166 @@ fun ScanDetailScreen(
     onBack: () -> Unit,
     onFeedback: (String) -> Unit,
 ) {
+    val context = LocalContext.current
+    val isUnknown = report.isLowConfidence || report.predictedIssue == "unable_to_identify_reliably"
+    val isConfirmed = report.reviewStatus.equals("approved", ignoreCase = true) ||
+        report.reviewStatus.equals("confirmed", ignoreCase = true)
+    val badgeText = when {
+        isConfirmed -> stringResource(R.string.scan_status_confirmed)
+        isUnknown -> stringResource(R.string.scan_status_needs_review)
+        else -> stringResource(R.string.scan_status_ai_prediction)
+    }
+    val badgeFg = when {
+        isConfirmed -> GreenPrimary
+        isUnknown -> WarningAmber
+        else -> GreenSecondary
+    }
+    val badgeBg = when {
+        isConfirmed -> LeafTint
+        isUnknown -> WarningAmber.copy(alpha = 0.14f)
+        else -> GreenSecondary.copy(alpha = 0.12f)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundSoft)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
-            }
-            Text(stringResource(R.string.reports_title), style = MaterialTheme.typography.headlineMedium)
-        }
+        PremiumTopHeader(
+            title = stringResource(R.string.scan_detail_title),
+            subtitle = listOfNotNull(report.cropName, report.createdAt.take(10)).joinToString(" • "),
+            onBack = onBack,
+            trailing = {
+                Surface(
+                    shape = CircleShape,
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.dp, OutlineSoft),
+                ) {
+                    IconButton(
+                        onClick = {
+                            val summary = buildString {
+                                append("CropDoctor AI — ")
+                                append(if (isUnknown) "Needs Review" else report.predictedIssue.replace("_", " "))
+                                report.cropName?.let { append(" ($it)") }
+                                report.confidence?.let { append(" | Confidence: ${(it * 100).toInt()}%") }
+                                append(" | Date: ${report.createdAt.take(10)}")
+                                append("\nNote: ${report.limitations}")
+                            }
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, summary)
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, null))
+                        },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share_report), tint = GreenPrimary)
+                    }
+                }
+            },
+        )
+
         if (errorMessage != null) ErrorBanner(errorMessage)
         if (infoMessage != null) SuccessBanner(infoMessage)
 
         if (!report.signedImageUrl.isNullOrBlank()) {
             AsyncImage(
                 model = report.signedImageUrl,
-                contentDescription = null,
+                contentDescription = report.cropName ?: stringResource(R.string.scan_detail_title),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(18.dp)),
+                    .height(230.dp)
+                    .clip(RoundedCornerShape(20.dp)),
             )
         }
 
-        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    if (report.isLowConfidence) stringResource(R.string.unable_to_identify)
-                    else report.predictedIssue.replace("_", " "),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                if (report.confidence != null) {
-                    Text("${stringResource(R.string.confidence_label)}: ${(report.confidence * 100).toInt()}%")
+        PremiumSurfaceCard {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (isUnknown) stringResource(R.string.unable_to_identify)
+                        else report.predictedIssue.replace("_", " "),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    StatusBadgePill(text = badgeText, fgColor = badgeFg, bgColor = badgeBg)
                 }
-                Text("Model: ${report.modelVersion} • Status: ${report.reviewStatus}", style = MaterialTheme.typography.labelMedium)
-                Text("Date: ${report.createdAt.take(10)}", style = MaterialTheme.typography.labelMedium)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(report.limitations, style = MaterialTheme.typography.bodyMedium)
+
+                if (report.confidence != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.confidence_label), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                            Text("${(report.confidence * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = badgeFg)
+                        }
+                        LinearProgressIndicator(
+                            progress = { report.confidence.toFloat().coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)),
+                            color = badgeFg,
+                            trackColor = OutlineSoft,
+                        )
+                    }
+                }
+
+                Text(
+                    text = "${report.modelVersion} • ${report.reviewStatus} • ${report.createdAt.take(10)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                )
+                Text(report.limitations, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                Text(stringResource(R.string.ai_preliminary_note), style = MaterialTheme.typography.labelMedium, color = WarningAmber)
             }
         }
 
         report.advisory?.let { adv ->
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.reviewed_guidance_label), style = MaterialTheme.typography.titleMedium)
-                    Text("${stringResource(R.string.symptoms_label)}: ${adv.symptoms}", style = MaterialTheme.typography.bodyMedium)
+            PremiumSurfaceCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.reviewed_guidance_label), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
+                    Text("${stringResource(R.string.symptoms_label)}: ${adv.symptoms}", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                     adv.prevention?.let {
-                        Text("${stringResource(R.string.prevention_label)}: $it", style = MaterialTheme.typography.bodyMedium)
+                        Text("${stringResource(R.string.prevention_label)}: $it", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                     }
                     adv.safetyNote?.let {
                         Text("${stringResource(R.string.safety_note_label)}: $it", style = MaterialTheme.typography.bodyMedium, color = WarningAmber)
                     }
                     adv.sourceUrl?.let {
-                        Text("Source: $it", style = MaterialTheme.typography.labelMedium, color = GreenPrimary)
+                        Text("Source: $it", style = MaterialTheme.typography.labelMedium, color = GreenSecondary)
                     }
                 }
             }
         }
 
-        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.feedback_title), style = MaterialTheme.typography.titleMedium)
+        PremiumSurfaceCard {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.feedback_title), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = LeafTint,
-                        modifier = Modifier.clickable { onFeedback("helpful") },
-                    ) {
-                        Text(stringResource(R.string.feedback_helpful), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = GreenPrimary)
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = LeafTint,
-                        modifier = Modifier.clickable { onFeedback("inaccurate") },
-                    ) {
-                        Text(stringResource(R.string.feedback_inaccurate), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = GreenPrimary)
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = LeafTint,
-                        modifier = Modifier.clickable { onFeedback("unclear") },
-                    ) {
-                        Text(stringResource(R.string.feedback_unclear), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = GreenPrimary)
+                    listOf(
+                        "helpful" to R.string.feedback_helpful,
+                        "inaccurate" to R.string.feedback_inaccurate,
+                        "unclear" to R.string.feedback_unclear,
+                    ).forEach { (fbKey, labelRes) ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = LeafTint,
+                            border = BorderStroke(1.dp, OutlineSoft),
+                            modifier = Modifier.clickable { onFeedback(fbKey) },
+                        ) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = GreenPrimary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
                     }
                 }
             }

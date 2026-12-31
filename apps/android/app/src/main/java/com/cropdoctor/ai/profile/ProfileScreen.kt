@@ -2,6 +2,7 @@ package com.cropdoctor.ai.profile
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,8 @@ import com.cropdoctor.ai.core.design.ErrorBanner
 import com.cropdoctor.ai.core.design.ErrorRed
 import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.LeafTint
+import com.cropdoctor.ai.core.design.OutlineSoft
+import com.cropdoctor.ai.core.design.PremiumTopHeader
 import com.cropdoctor.ai.core.design.ProfileSkeleton
 import com.cropdoctor.ai.core.design.SuccessBanner
 import com.cropdoctor.ai.core.design.SurfaceWhite
@@ -92,17 +95,22 @@ fun ProfileScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.profile_title), style = MaterialTheme.typography.headlineMedium)
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = GreenPrimary)
-                }
-            }
+        item(key = "profile_header") {
+            PremiumTopHeader(
+                title = stringResource(R.string.profile_title),
+                subtitle = uiState.profile?.email ?: emailFallback,
+                trailing = {
+                    androidx.compose.material3.Surface(
+                        shape = CircleShape,
+                        color = SurfaceWhite,
+                        border = BorderStroke(1.dp, OutlineSoft),
+                    ) {
+                        IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = GreenPrimary)
+                        }
+                    }
+                },
+            )
         }
 
         if (uiState.errorMessage != null) {
@@ -118,6 +126,7 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                border = BorderStroke(1.dp, OutlineSoft),
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -171,6 +180,7 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                border = BorderStroke(1.dp, OutlineSoft),
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
@@ -225,6 +235,7 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                border = BorderStroke(1.dp, OutlineSoft),
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
