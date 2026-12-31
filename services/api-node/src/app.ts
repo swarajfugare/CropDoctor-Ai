@@ -52,6 +52,7 @@ import { registerProfileRoutes } from "./routes/profile.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { registerReportRoutes } from "./routes/reports.js";
 import { registerScanRoutes } from "./routes/scans.js";
+import { registerWebAuthRoutes, WebAuthService } from "./routes/webAuth.js";
 import { EmailService, SmtpEmailService } from "./services/emailService.js";
 import { FcmService, GoogleFcmService } from "./services/fcmService.js";
 import { GeminiCropAdapter } from "./services/geminiAdapter.js";
@@ -86,6 +87,7 @@ export interface AppDependencies {
   weatherService?: WeatherService;
   notificationRepo?: NotificationRepository;
   fcmService?: FcmService;
+  webAuthService?: WebAuthService;
   nextHandler?: (req: IncomingMessage, res: ServerResponse) => Promise<void> | void;
 }
 
@@ -269,6 +271,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     fcmService,
     adminRepo,
   );
+  registerWebAuthRoutes(app, cfg, profileRepo, deps.webAuthService);
 
   const nextHandler = deps.nextHandler;
   if (nextHandler) {

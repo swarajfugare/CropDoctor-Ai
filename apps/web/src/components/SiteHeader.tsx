@@ -76,6 +76,10 @@ export function SiteHeader({ locale }: { locale: Locale }) {
             ))}
           </div>
 
+          <Link className="btn-outline btn-sm header-cta-desktop" href={`/${locale}/login`}>
+            {locale === "mr" ? "लॉगिन" : locale === "hi" ? "लॉगिन" : "Sign In"}
+          </Link>
+
           <Link className="btn btn-sm header-cta-desktop" href={`/${locale}/download`}>
             {t.nav.download}
           </Link>
@@ -113,14 +117,24 @@ export function SiteHeader({ locale }: { locale: Locale }) {
             </Link>
           ))}
         </nav>
-        <Link
-          className="btn"
-          style={{ width: "100%" }}
-          href={`/${locale}/download`}
-          onClick={() => setMobileOpen(false)}
-        >
-          {t.nav.download}
-        </Link>
+        <div style={{ display: "grid", gap: 10 }}>
+          <Link
+            className="btn-outline"
+            style={{ width: "100%" }}
+            href={`/${locale}/login`}
+            onClick={() => setMobileOpen(false)}
+          >
+            {locale === "mr" ? "लॉगिन" : locale === "hi" ? "लॉगिन" : "Sign In"}
+          </Link>
+          <Link
+            className="btn"
+            style={{ width: "100%" }}
+            href={`/${locale}/download`}
+            onClick={() => setMobileOpen(false)}
+          >
+            {t.nav.download}
+          </Link>
+        </div>
       </div>
     </header>
   );
