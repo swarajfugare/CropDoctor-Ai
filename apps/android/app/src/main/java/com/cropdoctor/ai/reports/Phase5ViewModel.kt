@@ -6,6 +6,7 @@ import com.cropdoctor.ai.core.network.ApiResult
 import com.cropdoctor.ai.core.util.Validators
 import com.cropdoctor.ai.data.repository.Phase5Repository
 import com.cropdoctor.ai.domain.model.AdvisoryItem
+import com.cropdoctor.ai.domain.model.AnnouncementItem
 import com.cropdoctor.ai.domain.model.CalendarEventItem
 import com.cropdoctor.ai.domain.model.CropHealthTimeline
 import com.cropdoctor.ai.domain.model.DiaryEntryItem
@@ -28,6 +29,7 @@ data class Phase5UiState(
     val calendarEvents: List<CalendarEventItem> = emptyList(),
     val timeline: CropHealthTimeline? = null,
     val advisories: List<AdvisoryItem> = emptyList(),
+    val announcements: List<AnnouncementItem> = emptyList(),
     val followUps: List<FollowUpItem> = emptyList(),
     val diaryEntries: List<DiaryEntryItem> = emptyList(),
     val expenses: List<ExpenseItem> = emptyList(),
@@ -58,6 +60,7 @@ class Phase5ViewModel(
             val fin = repo.getFinanceSummary(dateFrom, dateTo)
             val cal = repo.getCalendarEvents(dateFrom, dateTo)
             val adv = repo.listAdvisories(language)
+            val ann = repo.listPublicAnnouncements(language)
             val fu = repo.listFollowUps()
             val dr = repo.listDiary()
             val ex = repo.listExpenses()
@@ -75,6 +78,7 @@ class Phase5ViewModel(
                     financeSummary = (fin as? ApiResult.Success)?.data ?: it.financeSummary,
                     calendarEvents = (cal as? ApiResult.Success)?.data ?: it.calendarEvents,
                     advisories = (adv as? ApiResult.Success)?.data ?: it.advisories,
+                    announcements = (ann as? ApiResult.Success)?.data ?: it.announcements,
                     followUps = (fu as? ApiResult.Success)?.data ?: it.followUps,
                     diaryEntries = (dr as? ApiResult.Success)?.data ?: it.diaryEntries,
                     expenses = (ex as? ApiResult.Success)?.data ?: it.expenses,

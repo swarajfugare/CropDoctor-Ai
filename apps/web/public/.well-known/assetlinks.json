@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.cropdoctor.ai",
+      "sha256_cert_fingerprints": [
+        "53:C5:89:9A:55:E0:8B:D8:C8:86:AF:E8:72:92:E0:42:63:D8:08:20:8E:06:02:C6:68:37:07:9E:A3:A2:7F:63"
+      ]
+    }
+  }
+]

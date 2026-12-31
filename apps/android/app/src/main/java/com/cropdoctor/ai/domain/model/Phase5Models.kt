@@ -3,6 +3,20 @@ package com.cropdoctor.ai.domain.model
 data class LabelCount(val label: String, val count: Int)
 data class CategoryAmount(val category: String, val total: Double)
 
+data class AnnouncementItem(
+    val id: String,
+    val slug: String,
+    val title: String,
+    val shortDescription: String,
+    val fullDescription: String,
+    val category: String?,
+    val language: String,
+    val priority: String,
+    val ctaText: String?,
+    val ctaUrl: String?,
+    val publishedAt: String?,
+)
+
 data class ReportsOverview(
     val totalFarms: Int,
     val totalPlots: Int,

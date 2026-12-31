@@ -767,6 +767,9 @@ export interface AdminAnalytics {
     low_confidence_scans_in_range: number;
   };
   scans_by_day: Array<{ date: string; count: number }>;
+  farmers_by_day?: Array<{ date: string; count: number }>;
+  scans_by_confidence?: Array<{ bucket: string; count: number }>;
+  expenses_by_month?: Array<{ month: string; total_inr: number }>;
   scans_by_review_status: Array<{ status: string; count: number }>;
   top_predicted_issues: Array<{ issue: string; count: number }>;
   top_crops: Array<{ crop_name: string; count: number }>;

@@ -17,6 +17,7 @@ import com.cropdoctor.ai.data.remote.ExpenseUpdateRequest
 import com.cropdoctor.ai.data.remote.FollowUpCreateRequest
 import com.cropdoctor.ai.data.remote.FollowUpUpdateRequest
 import com.cropdoctor.ai.domain.model.AdvisoryItem
+import com.cropdoctor.ai.domain.model.AnnouncementItem
 import com.cropdoctor.ai.domain.model.CategoryAmount
 import com.cropdoctor.ai.domain.model.CalendarEventItem
 import com.cropdoctor.ai.domain.model.CropHealthTimeline
@@ -114,6 +115,30 @@ class Phase5Repository(
                         sourceUrl = it.sourceUrl,
                         reviewedBy = it.reviewedBy,
                         updatedAt = it.updatedAt,
+                    )
+                },
+            )
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    suspend fun listPublicAnnouncements(language: String): ApiResult<List<AnnouncementItem>> {
+        return try {
+            ApiResult.Success(
+                api.listPublicAnnouncements(language = language, limit = 5).items.map {
+                    AnnouncementItem(
+                        id = it.id,
+                        slug = it.slug,
+                        title = it.title,
+                        shortDescription = it.shortDescription,
+                        fullDescription = it.fullDescription,
+                        category = it.category,
+                        language = it.language,
+                        priority = it.priority,
+                        ctaText = it.ctaText,
+                        ctaUrl = it.ctaUrl,
+                        publishedAt = it.publishedAt,
                     )
                 },
             )

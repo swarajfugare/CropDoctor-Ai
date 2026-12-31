@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { DailyBarChart, HorizontalDistribution } from "@/components/SvgCharts";
+import { DailyBarChart, HorizontalDistribution, LineTrendChart } from "@/components/SvgCharts";
 import { useToast } from "@/components/ToastProvider";
 import {
   AdminAnalytics,
@@ -94,6 +94,10 @@ export default function DashboardPage() {
             <div className="card">
               <h3>Recent Scan Activity (Daily)</h3>
               <DailyBarChart data={analytics?.scans_by_day ?? []} />
+            </div>
+            <div className="card">
+              <h3>Farmer Registrations (Daily)</h3>
+              <LineTrendChart data={analytics?.farmers_by_day ?? []} seriesLabel="Farmers" />
             </div>
             <div className="card">
               <h3>Scan Review Distribution</h3>

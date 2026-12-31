@@ -52,6 +52,25 @@ data class AdvisoryItemDto(
     @SerializedName("updated_at") val updatedAt: String,
 )
 
+data class PublicAnnouncementDto(
+    val id: String,
+    val slug: String,
+    val title: String,
+    @SerializedName("short_description") val shortDescription: String,
+    @SerializedName("full_description") val fullDescription: String,
+    val category: String? = null,
+    val language: String,
+    val priority: String = "normal",
+    @SerializedName("cta_text") val ctaText: String? = null,
+    @SerializedName("cta_url") val ctaUrl: String? = null,
+    @SerializedName("published_at") val publishedAt: String? = null,
+)
+
+data class PublicAnnouncementListDto(
+    val total: Int = 0,
+    val items: List<PublicAnnouncementDto> = emptyList(),
+)
+
 data class FollowUpDto(
     val id: String,
     @SerializedName("crop_id") val cropId: String,

@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 export function DailyBarChart({
   data,
   emptyLabel = "No activity recorded in this range.",
@@ -7,6 +9,7 @@ export function DailyBarChart({
   data: Array<{ date: string; count: number }>;
   emptyLabel?: string;
 }) {
+  const gradId = useId().replace(/:/g, "");
   if (!data || data.length === 0) {
     return <p className="muted">{emptyLabel}</p>;
   }
@@ -29,33 +32,35 @@ export function DailyBarChart({
         aria-label="Daily activity bar chart"
       >
         <defs>
-          <linearGradient id="cropBarGrad" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#16a34a" />
             <stop offset="100%" stopColor="#14532d" />
           </linearGradient>
         </defs>
         {sliced.map((item, idx) => {
-          const barH = Math.max(3, (item.count / maxVal) * chartHeight);
+          const barH = item.count <= 0 ? 0 : Math.max(4, (item.count / maxVal) * chartHeight);
           const x = idx * slotWidth + (slotWidth - barWidth) / 2;
           const y = padTop + (chartHeight - barH);
           return (
             <g key={item.date}>
               <title>{`${item.date}: ${item.count}`}</title>
-              <rect
-                x={x}
-                y={y}
-                width={barWidth}
-                height={barH}
-                rx={5}
-                fill="url(#cropBarGrad)"
-              />
+              {barH > 0 && (
+                <rect
+                  x={x}
+                  y={y}
+                  width={barWidth}
+                  height={barH}
+                  rx={5}
+                  fill={`url(#${gradId})`}
+                />
+              )}
               <text
                 x={x + barWidth / 2}
-                y={y - 5}
+                y={barH > 0 ? y - 5 : padTop + chartHeight - 5}
                 textAnchor="middle"
                 fontSize="10"
                 fontWeight="700"
-                fill="var(--text)"
+                fill={item.count > 0 ? "var(--text)" : "var(--muted)"}
               >
                 {item.count}
               </text>
@@ -205,6 +210,7 @@ export function LineTrendChart({
   emptyLabel?: string;
   seriesLabel?: string;
 }) {
+  const areaGradId = useId().replace(/:/g, "");
   if (!data || data.length === 0) {
     return <p className="muted">{emptyLabel}</p>;
   }
@@ -238,7 +244,7 @@ export function LineTrendChart({
         ` L ${points[points.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
       : "";
 
-  const ticks = [0, Math.round(maxVal / 2), maxVal];
+  const ticks = Array.from(new Set([0, Math.round(maxVal / 2), maxVal]));
 
   return (
     <div style={{ width: "100%", minHeight: 200, overflowX: "auto" }}>
@@ -249,7 +255,7 @@ export function LineTrendChart({
         aria-label={`${seriesLabel} trend chart`}
       >
         <defs>
-          <linearGradient id="cropLineAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#16a34a" stopOpacity="0.24" />
             <stop offset="100%" stopColor="#16a34a" stopOpacity="0.02" />
           </linearGradient>
@@ -269,7 +275,7 @@ export function LineTrendChart({
 
         {points.length > 1 && (
           <>
-            <path d={areaPath} fill="url(#cropLineAreaGrad)" />
+            <path d={areaPath} fill={`url(#${areaGradId})`} />
             <polyline
               fill="none"
               stroke="#14532d"

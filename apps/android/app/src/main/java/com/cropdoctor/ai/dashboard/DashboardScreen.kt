@@ -203,6 +203,7 @@ fun DashboardScreen(
         phase5State.followUps.filter { !it.observedStatus.equals("resolved", ignoreCase = true) }
     }
     var expandedAdvisoryId by remember { mutableStateOf<String?>(null) }
+    var expandedAnnouncementId by remember { mutableStateOf<String?>(null) }
 
     val errorBannerText = farmUiState.errorMessage ?: phase5State.errorMessage ?: scanState.errorMessage
 
@@ -450,6 +451,79 @@ fun DashboardScreen(
                                     }
                                 }
                             }
+                    }
+                }
+            }
+        }
+
+        // SECTION G2: PLATFORM ANNOUNCEMENTS
+        if (phase5State.announcements.isNotEmpty()) {
+            item(key = "announcements_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.dashboard_announcements),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                }
+            }
+            items(phase5State.announcements.take(3), key = { "ann_${it.id}" }) { ann ->
+                val expanded = expandedAnnouncementId == ann.id
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
+                        .clickable { expandedAnnouncementId = if (expanded) null else ann.id },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    border = BorderStroke(
+                        width = if (ann.priority == "urgent" || ann.priority == "high") 1.5.dp else 1.dp,
+                        color = if (ann.priority == "urgent") ErrorRed.copy(alpha = 0.45f)
+                        else if (ann.priority == "high") WarningAmber.copy(alpha = 0.55f)
+                        else OutlineSoft,
+                    ),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsNone,
+                                    contentDescription = null,
+                                    tint = if (ann.priority == "urgent") ErrorRed else GreenPrimary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = ann.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = if (expanded) 3 else 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Icon(
+                                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = TextSecondary,
+                            )
+                        }
+                        Text(
+                            text = if (expanded) ann.fullDescription else ann.shortDescription,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            maxLines = if (expanded) 12 else 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

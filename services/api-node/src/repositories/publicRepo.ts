@@ -226,22 +226,33 @@ export class SupabasePublicRepository implements PublicRepository {
     offset: number;
   }): Promise<{ total: number; limit: number; offset: number; items: PublicAnnouncementItem[] }> {
     const sb = this.getAnonClient();
-    const { data, count, error } = await sb
+    const { data, error } = await sb
       .from("announcements")
       .select(
         "id, slug, title, short_description, full_description, category, featured_image, language, priority, cta_text, cta_url, start_date, end_date, published_at, created_at",
-        { count: "exact" },
       )
       .eq("status", "published")
       .eq("language", filters.language)
       .order("published_at", { ascending: false })
-      .range(filters.offset, filters.offset + filters.limit - 1);
+      .limit(200);
     if (error) throwSupabaseDbError("announcements", "select", error);
+    const nowMs = Date.now();
+    const active = ((data as PublicAnnouncementItem[]) ?? []).filter((item) => {
+      if (item.start_date) {
+        const startMs = Date.parse(item.start_date);
+        if (!Number.isNaN(startMs) && startMs > nowMs) return false;
+      }
+      if (item.end_date) {
+        const endMs = Date.parse(item.end_date);
+        if (!Number.isNaN(endMs) && endMs < nowMs) return false;
+      }
+      return true;
+    });
     return {
-      total: count ?? 0,
+      total: active.length,
       limit: filters.limit,
       offset: filters.offset,
-      items: (data as PublicAnnouncementItem[]) ?? [],
+      items: active.slice(filters.offset, filters.offset + filters.limit),
     };
   }
 

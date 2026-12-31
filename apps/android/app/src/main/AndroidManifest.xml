@@ -28,6 +28,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="farmer.refixer.in" android:pathPrefix="/scan" />
+                <data android:scheme="https" android:host="farmer.refixer.in" android:pathPrefix="/reports" />
+                <data android:scheme="https" android:host="farmer.refixer.in" android:pathPrefix="/announcements" />
+                <data android:scheme="https" android:host="farmer.refixer.in" android:pathPrefix="/mr/advisories" />
+                <data android:scheme="https" android:host="farmer.refixer.in" android:pathPrefix="/hi/advisories" />
+                <data android:scheme="https" android:host="farmer.refixer.in" android:pathPrefix="/en/advisories" />
+            </intent-filter>
         </activity>
         <provider
             android:name="androidx.core.content.FileProvider"

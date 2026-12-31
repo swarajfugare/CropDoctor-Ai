@@ -260,6 +260,10 @@ export default function AnalyticsPage() {
             <LineTrendChart data={data.scans_by_day} seriesLabel="Scans" />
           </div>
           <div className="card">
+            <h3 style={{ marginBottom: 12 }}>Farmer Registration Trend</h3>
+            <LineTrendChart data={data.farmers_by_day ?? []} seriesLabel="Farmers" emptyLabel="No farmer registrations in this range." />
+          </div>
+          <div className="card">
             <h3 style={{ marginBottom: 12 }}>Scans by Day</h3>
             <DailyBarChart data={data.scans_by_day} />
           </div>
@@ -267,6 +271,20 @@ export default function AnalyticsPage() {
             <h3 style={{ marginBottom: 12 }}>Review Status Breakdown</h3>
             <DonutChart
               items={data.scans_by_review_status.map((s) => ({ label: s.status, count: s.count }))}
+            />
+          </div>
+          <div className="card">
+            <h3 style={{ marginBottom: 12 }}>AI Confidence Distribution</h3>
+            <DonutChart
+              items={(data.scans_by_confidence ?? []).map((c) => ({ label: c.bucket, count: c.count }))}
+              emptyLabel="No confidence data recorded."
+            />
+          </div>
+          <div className="card">
+            <h3 style={{ marginBottom: 12 }}>Monthly Expenses (INR)</h3>
+            <HorizontalDistribution
+              items={(data.expenses_by_month ?? []).map((e) => ({ label: e.month, count: e.total_inr }))}
+              emptyLabel="No expenses recorded in this range."
             />
           </div>
           <div className="card">

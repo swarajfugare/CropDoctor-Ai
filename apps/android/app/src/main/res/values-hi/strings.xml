@@ -199,6 +199,7 @@
     <string name="healthy_scans_label">स्वस्थ स्कैन</string>
     <string name="affected_scans_label">ध्यान दें</string>
     <string name="dashboard_advisories">महत्वपूर्ण सलाह</string>
+    <string name="dashboard_announcements">प्लेटफ़ॉर्म घोषणाएं</string>
     <string name="dashboard_follow_ups">आगामी फ़ॉलो-अप</string>
     <string name="dashboard_diary">हाल की कृषि डायरी</string>
     <string name="account_privacy_title">खाता और सुरक्षा</string>

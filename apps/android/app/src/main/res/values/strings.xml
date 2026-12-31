@@ -212,6 +212,7 @@
     <string name="healthy_scans_label">Healthy Scans</string>
     <string name="affected_scans_label">Needs Attention</string>
     <string name="dashboard_advisories">Important Advisories</string>
+    <string name="dashboard_announcements">Platform Announcements</string>
     <string name="dashboard_follow_ups">Upcoming Follow-ups</string>
     <string name="dashboard_diary">Recent Farm Diary</string>
     <string name="account_privacy_title">Account &amp; Security</string>

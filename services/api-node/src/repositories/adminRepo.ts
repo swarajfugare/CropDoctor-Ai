@@ -78,6 +78,9 @@ export interface AdminAnalyticsResult {
     low_confidence_scans_in_range: number;
   };
   scans_by_day: Array<{ date: string; count: number }>;
+  farmers_by_day: Array<{ date: string; count: number }>;
+  scans_by_confidence: Array<{ bucket: string; count: number }>;
+  expenses_by_month: Array<{ month: string; total_inr: number }>;
   scans_by_review_status: Array<{ status: string; count: number }>;
   top_predicted_issues: Array<{ issue: string; count: number }>;
   top_crops: Array<{ crop_name: string; count: number }>;
@@ -1722,26 +1725,33 @@ export class SupabaseAdminRepository implements AdminRepository {
     let farmsQ = sb.from("farms").select("id, state, created_at").is("deleted_at", null);
     let scansQ = sb
       .from("scan_reports")
-      .select("id, predicted_issue, review_status, is_low_confidence, crop_id, created_at")
+      .select("id, predicted_issue, review_status, is_low_confidence, confidence, crop_id, created_at")
       .is("deleted_at", null);
     const cropsQ = sb.from("crops").select("crop_name").is("deleted_at", null);
+    let expensesQ = sb
+      .from("expenses")
+      .select("amount_inr, expense_date")
+      .is("deleted_at", null);
 
     if (fromIso) {
       farmersQ = farmersQ.gte("created_at", fromIso);
       farmsQ = farmsQ.gte("created_at", fromIso);
       scansQ = scansQ.gte("created_at", fromIso);
+      expensesQ = expensesQ.gte("expense_date", filters.date_from!);
     }
     if (toIso) {
       farmersQ = farmersQ.lte("created_at", toIso);
       farmsQ = farmsQ.lte("created_at", toIso);
       scansQ = scansQ.lte("created_at", toIso);
+      expensesQ = expensesQ.lte("expense_date", filters.date_to!);
     }
 
-    const [farmersRes, farmsRes, scansRes, cropsRes] = await Promise.all([
+    const [farmersRes, farmsRes, scansRes, cropsRes, expensesRes] = await Promise.all([
       farmersQ.limit(1000),
       farmsQ.limit(1000),
       scansQ.limit(1000),
       cropsQ.limit(1000),
+      expensesQ.limit(1000),
     ]);
 
     if (farmersRes.error) throwAdminDbError("profiles", "select", farmersRes.error);
@@ -1749,19 +1759,33 @@ export class SupabaseAdminRepository implements AdminRepository {
     if (scansRes.error) throwAdminDbError("scan_reports", "select", scansRes.error);
     if (cropsRes.error) throwAdminDbError("crops", "select", cropsRes.error);
 
-    const farmers = (farmersRes.data ?? []) as Array<{ preferred_language: string | null }>;
+    const farmers = (farmersRes.data ?? []) as Array<{
+      preferred_language: string | null;
+      created_at?: string;
+    }>;
     const farms = (farmsRes.data ?? []) as Array<{ state: string | null }>;
     const scans = (scansRes.data ?? []) as Array<{
       predicted_issue: string;
       review_status: string;
       is_low_confidence: boolean;
+      confidence: number | null;
       created_at: string;
     }>;
     const crops = (cropsRes.data ?? []) as Array<{ crop_name: string }>;
+    const expenses = (expensesRes.error ? [] : (expensesRes.data ?? [])) as Array<{
+      amount_inr: number | string | null;
+      expense_date: string | null;
+    }>;
 
     const byDay = new Map<string, number>();
+    const farmersByDayMap = new Map<string, number>();
     const byStatus = new Map<string, number>();
     const byIssue = new Map<string, number>();
+    const byConfidence = new Map<string, number>([
+      ["High (80%+)", 0],
+      ["Medium (60-79%)", 0],
+      ["Low (<60%)", 0],
+    ]);
     let pendingCount = 0;
     let reviewedCount = 0;
     let flaggedCount = 0;
@@ -1776,7 +1800,53 @@ export class SupabaseAdminRepository implements AdminRepository {
       if (s.review_status === "reviewed") reviewedCount += 1;
       if (s.review_status === "flagged") flaggedCount += 1;
       if (s.is_low_confidence) lowConfCount += 1;
+
+      const rawConf = typeof s.confidence === "number" ? s.confidence : 0;
+      const pct = rawConf <= 1 ? rawConf * 100 : rawConf;
+      if (pct >= 80) {
+        byConfidence.set("High (80%+)", (byConfidence.get("High (80%+)") ?? 0) + 1);
+      } else if (pct >= 60) {
+        byConfidence.set("Medium (60-79%)", (byConfidence.get("Medium (60-79%)") ?? 0) + 1);
+      } else {
+        byConfidence.set("Low (<60%)", (byConfidence.get("Low (<60%)") ?? 0) + 1);
+      }
     }
+
+    for (const f of farmers) {
+      if (f.created_at) {
+        const day = f.created_at.slice(0, 10);
+        farmersByDayMap.set(day, (farmersByDayMap.get(day) ?? 0) + 1);
+      }
+    }
+
+    const byMonth = new Map<string, number>();
+    for (const ex of expenses) {
+      if (!ex.expense_date) continue;
+      const month = ex.expense_date.slice(0, 7);
+      const amt = Number(ex.amount_inr ?? 0);
+      if (Number.isFinite(amt)) {
+        byMonth.set(month, (byMonth.get(month) ?? 0) + amt);
+      }
+    }
+
+    // Build continuous 14-day timeline (ending at date_to or today) so charts render smooth trends
+    const endDate = filters.date_to ? new Date(`${filters.date_to}T00:00:00.000Z`) : new Date();
+    const startDate = filters.date_from
+      ? new Date(`${filters.date_from}T00:00:00.000Z`)
+      : new Date(endDate.getTime() - 13 * 86_400_000);
+    const continuousDays: string[] = [];
+    const cursor = new Date(startDate);
+    let guard = 0;
+    while (cursor <= endDate && guard < 31) {
+      continuousDays.push(cursor.toISOString().slice(0, 10));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+      guard += 1;
+    }
+    const scansTimeline = continuousDays.map((date) => ({ date, count: byDay.get(date) ?? 0 }));
+    const farmersTimeline = continuousDays.map((date) => ({
+      date,
+      count: farmersByDayMap.get(date) ?? 0,
+    }));
 
     const byCrop = new Map<string, number>();
     for (const c of crops) {
@@ -1808,9 +1878,13 @@ export class SupabaseAdminRepository implements AdminRepository {
         flagged_scans_in_range: flaggedCount,
         low_confidence_scans_in_range: lowConfCount,
       },
-      scans_by_day: [...byDay.entries()]
+      scans_by_day: scansTimeline,
+      farmers_by_day: farmersTimeline,
+      scans_by_confidence: [...byConfidence.entries()].map(([bucket, count]) => ({ bucket, count })),
+      expenses_by_month: [...byMonth.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([date, count]) => ({ date, count })),
+        .slice(-6)
+        .map(([month, total_inr]) => ({ month, total_inr: Math.round(total_inr) })),
       scans_by_review_status: [...byStatus.entries()]
         .sort(([, a], [, b]) => b - a)
         .map(([status, count]) => ({ status, count })),

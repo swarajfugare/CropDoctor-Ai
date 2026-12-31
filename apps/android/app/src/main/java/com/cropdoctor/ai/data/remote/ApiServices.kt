@@ -207,6 +207,12 @@ interface CropDoctorApi {
         @Query("crop_name") cropName: String? = null,
     ): List<AdvisoryItemDto>
 
+    @GET("public/announcements")
+    suspend fun listPublicAnnouncements(
+        @Query("language") language: String = "mr",
+        @Query("limit") limit: Int = 5,
+    ): PublicAnnouncementListDto
+
     // Phase 5: Follow-ups
     @GET("follow-ups")
     suspend fun listFollowUps(@Query("crop_id") cropId: String? = null): List<FollowUpDto>

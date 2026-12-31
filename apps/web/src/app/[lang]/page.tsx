@@ -4,6 +4,7 @@ import { MotionReveal } from "@/components/MotionReveal";
 import { DICTIONARIES, isLocale } from "@/lib/i18n";
 import {
   fetchPublicAdvisories,
+  fetchPublicAnnouncements,
   fetchPublicBlogs,
   fetchPublicDiseases,
 } from "@/lib/publicApi";
@@ -140,10 +141,11 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
   const t = DICTIONARIES[lang];
   const c = COPY[lang];
 
-  const [blogs, diseases, advisories] = await Promise.all([
+  const [blogs, diseases, advisories, announcements] = await Promise.all([
     fetchPublicBlogs({ language: lang, limit: 3 }),
     fetchPublicDiseases({ language: lang, limit: 3 }),
     fetchPublicAdvisories(lang),
+    fetchPublicAnnouncements(lang),
   ]);
 
   const firstFeature = t.features[0];
@@ -408,6 +410,22 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
             <p className="section-subtitle" style={{ marginBottom: 16 }}>
               {c.advisoryNote}
             </p>
+            {announcements.items.length > 0 && (
+              <div style={{ marginBottom: 14, display: "grid", gap: 10 }}>
+                {announcements.items.slice(0, 2).map((ann) => (
+                  <div className="card" key={ann.id} style={{ padding: 14, borderLeft: "4px solid var(--primary)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+                      <span className="pill">{ann.category || "Update"}</span>
+                      {ann.priority === "urgent" || ann.priority === "high" ? (
+                        <span className="pill">{ann.priority}</span>
+                      ) : null}
+                    </div>
+                    <h3 style={{ margin: "2px 0 4px", fontSize: "1rem" }}>{ann.title}</h3>
+                    <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>{ann.short_description}</p>
+                  </div>
+                ))}
+              </div>
+            )}
             {advisories.slice(0, 2).map((adv) => (
               <div className="card" key={adv.id} style={{ marginBottom: 12, padding: 16 }}>
                 <span className="pill" style={{ marginBottom: 6 }}>
