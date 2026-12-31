@@ -208,4 +208,17 @@ interface CropDoctorApi {
     // Phase 12: Smart Farming & Weather Intelligence
     @GET("intelligence/overview")
     suspend fun getIntelligenceOverview(@Query("farm_id") farmId: String? = null): IntelligenceOverviewDto
+
+    // Phase 13: Financial Intelligence & Farm Calendar
+    @GET("finance/summary")
+    suspend fun getFinanceSummary(
+        @Query("date_from") dateFrom: String? = null,
+        @Query("date_to") dateTo: String? = null,
+    ): FinanceSummaryDto
+
+    @GET("calendar")
+    suspend fun getCalendarEvents(
+        @Query("date_from") dateFrom: String? = null,
+        @Query("date_to") dateTo: String? = null,
+    ): CalendarResponseDto
 }

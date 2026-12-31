@@ -110,3 +110,27 @@ data class IntelligenceOverview(
     val weather: WeatherSnapshot,
     val recommendations: List<CropLifecycleRecommendation>,
 )
+
+data class CropProfitabilityItem(
+    val cropName: String,
+    val income: Double,
+    val expenses: Double,
+    val netProfit: Double,
+)
+
+data class FinanceSummary(
+    val totalIncome: Double,
+    val totalExpenses: Double,
+    val netBalance: Double,
+    val currency: String,
+    val cropProfitability: List<CropProfitabilityItem>,
+)
+
+data class CalendarEventItem(
+    val id: String,
+    val eventDate: String,
+    val eventType: String,
+    val title: String,
+    val cropName: String?,
+    val notes: String?,
+)

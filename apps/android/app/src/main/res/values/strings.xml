@@ -245,4 +245,8 @@
     <string name="active_crops_label">Active Crops</string>
     <string name="weather_label">Weather</string>
     <string name="weather_unavailable">Unavailable</string>
+    <string name="finance_summary_title">Financial Intelligence</string>
+    <string name="total_income_label">Income</string>
+    <string name="net_balance_label">Net</string>
+    <string name="farm_calendar_title">Farm Calendar</string>
 </resources>

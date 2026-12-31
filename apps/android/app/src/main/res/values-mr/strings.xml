@@ -232,4 +232,8 @@
     <string name="active_crops_label">सक्रिय पिके</string>
     <string name="weather_label">हवामान</string>
     <string name="weather_unavailable">उपलब्ध नाही</string>
+    <string name="finance_summary_title">आर्थिक आढावा</string>
+    <string name="total_income_label">उत्पन्न</string>
+    <string name="net_balance_label">निव्वळ शिल्लक</string>
+    <string name="farm_calendar_title">शेती दिनदर्शिका</string>
 </resources>

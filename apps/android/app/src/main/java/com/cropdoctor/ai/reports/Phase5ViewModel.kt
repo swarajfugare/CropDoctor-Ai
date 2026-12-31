@@ -6,9 +6,11 @@ import com.cropdoctor.ai.core.network.ApiResult
 import com.cropdoctor.ai.core.util.Validators
 import com.cropdoctor.ai.data.repository.Phase5Repository
 import com.cropdoctor.ai.domain.model.AdvisoryItem
+import com.cropdoctor.ai.domain.model.CalendarEventItem
 import com.cropdoctor.ai.domain.model.CropHealthTimeline
 import com.cropdoctor.ai.domain.model.DiaryEntryItem
 import com.cropdoctor.ai.domain.model.ExpenseItem
+import com.cropdoctor.ai.domain.model.FinanceSummary
 import com.cropdoctor.ai.domain.model.FollowUpItem
 import com.cropdoctor.ai.domain.model.IntelligenceOverview
 import com.cropdoctor.ai.domain.model.ReportsOverview
@@ -22,6 +24,8 @@ data class Phase5UiState(
     val isLoading: Boolean = false,
     val overview: ReportsOverview? = null,
     val intelligence: IntelligenceOverview? = null,
+    val financeSummary: FinanceSummary? = null,
+    val calendarEvents: List<CalendarEventItem> = emptyList(),
     val timeline: CropHealthTimeline? = null,
     val advisories: List<AdvisoryItem> = emptyList(),
     val followUps: List<FollowUpItem> = emptyList(),
@@ -51,6 +55,8 @@ class Phase5ViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val ov = repo.getOverview(dateFrom, dateTo)
             val intel = repo.getIntelligence()
+            val fin = repo.getFinanceSummary(dateFrom, dateTo)
+            val cal = repo.getCalendarEvents(dateFrom, dateTo)
             val adv = repo.listAdvisories(language)
             val fu = repo.listFollowUps()
             val dr = repo.listDiary()
@@ -66,6 +72,8 @@ class Phase5ViewModel(
                     isLoading = false,
                     overview = (ov as? ApiResult.Success)?.data ?: it.overview,
                     intelligence = (intel as? ApiResult.Success)?.data ?: it.intelligence,
+                    financeSummary = (fin as? ApiResult.Success)?.data ?: it.financeSummary,
+                    calendarEvents = (cal as? ApiResult.Success)?.data ?: it.calendarEvents,
                     advisories = (adv as? ApiResult.Success)?.data ?: it.advisories,
                     followUps = (fu as? ApiResult.Success)?.data ?: it.followUps,
                     diaryEntries = (dr as? ApiResult.Success)?.data ?: it.diaryEntries,

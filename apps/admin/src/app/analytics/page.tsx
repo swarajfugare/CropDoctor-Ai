@@ -7,9 +7,11 @@ import { useToast } from "@/components/ToastProvider";
 import {
   AdminAiMonitoring,
   AdminAnalytics,
+  AdminLifecycleAnalytics,
   downloadAdminCsv,
   fetchAdminAiMonitoring,
   fetchAdminAnalytics,
+  fetchAdminLifecycleAnalytics,
 } from "@/lib/adminApi";
 
 function isoDaysAgo(days: number): string {
@@ -24,6 +26,7 @@ export default function AnalyticsPage() {
   const [dateTo, setDateTo] = useState(isoDaysAgo(0));
   const [data, setData] = useState<AdminAnalytics | null>(null);
   const [aiMon, setAiMon] = useState<AdminAiMonitoring | null>(null);
+  const [lifecycle, setLifecycle] = useState<AdminLifecycleAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
@@ -32,15 +35,17 @@ export default function AnalyticsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [res, mon] = await Promise.all([
+      const [res, mon, lc] = await Promise.all([
         fetchAdminAnalytics({
           date_from: from || undefined,
           date_to: to || undefined,
         }),
         fetchAdminAiMonitoring(),
+        fetchAdminLifecycleAnalytics(),
       ]);
       setData(res);
       setAiMon(mon);
+      setLifecycle(lc);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load analytics.");
     } finally {
@@ -214,6 +219,32 @@ export default function AnalyticsPage() {
                 Active model: <code>{aiMon.provider.model ?? "—"}</code> | Models recorded:{" "}
                 {aiMon.models_in_use.map((m) => `${m.model_version} (${m.count})`).join(", ") || "None"}
               </p>
+            </div>
+          )}
+
+          {lifecycle && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <h2 style={{ marginTop: 0, fontSize: "1.1rem" }}>Farm Lifecycle &amp; Financial Totals</h2>
+              <div className="grid">
+                <div><h3>Active Crops</h3><div className="metric">{lifecycle.active_crops}</div></div>
+                <div><h3>Harvested Crops</h3><div className="metric">{lifecycle.harvested_crops}</div></div>
+                <div><h3>Logged Activities</h3><div className="metric">{lifecycle.total_activities}</div></div>
+                <div><h3>Platform Income / Expenses</h3><div className="metric">{lifecycle.total_platform_income} / {lifecycle.total_platform_expenses}</div></div>
+              </div>
+              <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", marginTop: 14 }}>
+                <div>
+                  <h3>Activities by Type</h3>
+                  <HorizontalDistribution
+                    items={lifecycle.activities_by_type.map((a) => ({ label: a.activity_type, count: a.count }))}
+                  />
+                </div>
+                <div>
+                  <h3>Crops by Growth Stage</h3>
+                  <HorizontalDistribution
+                    items={lifecycle.crops_by_stage.map((s) => ({ label: s.stage, count: s.count }))}
+                  />
+                </div>
+              </div>
             </div>
           )}
         </>

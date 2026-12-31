@@ -181,6 +181,11 @@ export function registerAdminRoutes(
     return { ...stats, provider };
   });
 
+  app.get("/api/v1/admin/lifecycle-analytics", async (request) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    return adminRepo.getLifecycleAnalytics(user.accessToken);
+  });
+
   app.get<{ Querystring: { limit?: string; action?: string; target_type?: string } }>(
     "/api/v1/admin/audit-logs",
     async (request) => {

@@ -18,10 +18,13 @@ import com.cropdoctor.ai.data.remote.FollowUpCreateRequest
 import com.cropdoctor.ai.data.remote.FollowUpUpdateRequest
 import com.cropdoctor.ai.domain.model.AdvisoryItem
 import com.cropdoctor.ai.domain.model.CategoryAmount
+import com.cropdoctor.ai.domain.model.CalendarEventItem
 import com.cropdoctor.ai.domain.model.CropHealthTimeline
 import com.cropdoctor.ai.domain.model.CropLifecycleRecommendation
+import com.cropdoctor.ai.domain.model.CropProfitabilityItem
 import com.cropdoctor.ai.domain.model.DiaryEntryItem
 import com.cropdoctor.ai.domain.model.ExpenseItem
+import com.cropdoctor.ai.domain.model.FinanceSummary
 import com.cropdoctor.ai.domain.model.FollowUpItem
 import com.cropdoctor.ai.domain.model.IntelligenceOverview
 import com.cropdoctor.ai.domain.model.LabelCount
@@ -523,6 +526,50 @@ class Phase5Repository(
                         )
                     },
                 ),
+            )
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    suspend fun getFinanceSummary(dateFrom: String? = null, dateTo: String? = null): ApiResult<FinanceSummary> {
+        return try {
+            val d = api.getFinanceSummary(dateFrom, dateTo)
+            ApiResult.Success(
+                FinanceSummary(
+                    totalIncome = d.totalIncome,
+                    totalExpenses = d.totalExpenses,
+                    netBalance = d.netBalance,
+                    currency = d.currency,
+                    cropProfitability = d.cropProfitability.map {
+                        CropProfitabilityItem(
+                            cropName = it.cropName,
+                            income = it.income,
+                            expenses = it.expenses,
+                            netProfit = it.netProfit,
+                        )
+                    },
+                ),
+            )
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    suspend fun getCalendarEvents(dateFrom: String? = null, dateTo: String? = null): ApiResult<List<CalendarEventItem>> {
+        return try {
+            val d = api.getCalendarEvents(dateFrom, dateTo)
+            ApiResult.Success(
+                d.events.map {
+                    CalendarEventItem(
+                        id = it.id,
+                        eventDate = it.eventDate,
+                        eventType = it.eventType,
+                        title = it.title,
+                        cropName = it.cropName,
+                        notes = it.notes,
+                    )
+                },
             )
         } catch (t: Throwable) {
             ErrorParser.fromThrowable(t)

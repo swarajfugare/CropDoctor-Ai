@@ -94,6 +94,18 @@ export interface AdminAiMonitoringResult {
   models_in_use: Array<{ model_version: string; count: number }>;
 }
 
+export interface AdminLifecycleAnalyticsResult {
+  active_crops: number;
+  harvested_crops: number;
+  crops_by_status: Array<{ status: string; count: number }>;
+  crops_by_stage: Array<{ stage: string; count: number }>;
+  total_activities: number;
+  activities_by_type: Array<{ activity_type: string; count: number }>;
+  total_platform_income: number;
+  total_platform_expenses: number;
+  currency: string;
+}
+
 export interface AdminRepository {
   getOverview(accessToken: string): Promise<AdminOverviewResult>;
   updateAdminSelf(
@@ -142,6 +154,7 @@ export interface AdminRepository {
     filters: { date_from?: string; date_to?: string },
   ): Promise<AdminAnalyticsResult>;
   getAiMonitoring(accessToken: string): Promise<AdminAiMonitoringResult>;
+  getLifecycleAnalytics(accessToken: string): Promise<AdminLifecycleAnalyticsResult>;
   recordExportAudit(
     accessToken: string,
     adminId: string,
@@ -1905,6 +1918,63 @@ export class SupabaseAdminRepository implements AdminRepository {
       models_in_use: [...models.entries()]
         .sort(([, a], [, b]) => b - a)
         .map(([model_version, count]) => ({ model_version, count })),
+    };
+  }
+
+  async getLifecycleAnalytics(accessToken: string): Promise<AdminLifecycleAnalyticsResult> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const [cropsRes, diaryRes, expRes] = await Promise.all([
+      sb.from("crops").select("status, current_stage").is("deleted_at", null).limit(1000),
+      sb.from("farm_diary").select("activity_type").limit(1000),
+      sb.from("expenses").select("category, amount, currency").limit(1000),
+    ]);
+    if (cropsRes.error) throwAdminDbError("crops", "select", cropsRes.error);
+    if (diaryRes.error) throwAdminDbError("farm_diary", "select", diaryRes.error);
+    if (expRes.error) throwAdminDbError("expenses", "select", expRes.error);
+
+    const byStatus = new Map<string, number>();
+    const byStage = new Map<string, number>();
+    let activeCrops = 0;
+    let harvestedCrops = 0;
+    for (const c of (cropsRes.data ?? []) as Array<{ status: string; current_stage: string | null }>) {
+      byStatus.set(c.status, (byStatus.get(c.status) ?? 0) + 1);
+      const stg = c.current_stage?.trim() || "Unspecified";
+      byStage.set(stg, (byStage.get(stg) ?? 0) + 1);
+      if (c.status === "active") activeCrops += 1;
+      if (c.status === "harvested") harvestedCrops += 1;
+    }
+
+    const byActivity = new Map<string, number>();
+    const diaryRows = (diaryRes.data ?? []) as Array<{ activity_type: string }>;
+    for (const d of diaryRows) {
+      const key = d.activity_type.trim().toLowerCase() || "other";
+      byActivity.set(key, (byActivity.get(key) ?? 0) + 1);
+    }
+
+    const incomeCats = new Set(["crop_sales", "harvest_sales", "other_income", "income", "harvest_income"]);
+    let totalIncome = 0;
+    let totalExpenses = 0;
+    let currency = "INR";
+    for (const e of (expRes.data ?? []) as Array<{ category: string; amount: number | string; currency: string }>) {
+      const amt = Number(e.amount ?? 0);
+      if (!Number.isFinite(amt)) continue;
+      if (e.currency) currency = e.currency;
+      if (incomeCats.has(e.category.trim().toLowerCase())) totalIncome += amt;
+      else totalExpenses += amt;
+    }
+
+    return {
+      active_crops: activeCrops,
+      harvested_crops: harvestedCrops,
+      crops_by_status: [...byStatus.entries()].sort(([, a], [, b]) => b - a).map(([status, count]) => ({ status, count })),
+      crops_by_stage: [...byStage.entries()].sort(([, a], [, b]) => b - a).map(([stage, count]) => ({ stage, count })),
+      total_activities: diaryRows.length,
+      activities_by_type: [...byActivity.entries()]
+        .sort(([, a], [, b]) => b - a)
+        .map(([activity_type, count]) => ({ activity_type, count })),
+      total_platform_income: Number(totalIncome.toFixed(2)),
+      total_platform_expenses: Number(totalExpenses.toFixed(2)),
+      currency,
     };
   }
 }

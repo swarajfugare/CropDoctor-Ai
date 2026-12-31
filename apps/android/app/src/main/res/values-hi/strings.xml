@@ -232,4 +232,8 @@
     <string name="active_crops_label">सक्रिय फसलें</string>
     <string name="weather_label">मौसम</string>
     <string name="weather_unavailable">उपलब्ध नहीं</string>
+    <string name="finance_summary_title">वित्तीय सारांश</string>
+    <string name="total_income_label">आय</string>
+    <string name="net_balance_label">शुद्ध लाभ</string>
+    <string name="farm_calendar_title">कृषि कैलेंडर</string>
 </resources>

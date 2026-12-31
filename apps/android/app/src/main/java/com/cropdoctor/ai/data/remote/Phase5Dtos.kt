@@ -163,3 +163,33 @@ data class IntelligenceOverviewDto(
     val weather: WeatherSnapshotDto = WeatherSnapshotDto(),
     val recommendations: List<CropLifecycleRecommendationDto> = emptyList(),
 )
+
+data class CropProfitabilityDto(
+    @SerializedName("crop_id") val cropId: String? = null,
+    @SerializedName("crop_name") val cropName: String,
+    val income: Double = 0.0,
+    val expenses: Double = 0.0,
+    @SerializedName("net_profit") val netProfit: Double = 0.0,
+)
+
+data class FinanceSummaryDto(
+    @SerializedName("total_income") val totalIncome: Double = 0.0,
+    @SerializedName("total_expenses") val totalExpenses: Double = 0.0,
+    @SerializedName("net_balance") val netBalance: Double = 0.0,
+    val currency: String = "INR",
+    @SerializedName("crop_profitability") val cropProfitability: List<CropProfitabilityDto> = emptyList(),
+)
+
+data class CalendarEventDto(
+    val id: String,
+    @SerializedName("event_date") val eventDate: String,
+    @SerializedName("event_type") val eventType: String,
+    val title: String,
+    @SerializedName("crop_name") val cropName: String? = null,
+    val notes: String? = null,
+)
+
+data class CalendarResponseDto(
+    val total: Int = 0,
+    val events: List<CalendarEventDto> = emptyList(),
+)

@@ -2,8 +2,18 @@ import { FastifyInstance } from "fastify";
 import { NodeApiConfig } from "../config/env.js";
 import { AuthenticatedUser } from "../middleware/auth.js";
 import { createUserSupabaseClient } from "../repositories/supabaseClient.js";
+import { isoDateSchema, uuidSchema } from "../schemas/api.js";
+import { calculateFinancialSummary, isIncomeCategory } from "../services/financeIntelligence.js";
 import { WeatherService, WeatherSnapshot } from "../services/weatherService.js";
-import { throwSupabaseDbError } from "../utils/errors.js";
+import { throwSupabaseDbError, ValidationError } from "../utils/errors.js";
+
+function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  let str = String(value);
+  if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+  if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+  return str;
+}
 
 export interface CropLifecycleRecommendation {
   crop_id: string | null;
@@ -276,6 +286,236 @@ export function registerIntelligenceRoutes(
         weather,
         recommendations,
       };
+    },
+  );
+
+  app.get<{ Querystring: { date_from?: string; date_to?: string; farm_id?: string } }>(
+    "/api/v1/finance/summary",
+    async (request) => {
+      const user = await authenticate(request.headers.authorization);
+      const { date_from, date_to, farm_id } = request.query;
+      if (date_from && !isoDateSchema.safeParse(date_from).success) {
+        throw new ValidationError("Invalid date_from (expected YYYY-MM-DD)");
+      }
+      if (date_to && !isoDateSchema.safeParse(date_to).success) {
+        throw new ValidationError("Invalid date_to (expected YYYY-MM-DD)");
+      }
+      if (date_from && date_to && date_to < date_from) {
+        throw new ValidationError("date_to cannot be earlier than date_from");
+      }
+      if (farm_id && !uuidSchema.safeParse(farm_id).success) {
+        throw new ValidationError("Invalid farm_id UUID");
+      }
+
+      const sb = createUserSupabaseClient(cfg, user.accessToken);
+      let expQ = sb
+        .from("expenses")
+        .select("crop_id, category, amount, currency, expense_date")
+        .eq("owner_id", user.userId)
+        .limit(1000);
+      if (farm_id) expQ = expQ.eq("farm_id", farm_id);
+      if (date_from) expQ = expQ.gte("expense_date", date_from);
+      if (date_to) expQ = expQ.lte("expense_date", date_to);
+
+      const [expRes, cropsRes] = await Promise.all([
+        expQ,
+        sb.from("crops").select("id, crop_name").eq("owner_id", user.userId).is("deleted_at", null),
+      ]);
+      if (expRes.error) throwSupabaseDbError("expenses", "select", expRes.error);
+      if (cropsRes.error) throwSupabaseDbError("crops", "select", cropsRes.error);
+
+      return calculateFinancialSummary(
+        (expRes.data ?? []) as Array<{
+          crop_id: string | null;
+          category: string;
+          amount: number | string;
+          currency: string;
+          expense_date: string;
+        }>,
+        (cropsRes.data ?? []) as Array<{ id: string; crop_name: string }>,
+      );
+    },
+  );
+
+  app.get("/api/v1/finance/export.csv", async (request, reply) => {
+    const user = await authenticate(request.headers.authorization);
+    const sb = createUserSupabaseClient(cfg, user.accessToken);
+    const [expRes, cropsRes] = await Promise.all([
+      sb
+        .from("expenses")
+        .select("expense_date, category, crop_id, amount, currency, notes")
+        .eq("owner_id", user.userId)
+        .order("expense_date", { ascending: false })
+        .limit(1000),
+      sb.from("crops").select("id, crop_name").eq("owner_id", user.userId).is("deleted_at", null),
+    ]);
+    if (expRes.error) throwSupabaseDbError("expenses", "select", expRes.error);
+    if (cropsRes.error) throwSupabaseDbError("crops", "select", cropsRes.error);
+
+    const cropMap = new Map(
+      ((cropsRes.data ?? []) as Array<{ id: string; crop_name: string }>).map((c) => [c.id, c.crop_name]),
+    );
+    const lines = ["date,type,category,crop_name,amount,currency,notes"];
+    for (const r of (expRes.data ?? []) as Array<{
+      expense_date: string;
+      category: string;
+      crop_id: string | null;
+      amount: number | string;
+      currency: string;
+      notes: string | null;
+    }>) {
+      const kind = isIncomeCategory(r.category) ? "income" : "expense";
+      const cropName = (r.crop_id ? cropMap.get(r.crop_id) : null) ?? "General Farm";
+      lines.push(
+        [
+          escapeCsvCell(r.expense_date),
+          escapeCsvCell(kind),
+          escapeCsvCell(r.category),
+          escapeCsvCell(cropName),
+          escapeCsvCell(r.amount),
+          escapeCsvCell(r.currency),
+          escapeCsvCell(r.notes ?? ""),
+        ].join(","),
+      );
+    }
+    return reply
+      .header("Content-Type", "text/csv; charset=utf-8")
+      .header("Content-Disposition", 'attachment; filename="cropdoctor-finance-ledger.csv"')
+      .send(`${lines.join("\r\n")}\r\n`);
+  });
+
+  app.get<{ Querystring: { date_from?: string; date_to?: string } }>(
+    "/api/v1/calendar",
+    async (request) => {
+      const user = await authenticate(request.headers.authorization);
+      const { date_from, date_to } = request.query;
+      if (date_from && !isoDateSchema.safeParse(date_from).success) {
+        throw new ValidationError("Invalid date_from (expected YYYY-MM-DD)");
+      }
+      if (date_to && !isoDateSchema.safeParse(date_to).success) {
+        throw new ValidationError("Invalid date_to (expected YYYY-MM-DD)");
+      }
+
+      const sb = createUserSupabaseClient(cfg, user.accessToken);
+      const [cropsRes, diaryRes, scansRes, followUpsRes] = await Promise.all([
+        sb
+          .from("crops")
+          .select("id, crop_name, sowing_date, current_stage, status")
+          .eq("owner_id", user.userId)
+          .is("deleted_at", null),
+        sb
+          .from("farm_diary")
+          .select("id, activity_type, activity_date, notes, crop_id")
+          .eq("owner_id", user.userId)
+          .order("activity_date", { ascending: false })
+          .limit(200),
+        sb
+          .from("scan_reports")
+          .select("id, predicted_issue, created_at, crop_id")
+          .eq("owner_id", user.userId)
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .limit(100),
+        sb
+          .from("follow_up_records")
+          .select("id, observed_status, notes, created_at, crop_id")
+          .eq("owner_id", user.userId)
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ]);
+
+      for (const [tbl, res] of [
+        ["crops", cropsRes],
+        ["farm_diary", diaryRes],
+        ["scan_reports", scansRes],
+        ["follow_up_records", followUpsRes],
+      ] as const) {
+        if (res.error) throwSupabaseDbError(tbl, "select", res.error);
+      }
+
+      const cropMap = new Map(
+        ((cropsRes.data ?? []) as Array<{ id: string; crop_name: string }>).map((c) => [c.id, c.crop_name]),
+      );
+      const events: Array<{
+        id: string;
+        event_date: string;
+        event_type: string;
+        title: string;
+        crop_name: string | null;
+        notes: string | null;
+      }> = [];
+
+      for (const c of (cropsRes.data ?? []) as Array<{
+        id: string;
+        crop_name: string;
+        sowing_date: string | null;
+        current_stage: string | null;
+      }>) {
+        if (c.sowing_date) {
+          events.push({
+            id: `sowing-${c.id}`,
+            event_date: c.sowing_date,
+            event_type: "sowing",
+            title: `Sowing: ${c.crop_name}`,
+            crop_name: c.crop_name,
+            notes: c.current_stage ? `Stage: ${c.current_stage}` : null,
+          });
+        }
+      }
+      for (const d of (diaryRes.data ?? []) as Array<{
+        id: string;
+        activity_type: string;
+        activity_date: string;
+        notes: string | null;
+        crop_id: string | null;
+      }>) {
+        events.push({
+          id: d.id,
+          event_date: d.activity_date,
+          event_type: d.activity_type,
+          title: d.activity_type,
+          crop_name: d.crop_id ? (cropMap.get(d.crop_id) ?? null) : null,
+          notes: d.notes,
+        });
+      }
+      for (const s of (scansRes.data ?? []) as Array<{
+        id: string;
+        predicted_issue: string;
+        created_at: string;
+        crop_id: string | null;
+      }>) {
+        events.push({
+          id: s.id,
+          event_date: s.created_at.slice(0, 10),
+          event_type: "scan",
+          title: `Scan: ${s.predicted_issue}`,
+          crop_name: s.crop_id ? (cropMap.get(s.crop_id) ?? null) : null,
+          notes: null,
+        });
+      }
+      for (const f of (followUpsRes.data ?? []) as Array<{
+        id: string;
+        observed_status: string;
+        notes: string | null;
+        created_at: string;
+        crop_id: string;
+      }>) {
+        events.push({
+          id: f.id,
+          event_date: f.created_at.slice(0, 10),
+          event_type: "follow_up",
+          title: `Follow-up: ${f.observed_status}`,
+          crop_name: cropMap.get(f.crop_id) ?? null,
+          notes: f.notes,
+        });
+      }
+
+      const filtered = events
+        .filter((e) => !date_from || e.event_date >= date_from)
+        .filter((e) => !date_to || e.event_date <= date_to)
+        .sort((a, b) => b.event_date.localeCompare(a.event_date));
+
+      return { total: filtered.length, events: filtered };
     },
   );
 }

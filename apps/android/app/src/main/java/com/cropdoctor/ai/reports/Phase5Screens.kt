@@ -251,6 +251,34 @@ fun ReportsHubScreen(
                         }
                     }
                 }
+                uiState.financeSummary?.let { fin ->
+                    item {
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(R.string.finance_summary_title), style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "${stringResource(R.string.total_income_label)}: ${fin.currency} ${fin.totalIncome} • ${stringResource(R.string.net_balance_label)}: ${fin.currency} ${fin.netBalance}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                fin.cropProfitability.take(3).forEach { cp ->
+                                    Text("• ${cp.cropName}: +${cp.income} / -${cp.expenses} = ${cp.netProfit}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (uiState.calendarEvents.isNotEmpty()) {
+                    item {
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(R.string.farm_calendar_title), style = MaterialTheme.typography.titleMedium)
+                                uiState.calendarEvents.take(4).forEach { ev ->
+                                    Text("• ${ev.eventDate} — ${ev.title}${ev.cropName?.let { " ($it)" } ?: ""}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
                 if (uiState.followUps.isNotEmpty() && notifState != NotificationPermissionState.GRANTED) {
                     item {
                         Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = SurfaceWhite)) {

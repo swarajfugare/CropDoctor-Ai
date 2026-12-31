@@ -768,6 +768,18 @@ export interface AdminAiMonitoring {
   provider: AiDiagnosticsResult;
 }
 
+export interface AdminLifecycleAnalytics {
+  active_crops: number;
+  harvested_crops: number;
+  crops_by_status: Array<{ status: string; count: number }>;
+  crops_by_stage: Array<{ stage: string; count: number }>;
+  total_activities: number;
+  activities_by_type: Array<{ activity_type: string; count: number }>;
+  total_platform_income: number;
+  total_platform_expenses: number;
+  currency: string;
+}
+
 export function fetchAdminPlots(params: {
   q?: string;
   farm_id?: string;
@@ -818,6 +830,9 @@ export function fetchAdminAnalytics(params: {
 export const fetchAiDiagnostics = () => adminGet<AiDiagnosticsResult>("/admin/ai-diagnostics");
 
 export const fetchAdminAiMonitoring = () => adminGet<AdminAiMonitoring>("/admin/ai-monitoring");
+
+export const fetchAdminLifecycleAnalytics = () =>
+  adminGet<AdminLifecycleAnalytics>("/admin/lifecycle-analytics");
 
 export const updateAdminFarmer = (
   farmerId: string,

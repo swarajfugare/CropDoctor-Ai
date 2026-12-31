@@ -5,6 +5,7 @@ import { loadConfig } from "../src/config/env.js";
 import {
   AdminAiMonitoringResult,
   AdminAnalyticsResult,
+  AdminLifecycleAnalyticsResult,
   AdminOverviewResult,
   AdminRepository,
   AuditLogItemResult,
@@ -374,6 +375,19 @@ class MemAdminRepo implements AdminRepository {
       pending_review_count: scans.filter((s) => s.review_status === "pending_review").length,
       flagged_count: scans.filter((s) => s.review_status === "flagged").length,
       models_in_use: [],
+    };
+  }
+  async getLifecycleAnalytics(): Promise<AdminLifecycleAnalyticsResult> {
+    return {
+      active_crops: 1,
+      harvested_crops: 0,
+      crops_by_status: [{ status: "active", count: 1 }],
+      crops_by_stage: [{ stage: "vegetative", count: 1 }],
+      total_activities: 2,
+      activities_by_type: [{ activity_type: "irrigation", count: 2 }],
+      total_platform_income: 1500,
+      total_platform_expenses: 500,
+      currency: "INR",
     };
   }
   async recordExportAudit(
@@ -1059,6 +1073,9 @@ describe("Phase 7.12 Complete Admin API Migration", () => {
       },
       async getAiMonitoring() {
         return adminRepo.getAiMonitoring();
+      },
+      async getLifecycleAnalytics() {
+        return adminRepo.getLifecycleAnalytics();
       },
       async recordExportAudit() {
         return;
