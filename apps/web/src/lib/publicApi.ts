@@ -128,3 +128,26 @@ export function fetchPublicAdvisories(language: Locale): Promise<PublicAdvisoryI
   const qs = new URLSearchParams({ language });
   return safeGet(`/advisories?${qs.toString()}`, []);
 }
+
+export interface PublicAnnouncementItem {
+  id: string;
+  slug: string;
+  title: string;
+  short_description: string;
+  full_description: string;
+  category: string;
+  featured_image: string | null;
+  language: Locale;
+  priority: "low" | "normal" | "high" | "urgent";
+  cta_text: string | null;
+  cta_url: string | null;
+  published_at: string | null;
+}
+
+export function fetchPublicAnnouncements(language: Locale): Promise<{
+  total: number;
+  items: PublicAnnouncementItem[];
+}> {
+  const qs = new URLSearchParams({ language, limit: "10" });
+  return safeGet(`/public/announcements?${qs.toString()}`, { total: 0, items: [] });
+}

@@ -16,6 +16,8 @@ const NAV_ITEMS = [
   { href: "/diseases", label: "Disease Knowledge" },
   { href: "/advisories", label: "Advisory Management" },
   { href: "/content", label: "Blog & Content" },
+  { href: "/announcements", label: "Announcements" },
+  { href: "/contact-messages", label: "Contact Messages" },
   { href: "/audit-logs", label: "Audit Logs" },
   { href: "/settings", label: "Settings & Profile" },
 ];
@@ -30,6 +32,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   diseases: "Disease Knowledge",
   advisories: "Advisory Management",
   content: "Blog & Content",
+  announcements: "Announcements",
+  "contact-messages": "Contact Messages",
   "audit-logs": "Audit Logs",
   settings: "Settings & Profile",
   new: "New",

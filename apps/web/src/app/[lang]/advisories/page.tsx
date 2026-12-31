@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DICTIONARIES, isLocale, SITE_URL } from "@/lib/i18n";
-import { fetchPublicAdvisories } from "@/lib/publicApi";
+import { fetchPublicAdvisories, fetchPublicAnnouncements } from "@/lib/publicApi";
 
 export async function generateMetadata({
   params,
@@ -29,7 +29,16 @@ export default async function AdvisoriesPage({ params }: { params: Promise<{ lan
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = DICTIONARIES[lang].advisories;
-  const items = await fetchPublicAdvisories(lang);
+  const [items, announcements] = await Promise.all([
+    fetchPublicAdvisories(lang),
+    fetchPublicAnnouncements(lang),
+  ]);
+  const annTitle =
+    lang === "mr"
+      ? "प्लॅटफॉर्म घोषणा आणि माहिती"
+      : lang === "hi"
+        ? "प्लेटफ़ॉर्म घोषणाएं और जानकारी"
+        : "Platform Announcements & Updates";
 
   return (
     <section className="section">
@@ -72,6 +81,23 @@ export default async function AdvisoriesPage({ params }: { params: Promise<{ lan
                 )}
               </article>
             ))}
+          </div>
+        )}
+
+        {announcements.items.length > 0 && (
+          <div style={{ marginTop: 44 }}>
+            <h2 className="section-title" style={{ marginBottom: 16 }}>{annTitle}</h2>
+            <div className="grid">
+              {announcements.items.map((ann) => (
+                <article className="card card-interactive" key={ann.id}>
+                  <span className="pill" style={{ marginBottom: 10, alignSelf: "flex-start" }}>
+                    {ann.category}
+                  </span>
+                  <h3 style={{ marginTop: 0 }}>{ann.title}</h3>
+                  <p className="muted" style={{ marginBottom: 0 }}>{ann.short_description}</p>
+                </article>
+              ))}
+            </div>
           </div>
         )}
       </div>

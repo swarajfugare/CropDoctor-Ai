@@ -176,6 +176,20 @@ export const slugSchema = z
   .max(160)
   .regex(/^[a-z0-9-_]+$/i, "Invalid blog slug");
 
+export const contactCategoryEnum = z.enum([
+  "general",
+  "technical",
+  "feedback",
+  "collaboration",
+]);
+
+export const contactStatusEnum = z.enum([
+  "new",
+  "in_progress",
+  "resolved",
+  "spam",
+]);
+
 export const contactSubmitSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
@@ -185,12 +199,42 @@ export const contactSubmitSchema = z
       .min(5)
       .max(160)
       .regex(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, "Please provide a valid email address."),
+    mobile_number: z.string().trim().max(24).optional().default(""),
+    category: contactCategoryEnum.default("general"),
     subject: z.string().trim().min(2).max(160),
     message: z.string().trim().min(10).max(4000),
     language: languageCodeEnum.default("mr"),
     website: z.string().max(200).default(""),
   })
   .strict();
+
+export const contactMessageUpdateSchema = z
+  .object({
+    status: contactStatusEnum.optional(),
+    is_read: z.boolean().optional(),
+    admin_notes: z.string().trim().max(2000).nullable().optional(),
+  })
+  .strict();
+
+export const announcementCreateSchema = z
+  .object({
+    slug: slugSchema,
+    title: z.string().trim().min(3).max(200),
+    short_description: z.string().trim().min(5).max(500),
+    full_description: z.string().trim().min(10).max(8000),
+    category: z.string().trim().min(2).max(80).default("platform_update"),
+    featured_image: z.string().trim().max(1000).nullable().optional(),
+    language: languageCodeEnum.default("mr"),
+    priority: z.enum(["low", "normal", "high", "urgent"]).default("normal"),
+    status: z.enum(["draft", "published", "archived"]).default("draft"),
+    cta_text: z.string().trim().max(100).nullable().optional(),
+    cta_url: z.string().trim().max(500).nullable().optional(),
+    start_date: z.string().datetime().nullable().optional(),
+    end_date: z.string().datetime().nullable().optional(),
+  })
+  .strict();
+
+export const announcementUpdateSchema = announcementCreateSchema.partial().strict();
 
 export const reviewActionEnum = z.enum([
   "confirm_prediction",
@@ -296,6 +340,9 @@ export type FollowUpUpdateInput = z.infer<typeof followUpUpdateSchema>;
 export type ScanAnalyzeFieldsInput = z.infer<typeof scanAnalyzeFieldsSchema>;
 export type ScanFeedbackCreateInput = z.infer<typeof scanFeedbackCreateSchema>;
 export type ContactSubmitInput = z.infer<typeof contactSubmitSchema>;
+export type ContactMessageUpdateInput = z.infer<typeof contactMessageUpdateSchema>;
+export type AnnouncementCreateInput = z.infer<typeof announcementCreateSchema>;
+export type AnnouncementUpdateInput = z.infer<typeof announcementUpdateSchema>;
 export type ScanReviewInput = z.infer<typeof scanReviewSchema>;
 export type DiseaseCreateInput = z.infer<typeof diseaseCreateSchema>;
 export type DiseaseUpdateInput = z.infer<typeof diseaseUpdateSchema>;

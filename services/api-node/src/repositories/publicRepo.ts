@@ -1,6 +1,11 @@
+import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { NodeApiConfig } from "../config/env.js";
-import { ServiceUnavailableError, throwSupabaseDbError } from "../utils/errors.js";
+import {
+  AppError,
+  ServiceUnavailableError,
+  throwSupabaseDbError,
+} from "../utils/errors.js";
 
 export interface PublicDiseaseItem {
   id: string;
@@ -44,6 +49,39 @@ export interface PaginatedPublicBlogs {
   items: PublicBlogItem[];
 }
 
+export interface PublicAnnouncementItem {
+  id: string;
+  slug: string;
+  title: string;
+  short_description: string;
+  full_description: string;
+  category: string;
+  featured_image: string | null;
+  language: "en" | "hi" | "mr";
+  priority: "low" | "normal" | "high" | "urgent";
+  cta_text: string | null;
+  cta_url: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  published_at: string | null;
+  created_at: string;
+}
+
+export interface ContactCreateInput {
+  name: string;
+  email: string;
+  mobile_number?: string;
+  category: "general" | "technical" | "feedback" | "collaboration";
+  subject: string;
+  message: string;
+  language: "en" | "hi" | "mr";
+}
+
+export interface ContactCreateResult {
+  id: string;
+  created_at: string;
+}
+
 export interface PublicRepository {
   listPublishedDiseases(filters: {
     language: "en" | "hi" | "mr";
@@ -60,6 +98,12 @@ export interface PublicRepository {
     offset: number;
   }): Promise<PaginatedPublicBlogs>;
   getPublishedBlogBySlug(slug: string, language: "en" | "hi" | "mr"): Promise<PublicBlogItem | null>;
+  listPublishedAnnouncements?(filters: {
+    language: "en" | "hi" | "mr";
+    limit: number;
+    offset: number;
+  }): Promise<{ total: number; limit: number; offset: number; items: PublicAnnouncementItem[] }>;
+  createContactMessage?(input: ContactCreateInput): Promise<ContactCreateResult>;
 }
 
 const PUBLIC_DISEASE_COLS =
@@ -174,5 +218,97 @@ export class SupabasePublicRepository implements PublicRepository {
       .maybeSingle();
     if (error) throwSupabaseDbError("blog_posts", "select", error);
     return (data as PublicBlogItem | null) ?? null;
+  }
+
+  async listPublishedAnnouncements(filters: {
+    language: "en" | "hi" | "mr";
+    limit: number;
+    offset: number;
+  }): Promise<{ total: number; limit: number; offset: number; items: PublicAnnouncementItem[] }> {
+    const sb = this.getAnonClient();
+    const { data, count, error } = await sb
+      .from("announcements")
+      .select(
+        "id, slug, title, short_description, full_description, category, featured_image, language, priority, cta_text, cta_url, start_date, end_date, published_at, created_at",
+        { count: "exact" },
+      )
+      .eq("status", "published")
+      .eq("language", filters.language)
+      .order("published_at", { ascending: false })
+      .range(filters.offset, filters.offset + filters.limit - 1);
+    if (error) throwSupabaseDbError("announcements", "select", error);
+    return {
+      total: count ?? 0,
+      limit: filters.limit,
+      offset: filters.offset,
+      items: (data as PublicAnnouncementItem[]) ?? [],
+    };
+  }
+
+  async createContactMessage(input: ContactCreateInput): Promise<ContactCreateResult> {
+    if (!this.cfg.supabaseUrl || !this.cfg.supabaseAnonKey) {
+      throw new ServiceUnavailableError(
+        "SUPABASE_NOT_CONFIGURED",
+        "Supabase client configuration is missing.",
+      );
+    }
+
+    const dedupeHash = crypto
+      .createHash("sha256")
+      .update(
+        `${input.email.trim().toLowerCase()}|${input.subject.trim().toLowerCase()}|${input.message.trim().toLowerCase()}`,
+      )
+      .digest("hex");
+
+    const useService = Boolean(this.cfg.supabaseServiceRoleKey);
+    const sb = useService
+      ? createClient(this.cfg.supabaseUrl, this.cfg.supabaseServiceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        })
+      : this.getAnonClient();
+
+    if (useService) {
+      const tenMinsAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const { data: existing } = await sb
+        .from("contact_messages")
+        .select("id")
+        .eq("dedupe_hash", dedupeHash)
+        .gte("created_at", tenMinsAgo)
+        .limit(1)
+        .maybeSingle();
+      if (existing) {
+        throw new AppError(
+          409,
+          "DUPLICATE_CONTACT_SUBMISSION",
+          "This exact message was already submitted recently.",
+        );
+      }
+    }
+
+    const id = crypto.randomUUID();
+    const { data, error } = await sb
+      .from("contact_messages")
+      .insert({
+        id,
+        name: input.name.trim(),
+        email: input.email.trim().toLowerCase(),
+        mobile_number: input.mobile_number?.trim() || null,
+        category: input.category,
+        subject: input.subject.trim(),
+        message: input.message.trim(),
+        language: input.language,
+        status: "new",
+        is_read: false,
+        dedupe_hash: dedupeHash,
+        email_notification_status: "pending",
+      })
+      .select("id, created_at")
+      .single();
+
+    if (error) throwSupabaseDbError("contact_messages", "insert", error);
+    return {
+      id: (data as { id?: string } | null)?.id ?? id,
+      created_at: (data as { created_at?: string } | null)?.created_at ?? new Date().toISOString(),
+    };
   }
 }

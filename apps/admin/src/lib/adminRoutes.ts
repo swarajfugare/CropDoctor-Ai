@@ -10,6 +10,8 @@ export const ALLOWED_ADMIN_PREFIXES = [
   "/diseases",
   "/advisories",
   "/content",
+  "/announcements",
+  "/contact-messages",
   "/audit-logs",
   "/settings",
 ] as const;

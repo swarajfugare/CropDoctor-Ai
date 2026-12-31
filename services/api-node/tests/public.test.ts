@@ -393,11 +393,12 @@ describe("Phase 7.11 Public Website API Migration", () => {
       url: "/api/v1/public/contact",
       payload: { name: "Farmer", email: "farmer@example.com", subject: "Help", message: "Need help with tomato crop" },
     });
-    expect(unconfRes.statusCode).toBe(503);
-    expect(unconfRes.json().error.code).toBe("EMAIL_NOT_CONFIGURED");
+    expect(unconfRes.statusCode).toBe(201);
+    expect(unconfRes.json().status).toBe("saved");
+    expect(unconfRes.json().email_accepted).toBe(false);
     expect(JSON.stringify(unconfRes.json())).not.toContain("SUPER_SECRET_SMTP_PASS");
 
-    // 5 valid submissions succeed (202), 6th hits rate limit (429)
+    // 5 valid submissions succeed (201), 6th hits rate limit (429)
     for (let i = 0; i < 5; i++) {
       const ok = await app.inject({
         method: "POST",
@@ -410,9 +411,9 @@ describe("Phase 7.11 Public Website API Migration", () => {
           language: "mr",
         },
       });
-      expect(ok.statusCode).toBe(202);
-      expect(ok.json().status).toBe("accepted");
-      expect(ok.json().message).toContain("accepted for delivery");
+      expect(ok.statusCode).toBe(201);
+      expect(ok.json().status).toBe("saved");
+      expect(ok.json().email_accepted).toBe(true);
     }
     expect(emailService.sent).toHaveLength(5);
 
@@ -470,11 +471,11 @@ describe("Phase 7.11 Public Website API Migration", () => {
       url: "/api/v1/public/contact",
       payload: { name: "Farmer", email: "f@example.com", subject: "Help", message: "Need help with tomato leaf spots" },
     });
-    expect(rTimeout.statusCode).toBe(503);
-    expect(rTimeout.json().error.code).toBe("EMAIL_DELIVERY_FAILED");
+    expect(rTimeout.statusCode).toBe(201);
+    expect(rTimeout.json().email_accepted).toBe(false);
     expect(JSON.stringify(rTimeout.json())).not.toContain("smtp.internal.example");
 
-    // SMTP authentication failure -> 503 without leaking password
+    // SMTP authentication failure -> DB still saves (201) with email_accepted=false and no password leak
     const authFailApp = await buildApp({
       config: smtpCfg,
       publicRepo: new MemPublicRepo(),
@@ -490,10 +491,11 @@ describe("Phase 7.11 Public Website API Migration", () => {
       url: "/api/v1/public/contact",
       payload: { name: "Farmer", email: "f@example.com", subject: "Help", message: "Need help with tomato leaf spots" },
     });
-    expect(rAuth.statusCode).toBe(503);
+    expect(rAuth.statusCode).toBe(201);
+    expect(rAuth.json().email_accepted).toBe(false);
     expect(JSON.stringify(rAuth.json())).not.toContain("TOP_SECRET_SMTP_PASSWORD");
 
-    // SMTP rejected recipient -> 503 (never falsely returns 202)
+    // SMTP rejected recipient -> DB saves (201) with email_accepted=false
     const rejectedApp = await buildApp({
       config: smtpCfg,
       publicRepo: new MemPublicRepo(),
@@ -509,8 +511,8 @@ describe("Phase 7.11 Public Website API Migration", () => {
       url: "/api/v1/public/contact",
       payload: { name: "Farmer", email: "f@example.com", subject: "Help", message: "Need help with tomato leaf spots" },
     });
-    expect(rRej.statusCode).toBe(503);
-    expect(rRej.json().error.code).toBe("EMAIL_DELIVERY_FAILED");
+    expect(rRej.statusCode).toBe(201);
+    expect(rRej.json().email_accepted).toBe(false);
 
     // Public repo requires SUPABASE_ANON_KEY and never falls back to SUPABASE_SERVICE_ROLE_KEY
     const noAnonCfg = loadConfig({

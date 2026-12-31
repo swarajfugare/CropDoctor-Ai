@@ -160,6 +160,23 @@ export function registerPublicRoutes(
     },
   );
 
+  app.get("/api/v1/public/announcements", async (request, reply) => {
+    const q = z
+      .object({
+        language: languageCodeEnum.default("mr"),
+        limit: z.coerce.number().int().min(1).max(50).default(10),
+        offset: z.coerce.number().int().min(0).default(0),
+      })
+      .safeParse(request.query);
+    if (!q.success) throw new ValidationError("Invalid query parameters", q.error.flatten());
+    if (!publicRepo.listPublishedAnnouncements) {
+      return { total: 0, limit: q.data.limit, offset: q.data.offset, items: [] };
+    }
+    const result = await publicRepo.listPublishedAnnouncements(q.data);
+    reply.header("Cache-Control", "public, max-age=120, stale-while-revalidate=300");
+    return result;
+  });
+
   app.post("/api/v1/public/contact", async (request, reply) => {
     const parsed = contactSubmitSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -171,17 +188,39 @@ export function registerPublicRoutes(
 
     checkContactRateLimit(request.ip || "unknown");
 
-    await emailService.sendContactNotification({
-      sender_name: parsed.data.name,
-      sender_email: parsed.data.email,
-      subject: parsed.data.subject,
-      message: parsed.data.message,
-      language: parsed.data.language,
-    });
+    let saved: { id: string; created_at: string } | null = null;
+    if (publicRepo.createContactMessage) {
+      saved = await publicRepo.createContactMessage({
+        name: parsed.data.name,
+        email: parsed.data.email,
+        mobile_number: parsed.data.mobile_number,
+        category: parsed.data.category,
+        subject: parsed.data.subject,
+        message: parsed.data.message,
+        language: parsed.data.language,
+      });
+    }
 
-    return reply.code(202).send({
-      status: "accepted",
-      message: "Your message has been accepted for delivery by our mail server.",
+    let emailAccepted = false;
+    try {
+      await emailService.sendContactNotification({
+        sender_name: parsed.data.name,
+        sender_email: parsed.data.email,
+        subject: parsed.data.subject,
+        message: parsed.data.message,
+        language: parsed.data.language,
+      });
+      emailAccepted = true;
+    } catch {
+      // Best-effort notification: DB persistence is primary.
+    }
+
+    return reply.code(201).send({
+      status: "saved",
+      id: saved?.id ?? null,
+      created_at: saved?.created_at ?? new Date().toISOString(),
+      email_accepted: emailAccepted,
+      message: "Your message has been saved and received by our team.",
     });
   });
 }

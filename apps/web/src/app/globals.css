@@ -444,6 +444,34 @@ h1, h2, h3, h4 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 20px;
+  align-items: stretch;
+}
+
+.grid > .card,
+.grid > article.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.card-footer-push {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.card-media-16x9 {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+
+.card-media-16x9 img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .steps-grid {

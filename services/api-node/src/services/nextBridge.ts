@@ -22,6 +22,8 @@ const ADMIN_PREFIXES = [
   "/diseases",
   "/advisories",
   "/content",
+  "/contact-messages",
+  "/announcements",
   "/audit-logs",
   "/settings",
   "/_next",

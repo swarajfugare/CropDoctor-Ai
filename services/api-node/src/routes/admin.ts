@@ -10,9 +10,13 @@ import {
   advisoryCreateSchema,
   advisoryStatusEnum,
   advisoryUpdateSchema,
+  announcementCreateSchema,
+  announcementUpdateSchema,
   blogCreateSchema,
   blogStatusEnum,
   blogUpdateSchema,
+  contactMessageUpdateSchema,
+  contactStatusEnum,
   diseaseCreateSchema,
   diseaseUpdateSchema,
   isoDateSchema,
@@ -520,6 +524,126 @@ export function registerAdminRoutes(
       const idOk = uuidSchema.safeParse(request.params.blog_id);
       if (!idOk.success) throw new ValidationError("Invalid blog_id UUID");
       await adminRepo.deleteBlog(user.accessToken, idOk.data, user.userId);
+      return reply.code(204).send();
+    },
+  );
+
+  // --- Contact Messages Management ---
+  app.get("/api/v1/admin/contact-messages", async (request) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const q = z
+      .object({
+        status: contactStatusEnum.optional(),
+        is_read: z.enum(["true", "false"]).optional(),
+        date_from: z.string().max(40).optional(),
+        date_to: z.string().max(40).optional(),
+        q: z.string().max(120).optional(),
+        limit: z.coerce.number().int().min(1).max(200).default(25),
+        offset: z.coerce.number().int().min(0).default(0),
+      })
+      .safeParse(request.query);
+    if (!q.success) throw new ValidationError("Invalid query parameters", q.error.flatten());
+    if (!adminRepo.listContactMessages) {
+      return { total: 0, limit: q.data.limit, offset: q.data.offset, items: [] };
+    }
+    return adminRepo.listContactMessages(user.accessToken, {
+      status: q.data.status,
+      is_read: q.data.is_read === undefined ? undefined : q.data.is_read === "true",
+      date_from: q.data.date_from,
+      date_to: q.data.date_to,
+      q: q.data.q,
+      limit: q.data.limit,
+      offset: q.data.offset,
+    });
+  });
+
+  app.get<{ Params: { message_id: string } }>(
+    "/api/v1/admin/contact-messages/:message_id",
+    async (request) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.message_id);
+      if (!idOk.success) throw new ValidationError("Invalid message_id UUID");
+      if (!adminRepo.getContactMessageDetail) throw new NotFoundError("Contact message");
+      const item = await adminRepo.getContactMessageDetail(user.accessToken, idOk.data);
+      if (!item) throw new NotFoundError("Contact message");
+      return item;
+    },
+  );
+
+  app.patch<{ Params: { message_id: string } }>(
+    "/api/v1/admin/contact-messages/:message_id",
+    async (request) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.message_id);
+      if (!idOk.success) throw new ValidationError("Invalid message_id UUID");
+      const parsed = contactMessageUpdateSchema.safeParse(request.body);
+      if (!parsed.success) throw new ValidationError("Request validation failed", parsed.error.flatten());
+      if (!adminRepo.updateContactMessage) throw new NotFoundError("Contact message");
+      return adminRepo.updateContactMessage(user.accessToken, idOk.data, user.userId, parsed.data);
+    },
+  );
+
+  app.delete<{ Params: { message_id: string } }>(
+    "/api/v1/admin/contact-messages/:message_id",
+    async (request, reply) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.message_id);
+      if (!idOk.success) throw new ValidationError("Invalid message_id UUID");
+      if (!adminRepo.deleteContactMessage) throw new NotFoundError("Contact message");
+      await adminRepo.deleteContactMessage(user.accessToken, idOk.data, user.userId);
+      return reply.code(204).send();
+    },
+  );
+
+  // --- Announcements Management ---
+  app.get("/api/v1/admin/announcements", async (request) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const q = z
+      .object({
+        language: languageCodeEnum.optional(),
+        status: blogStatusEnum.optional(),
+        q: z.string().max(120).optional(),
+        limit: z.coerce.number().int().min(1).max(200).default(50),
+        offset: z.coerce.number().int().min(0).default(0),
+      })
+      .safeParse(request.query);
+    if (!q.success) throw new ValidationError("Invalid query parameters", q.error.flatten());
+    if (!adminRepo.listAnnouncements) {
+      return { total: 0, limit: q.data.limit, offset: q.data.offset, items: [] };
+    }
+    return adminRepo.listAnnouncements(user.accessToken, q.data);
+  });
+
+  app.post("/api/v1/admin/announcements", async (request, reply) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    const parsed = announcementCreateSchema.safeParse(request.body);
+    if (!parsed.success) throw new ValidationError("Request validation failed", parsed.error.flatten());
+    if (!adminRepo.createAnnouncement) throw new NotFoundError("Announcements");
+    const created = await adminRepo.createAnnouncement(user.accessToken, user.userId, parsed.data);
+    return reply.code(201).send(created);
+  });
+
+  app.put<{ Params: { announcement_id: string } }>(
+    "/api/v1/admin/announcements/:announcement_id",
+    async (request) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.announcement_id);
+      if (!idOk.success) throw new ValidationError("Invalid announcement_id UUID");
+      const parsed = announcementUpdateSchema.safeParse(request.body);
+      if (!parsed.success) throw new ValidationError("Request validation failed", parsed.error.flatten());
+      if (!adminRepo.updateAnnouncement) throw new NotFoundError("Announcement");
+      return adminRepo.updateAnnouncement(user.accessToken, idOk.data, user.userId, parsed.data);
+    },
+  );
+
+  app.delete<{ Params: { announcement_id: string } }>(
+    "/api/v1/admin/announcements/:announcement_id",
+    async (request, reply) => {
+      const { user } = await requireSuperAdmin(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.announcement_id);
+      if (!idOk.success) throw new ValidationError("Invalid announcement_id UUID");
+      if (!adminRepo.deleteAnnouncement) throw new NotFoundError("Announcement");
+      await adminRepo.deleteAnnouncement(user.accessToken, idOk.data, user.userId);
       return reply.code(204).send();
     },
   );

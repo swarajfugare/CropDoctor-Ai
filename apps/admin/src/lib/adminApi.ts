@@ -946,3 +946,102 @@ export async function downloadAdminCsv(
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+export type ContactMessageStatus = "new" | "in_progress" | "resolved" | "spam";
+
+export interface AdminContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  mobile_number: string | null;
+  subject: string;
+  message: string;
+  category: "general" | "technical" | "feedback" | "collaboration";
+  language: "en" | "hi" | "mr";
+  status: ContactMessageStatus;
+  is_read: boolean;
+  admin_notes: string | null;
+  email_notification_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminAnnouncement {
+  id: string;
+  slug: string;
+  title: string;
+  short_description: string;
+  full_description: string;
+  category: string;
+  featured_image: string | null;
+  language: "en" | "hi" | "mr";
+  priority: "low" | "normal" | "high" | "urgent";
+  status: "draft" | "published" | "archived";
+  cta_text: string | null;
+  cta_url: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaginatedAdminGeneric<T> {
+  total: number;
+  limit: number;
+  offset: number;
+  items: T[];
+}
+
+export const listAdminContactMessages = (params: {
+  status?: string;
+  is_read?: string;
+  date_from?: string;
+  date_to?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}) => {
+  const qs = new URLSearchParams();
+  if (params.status) qs.set("status", params.status);
+  if (params.is_read) qs.set("is_read", params.is_read);
+  if (params.date_from) qs.set("date_from", params.date_from);
+  if (params.date_to) qs.set("date_to", params.date_to);
+  if (params.q) qs.set("q", params.q);
+  qs.set("limit", String(params.limit ?? 25));
+  qs.set("offset", String(params.offset ?? 0));
+  return adminGet<PaginatedAdminGeneric<AdminContactMessage>>(`/admin/contact-messages?${qs.toString()}`);
+};
+
+export const updateAdminContactMessage = (
+  messageId: string,
+  payload: { status?: ContactMessageStatus; is_read?: boolean; admin_notes?: string | null },
+) => adminMutate<AdminContactMessage>(`/admin/contact-messages/${encodeURIComponent(messageId)}`, "PATCH", payload);
+
+export const deleteAdminContactMessage = (messageId: string) =>
+  adminMutate<void>(`/admin/contact-messages/${encodeURIComponent(messageId)}`, "DELETE");
+
+export const listAdminAnnouncements = (params: {
+  language?: string;
+  status?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}) => {
+  const qs = new URLSearchParams();
+  if (params.language) qs.set("language", params.language);
+  if (params.status) qs.set("status", params.status);
+  if (params.q) qs.set("q", params.q);
+  qs.set("limit", String(params.limit ?? 50));
+  qs.set("offset", String(params.offset ?? 0));
+  return adminGet<PaginatedAdminGeneric<AdminAnnouncement>>(`/admin/announcements?${qs.toString()}`);
+};
+
+export const createAdminAnnouncement = (payload: Partial<AdminAnnouncement>) =>
+  adminMutate<AdminAnnouncement>("/admin/announcements", "POST", payload);
+
+export const updateAdminAnnouncement = (id: string, payload: Partial<AdminAnnouncement>) =>
+  adminMutate<AdminAnnouncement>(`/admin/announcements/${encodeURIComponent(id)}`, "PUT", payload);
+
+export const deleteAdminAnnouncement = (id: string) =>
+  adminMutate<void>(`/admin/announcements/${encodeURIComponent(id)}`, "DELETE");

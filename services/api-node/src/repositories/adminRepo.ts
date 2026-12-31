@@ -5,8 +5,11 @@ import {
   AdminSelfUpdateInput,
   AdvisoryCreateInput,
   AdvisoryUpdateInput,
+  AnnouncementCreateInput,
+  AnnouncementUpdateInput,
   BlogCreateInput,
   BlogUpdateInput,
+  ContactMessageUpdateInput,
   DiseaseCreateInput,
   DiseaseUpdateInput,
   ScanReviewInput,
@@ -239,6 +242,42 @@ export interface AdminRepository {
     payload: BlogUpdateInput,
   ): Promise<unknown>;
   deleteBlog(accessToken: string, blogId: string, adminId: string): Promise<void>;
+  listContactMessages?(
+    accessToken: string,
+    filters: {
+      status?: string;
+      is_read?: boolean;
+      date_from?: string;
+      date_to?: string;
+      q?: string;
+      limit: number;
+      offset: number;
+    },
+  ): Promise<{ total: number; limit: number; offset: number; items: unknown[] }>;
+  getContactMessageDetail?(accessToken: string, messageId: string): Promise<unknown | null>;
+  updateContactMessage?(
+    accessToken: string,
+    messageId: string,
+    adminId: string,
+    payload: ContactMessageUpdateInput,
+  ): Promise<unknown>;
+  deleteContactMessage?(accessToken: string, messageId: string, adminId: string): Promise<void>;
+  listAnnouncements?(
+    accessToken: string,
+    filters: { language?: string; status?: string; q?: string; limit: number; offset: number },
+  ): Promise<{ total: number; limit: number; offset: number; items: unknown[] }>;
+  createAnnouncement?(
+    accessToken: string,
+    adminId: string,
+    payload: AnnouncementCreateInput,
+  ): Promise<unknown>;
+  updateAnnouncement?(
+    accessToken: string,
+    announcementId: string,
+    adminId: string,
+    payload: AnnouncementUpdateInput,
+  ): Promise<unknown>;
+  deleteAnnouncement?(accessToken: string, announcementId: string, adminId: string): Promise<void>;
 }
 
 function normalizeNullableText(val: string | null | undefined): string | null {
@@ -1976,5 +2015,179 @@ export class SupabaseAdminRepository implements AdminRepository {
       total_platform_expenses: Number(totalExpenses.toFixed(2)),
       currency,
     };
+  }
+
+  async listContactMessages(
+    accessToken: string,
+    filters: {
+      status?: string;
+      is_read?: boolean;
+      date_from?: string;
+      date_to?: string;
+      q?: string;
+      limit: number;
+      offset: number;
+    },
+  ): Promise<{ total: number; limit: number; offset: number; items: unknown[] }> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    let q = sb
+      .from("contact_messages")
+      .select(
+        "id, name, email, mobile_number, subject, message, category, language, status, is_read, admin_notes, email_notification_status, created_at, updated_at",
+        { count: "exact" },
+      );
+
+    if (filters.status) q = q.eq("status", filters.status);
+    if (filters.is_read !== undefined) q = q.eq("is_read", filters.is_read);
+    if (filters.date_from) q = q.gte("created_at", filters.date_from);
+    if (filters.date_to) q = q.lte("created_at", filters.date_to);
+    if (filters.q?.trim()) {
+      const term = `%${filters.q.trim()}%`;
+      q = q.or(`name.ilike.${term},email.ilike.${term},mobile_number.ilike.${term},subject.ilike.${term}`);
+    }
+
+    const { data, count, error } = await q
+      .order("created_at", { ascending: false })
+      .range(filters.offset, filters.offset + filters.limit - 1);
+    if (error) throwAdminDbError("contact_messages", "select", error);
+    return { total: count ?? 0, limit: filters.limit, offset: filters.offset, items: data ?? [] };
+  }
+
+  async getContactMessageDetail(accessToken: string, messageId: string): Promise<unknown | null> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const { data, error } = await sb
+      .from("contact_messages")
+      .select(
+        "id, name, email, mobile_number, subject, message, category, language, status, is_read, admin_notes, email_notification_status, created_at, updated_at",
+      )
+      .eq("id", messageId)
+      .maybeSingle();
+    if (error) throwAdminDbError("contact_messages", "select", error);
+    return data ?? null;
+  }
+
+  async updateContactMessage(
+    accessToken: string,
+    messageId: string,
+    adminId: string,
+    payload: ContactMessageUpdateInput,
+  ): Promise<unknown> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const existing = await this.getContactMessageDetail(accessToken, messageId);
+    if (!existing) throw new NotFoundError("Contact message");
+
+    const updates: Record<string, unknown> = {};
+    if (payload.status !== undefined) updates.status = payload.status;
+    if (payload.is_read !== undefined) updates.is_read = payload.is_read;
+    if (payload.admin_notes !== undefined) updates.admin_notes = normalizeNullableText(payload.admin_notes);
+
+    const { data, error } = await sb
+      .from("contact_messages")
+      .update(updates)
+      .eq("id", messageId)
+      .select(
+        "id, name, email, mobile_number, subject, message, category, language, status, is_read, admin_notes, email_notification_status, created_at, updated_at",
+      )
+      .single();
+    if (error) throwAdminDbError("contact_messages", "update", error);
+
+    await this.recordAudit(accessToken, adminId, "contact_message_updated", "contact_message", messageId, updates);
+    return data;
+  }
+
+  async deleteContactMessage(accessToken: string, messageId: string, adminId: string): Promise<void> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const existing = await this.getContactMessageDetail(accessToken, messageId);
+    if (!existing) throw new NotFoundError("Contact message");
+    const { error } = await sb.from("contact_messages").delete().eq("id", messageId);
+    if (error) throwAdminDbError("contact_messages", "delete", error);
+    await this.recordAudit(accessToken, adminId, "contact_message_deleted", "contact_message", messageId, {});
+  }
+
+  async listAnnouncements(
+    accessToken: string,
+    filters: { language?: string; status?: string; q?: string; limit: number; offset: number },
+  ): Promise<{ total: number; limit: number; offset: number; items: unknown[] }> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    let q = sb
+      .from("announcements")
+      .select(
+        "id, slug, title, short_description, full_description, category, featured_image, language, priority, status, cta_text, cta_url, start_date, end_date, published_at, created_at, updated_at",
+        { count: "exact" },
+      );
+    if (filters.language) q = q.eq("language", filters.language);
+    if (filters.status) q = q.eq("status", filters.status);
+    if (filters.q?.trim()) {
+      const term = `%${filters.q.trim()}%`;
+      q = q.or(`title.ilike.${term},short_description.ilike.${term},slug.ilike.${term}`);
+    }
+    const { data, count, error } = await q
+      .order("created_at", { ascending: false })
+      .range(filters.offset, filters.offset + filters.limit - 1);
+    if (error) throwAdminDbError("announcements", "select", error);
+    return { total: count ?? 0, limit: filters.limit, offset: filters.offset, items: data ?? [] };
+  }
+
+  async createAnnouncement(
+    accessToken: string,
+    adminId: string,
+    payload: AnnouncementCreateInput,
+  ): Promise<unknown> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const id = crypto.randomUUID();
+    const { data, error } = await sb
+      .from("announcements")
+      .insert({
+        id,
+        slug: payload.slug.trim().toLowerCase(),
+        title: payload.title.trim(),
+        short_description: payload.short_description.trim(),
+        full_description: payload.full_description.trim(),
+        category: payload.category,
+        featured_image: normalizeNullableText(payload.featured_image),
+        language: payload.language,
+        priority: payload.priority,
+        status: payload.status,
+        cta_text: normalizeNullableText(payload.cta_text),
+        cta_url: normalizeNullableText(payload.cta_url),
+        start_date: payload.start_date ?? null,
+        end_date: payload.end_date ?? null,
+        published_at: payload.status === "published" ? new Date().toISOString() : null,
+      })
+      .select("*")
+      .single();
+    if (error) throwAdminDbError("announcements", "insert", error);
+    await this.recordAudit(accessToken, adminId, "announcement_created", "announcement", id, { slug: payload.slug });
+    return data;
+  }
+
+  async updateAnnouncement(
+    accessToken: string,
+    announcementId: string,
+    adminId: string,
+    payload: AnnouncementUpdateInput,
+  ): Promise<unknown> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const updates: Record<string, unknown> = { ...payload };
+    if (payload.status === "published") {
+      updates.published_at = new Date().toISOString();
+    }
+    const { data, error } = await sb
+      .from("announcements")
+      .update(updates)
+      .eq("id", announcementId)
+      .select("*")
+      .maybeSingle();
+    if (error) throwAdminDbError("announcements", "update", error);
+    if (!data) throw new NotFoundError("Announcement");
+    await this.recordAudit(accessToken, adminId, "announcement_updated", "announcement", announcementId, {});
+    return data;
+  }
+
+  async deleteAnnouncement(accessToken: string, announcementId: string, adminId: string): Promise<void> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const { error } = await sb.from("announcements").delete().eq("id", announcementId);
+    if (error) throwAdminDbError("announcements", "delete", error);
+    await this.recordAudit(accessToken, adminId, "announcement_deleted", "announcement", announcementId, {});
   }
 }
