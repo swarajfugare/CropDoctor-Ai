@@ -54,7 +54,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   gap: 16px;
   min-height: 68px;
   flex-wrap: wrap;
-  padding: 10px 0;
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
 
 .brand {
