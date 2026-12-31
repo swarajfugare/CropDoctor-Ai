@@ -439,6 +439,39 @@ export function buildDemoDataset() {
         inference_meta: {
           is_demo: true,
           provenance: "seeded_demo_data",
+          structured_reports: {
+            [f.preferred_language]: {
+              language: f.preferred_language,
+              localized_title: cIdx === 0 ? `${c.crop_name} — ${matchingDisease.disease}` : `${c.crop_name} — Healthy Foliage`,
+              scientific_name: cIdx === 0 ? matchingDisease.scientific : null,
+              category: cIdx === 0 ? matchingDisease.category : "Healthy",
+              severity_level: cIdx === 0 ? matchingDisease.severity : "low",
+              severity_reason: cIdx === 0 ? matchingDisease.symptoms : "No disease spots observed on sampled leaf.",
+              affected_part: "Leaf",
+              summary: cIdx === 0 ? matchingDisease.symptoms : "Leaf appears healthy. Continue routine field monitoring.",
+              confidence_explanation: "Demonstration screening record for platform testing.",
+              requires_expert_confirmation: cIdx === 0,
+              problem_overview: matchingDisease.symptoms,
+              symptoms: [matchingDisease.symptoms],
+              possible_causes: [matchingDisease.category],
+              crop_impact: ["Monitor spread across adjacent plants."],
+              immediate_actions: [matchingDisease.prevention],
+              organic_treatments: ["Maintain field sanitation and balanced irrigation."],
+              chemical_guidance: {
+                applicable: false,
+                note: "Consult a local agronomist before any chemical application.",
+                safety_precautions: ["Always wear protective gear and follow official product labels."],
+                expert_consultation_advice: "Verify symptoms with your local Krishi Vigyan Kendra (KVK).",
+              },
+              next_action_plan: {
+                immediate: [matchingDisease.prevention],
+                next_3_days: ["Inspect neighboring plants in the same plot."],
+                next_7_days: ["Capture a follow-up leaf scan to compare progress."],
+                follow_up: "Re-scan after 7 days.",
+              },
+              safety_disclaimer: "Demonstration record only — consult an agricultural specialist for field decisions.",
+            },
+          },
         },
       });
 

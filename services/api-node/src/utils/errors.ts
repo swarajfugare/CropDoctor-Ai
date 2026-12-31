@@ -86,6 +86,12 @@ export function throwSupabaseDbError(
   error: { message: string; code?: string },
 ): never {
   const lower = error.message.toLowerCase();
+  if (error.code === "PGRST205") {
+    throw new ServiceUnavailableError(
+      "TABLE_NOT_PROVISIONED",
+      `Required table ${table} is not provisioned yet.`,
+    );
+  }
   if (lower.includes("fetch failed") || lower.includes("network")) {
     throw new ServiceUnavailableError(
       "SUPABASE_UNAVAILABLE",
