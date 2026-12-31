@@ -23,6 +23,66 @@ data class DiseaseAdvisory(
     val reviewedAt: String?,
 )
 
+data class ChemicalGuidance(
+    val applicable: Boolean = false,
+    val note: String = "",
+    val activeIngredient: String? = null,
+    val purpose: String? = null,
+    val applicationMethod: String? = null,
+    val safetyPrecautions: List<String> = emptyList(),
+    val expertConsultationAdvice: String = "",
+)
+
+data class NextActionPlan(
+    val immediate: List<String> = emptyList(),
+    val next3Days: List<String> = emptyList(),
+    val next7Days: List<String> = emptyList(),
+    val followUp: String = "",
+)
+
+data class DetailedScanReport(
+    val language: String = "en",
+    val localizedTitle: String = "",
+    val scientificName: String? = null,
+    val category: String = "",
+    val severityLevel: String = "unknown",
+    val severityReason: String = "",
+    val affectedPart: String = "",
+    val summary: String = "",
+    val confidenceExplanation: String = "",
+    val requiresExpertConfirmation: Boolean = true,
+    val problemOverview: String = "",
+    val symptoms: List<String> = emptyList(),
+    val earlySigns: List<String> = emptyList(),
+    val progressionSigns: List<String> = emptyList(),
+    val possibleCauses: List<String> = emptyList(),
+    val cropImpact: List<String> = emptyList(),
+    val immediateActions: List<String> = emptyList(),
+    val organicTreatments: List<String> = emptyList(),
+    val chemicalGuidance: ChemicalGuidance = ChemicalGuidance(),
+    val nextActionPlan: NextActionPlan = NextActionPlan(),
+    val safetyDisclaimer: String = "",
+)
+
+data class ScanChatMessage(
+    val id: String,
+    val role: String,
+    val message: String,
+    val language: String,
+    val createdAt: String,
+)
+
+data class ScanShareInfo(
+    val active: Boolean = false,
+    val expiresAt: String? = null,
+)
+
+data class ScanShareResult(
+    val scanId: String,
+    val shareUrl: String,
+    val expiresAt: String,
+)
+
 data class ScanReport(
     val id: String,
     val farmId: String,
@@ -41,4 +101,8 @@ data class ScanReport(
     val quality: ImageQuality?,
     val advisory: DiseaseAdvisory?,
     val createdAt: String,
+    val detailedReport: DetailedScanReport? = null,
+    val actionChecklist: Map<String, Boolean> = emptyMap(),
+    val chatHistory: List<ScanChatMessage> = emptyList(),
+    val shareInfo: ScanShareInfo = ScanShareInfo(),
 )

@@ -274,4 +274,27 @@
     <string name="scan_status_needs_review">कमी विश्वास / तपासणी</string>
     <string name="share_report">शेअर करा</string>
     <string name="scan_detail_title">स्कॅन अहवाल</string>
+    <string name="report_immediate_actions_title">तात्काळ करावयाची कामे</string>
+    <string name="report_disease_explanation_title">रोग व कारणांची माहिती</string>
+    <string name="report_treatment_title">उपचार व औषध मार्गदर्शन</string>
+    <string name="report_organic_title">सेंद्रिय व प्रतिबंधात्मक उपाय</string>
+    <string name="report_chemical_title">कृषी औषध व सुरक्षा सूचना</string>
+    <string name="report_action_plan_title">पुढील कृती आराखडा</string>
+    <string name="report_plan_immediate">तात्काळ (आज)</string>
+    <string name="report_plan_3_days">पुढील ३ दिवस</string>
+    <string name="report_plan_7_days">पुढील ७ दिवस</string>
+    <string name="report_plan_followup">पुढील तपासणी</string>
+    <string name="report_feedback_question">ही AI तपासणी उपयुक्त आहे का?</string>
+    <string name="report_ask_ai_title">या अहवालाबद्दल AI ला विचारा</string>
+    <string name="report_ask_ai_hint">कारणे, प्रतिबंध किंवा पुढील उपाय विचारा…</string>
+    <string name="report_ask_ai_send">पाठवा</string>
+    <string name="report_technical_details">तांत्रिक तपशील</string>
+    <string name="report_severity_label">तीव्रता</string>
+    <string name="report_affected_part_label">प्रभावित भाग</string>
+    <string name="report_causes_label">संभाव्य कारणे</string>
+    <string name="report_impact_label">पिकावरील संभाव्य परिणाम</string>
+    <string name="report_q_why">हा रोग का झाला?</string>
+    <string name="report_q_prevent">याचा प्रतिबंध कसा करावा?</string>
+    <string name="report_q_rescan">पुन्हा स्कॅन कधी करावा?</string>
+    <string name="report_revoke_share">शेअर लिंक रद्द करा</string>
 </resources>

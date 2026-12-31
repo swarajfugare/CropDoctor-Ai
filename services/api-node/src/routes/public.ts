@@ -9,6 +9,7 @@ import {
   uuidSchema,
 } from "../schemas/api.js";
 import { EmailService } from "../services/emailService.js";
+import { verifyShareToken } from "../services/shareTokenService.js";
 import { AppError, NotFoundError, ValidationError } from "../utils/errors.js";
 
 const diseaseQuerySchema = z.object({
@@ -92,6 +93,25 @@ export function registerPublicRoutes(
       if (!item) throw new NotFoundError("Blog post");
       reply.header("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
       return item;
+    },
+  );
+
+  app.get<{ Params: { token: string } }>(
+    "/api/v1/public/shared-reports/:token",
+    async (request, reply) => {
+      const payload = verifyShareToken(request.params.token, cfg.supabaseJwtSecret);
+      if (!payload) {
+        throw new NotFoundError("Shared report link is invalid or expired");
+      }
+      reply.header("Cache-Control", "public, max-age=300");
+      return {
+        scan_date: payload.scan_date,
+        crop_name: payload.crop_name,
+        confidence: payload.confidence,
+        is_low_confidence: payload.is_low_confidence,
+        expires_at: new Date(payload.exp * 1000).toISOString(),
+        report: payload.report,
+      };
     },
   );
 

@@ -287,4 +287,27 @@
     <string name="scan_status_needs_review">Low Confidence / Review</string>
     <string name="share_report">Share</string>
     <string name="scan_detail_title">Scan Report</string>
+    <string name="report_immediate_actions_title">Immediate Actions</string>
+    <string name="report_disease_explanation_title">Disease &amp; Cause Explanation</string>
+    <string name="report_treatment_title">Treatment &amp; Medicine Guidance</string>
+    <string name="report_organic_title">Organic &amp; Preventive Care</string>
+    <string name="report_chemical_title">Agricultural Medicine &amp; Safety</string>
+    <string name="report_action_plan_title">Your Next Action Plan</string>
+    <string name="report_plan_immediate">Immediate (Today)</string>
+    <string name="report_plan_3_days">Next 3 Days</string>
+    <string name="report_plan_7_days">Next 7 Days</string>
+    <string name="report_plan_followup">Follow-up Scan</string>
+    <string name="report_feedback_question">Is this AI diagnosis helpful?</string>
+    <string name="report_ask_ai_title">Ask AI About This Report</string>
+    <string name="report_ask_ai_hint">Ask about causes, prevention, or next steps…</string>
+    <string name="report_ask_ai_send">Send</string>
+    <string name="report_technical_details">Technical Details</string>
+    <string name="report_severity_label">Severity</string>
+    <string name="report_affected_part_label">Affected Part</string>
+    <string name="report_causes_label">Possible Causes</string>
+    <string name="report_impact_label">Potential Crop Impact</string>
+    <string name="report_q_why">Why did this happen?</string>
+    <string name="report_q_prevent">How can I prevent it?</string>
+    <string name="report_q_rescan">When should I scan again?</string>
+    <string name="report_revoke_share">Revoke Share Link</string>
 </resources>

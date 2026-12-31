@@ -101,6 +101,12 @@ export interface ScanRepository {
     feedbackType: string,
     comment: string | null,
   ): Promise<ScanFeedbackRecord>;
+  updateInferenceMeta?(
+    scanId: string,
+    ownerId: string,
+    accessToken: string,
+    inferenceMeta: Record<string, unknown>,
+  ): Promise<ScanReportRecord | null>;
   findPublishedKnowledge(
     predictedIssue: string,
     language: string,
@@ -207,6 +213,25 @@ export class SupabaseScanRepository implements ScanRepository {
       .single();
     if (error) throwSupabaseDbError("scan_reports", "query", error);
     return data as ScanFeedbackRecord;
+  }
+
+  async updateInferenceMeta(
+    scanId: string,
+    ownerId: string,
+    accessToken: string,
+    inferenceMeta: Record<string, unknown>,
+  ): Promise<ScanReportRecord | null> {
+    const sb = createUserSupabaseClient(this.cfg, accessToken);
+    const { data, error } = await sb
+      .from("scan_reports")
+      .update({ inference_meta: inferenceMeta })
+      .eq("id", scanId)
+      .eq("owner_id", ownerId)
+      .is("deleted_at", null)
+      .select(SCAN_COLS)
+      .maybeSingle();
+    if (error) throwSupabaseDbError("scan_reports", "update", error);
+    return (data as ScanReportRecord | null) ?? null;
   }
 
   async findPublishedKnowledge(

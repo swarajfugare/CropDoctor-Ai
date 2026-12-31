@@ -96,6 +96,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   const weatherService = deps.weatherService ?? new OpenMeteoWeatherService(cfg.openMeteoBaseUrl);
 
   const app = Fastify({
+    routerOptions: { maxParamLength: 4096 },
     logger: {
       level: cfg.logLevel,
       redact: [

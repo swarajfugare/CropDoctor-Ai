@@ -274,4 +274,27 @@
     <string name="scan_status_needs_review">कम विश्वास / समीक्षा</string>
     <string name="share_report">साझा करें</string>
     <string name="scan_detail_title">स्कैन रिपोर्ट</string>
+    <string name="report_immediate_actions_title">तुरंत करने योग्य कार्य</string>
+    <string name="report_disease_explanation_title">रोग और कारण की जानकारी</string>
+    <string name="report_treatment_title">उपचार और दवा मार्गदर्शन</string>
+    <string name="report_organic_title">जैविक और निवारक देखभाल</string>
+    <string name="report_chemical_title">कृषि दवा और सुरक्षा सावधानियाँ</string>
+    <string name="report_action_plan_title">आपकी अगली कार्य योजना</string>
+    <string name="report_plan_immediate">तुरंत (आज)</string>
+    <string name="report_plan_3_days">अगले 3 दिन</string>
+    <string name="report_plan_7_days">अगले 7 दिन</string>
+    <string name="report_plan_followup">फ़ॉलो-अप स्कैन</string>
+    <string name="report_feedback_question">क्या यह AI जांच उपयोगी है?</string>
+    <string name="report_ask_ai_title">इस रिपोर्ट के बारे में AI से पूछें</string>
+    <string name="report_ask_ai_hint">कारण, रोकथाम या अगले कदम पूछें…</string>
+    <string name="report_ask_ai_send">भेजें</string>
+    <string name="report_technical_details">तकनीकी विवरण</string>
+    <string name="report_severity_label">गंभीरता</string>
+    <string name="report_affected_part_label">प्रभावित भाग</string>
+    <string name="report_causes_label">संभावित कारण</string>
+    <string name="report_impact_label">फसल पर संभावित प्रभाव</string>
+    <string name="report_q_why">यह समस्या क्यों हुई?</string>
+    <string name="report_q_prevent">इसे कैसे रोकें?</string>
+    <string name="report_q_rescan">दोबारा स्कैन कब करें?</string>
+    <string name="report_revoke_share">शेयर लिंक रद्द करें</string>
 </resources>

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { NodeApiConfig } from "../config/env.js";
 import { AuthenticatedUser } from "../middleware/auth.js";
 import { CropRepository } from "../repositories/cropRepo.js";
@@ -17,7 +18,13 @@ import {
   scanFeedbackCreateSchema,
   uuidSchema,
 } from "../schemas/api.js";
-import { GeminiCropAdapter } from "../services/geminiAdapter.js";
+import {
+  buildSafeFallbackReport,
+  DetailedReportContent,
+  GeminiCropAdapter,
+  ScanChatMessage,
+} from "../services/geminiAdapter.js";
+import { createShareToken } from "../services/shareTokenService.js";
 import { StorageService } from "../services/storageService.js";
 import {
   BadRequestError,
@@ -94,6 +101,41 @@ export async function formatScanResponse(params: {
     ? await storageService.createSignedUrl(scan.image_path)
     : null;
 
+  const lang = normalizeLanguage(language);
+  const structuredMap = (meta.structured_reports ?? {}) as Record<string, DetailedReportContent>;
+  const detailedReport =
+    structuredMap[lang] ??
+    buildSafeFallbackReport({
+      predictedIssue: scan.predicted_issue,
+      cropName,
+      confidence:
+        typeof scan.confidence === "number"
+          ? scan.confidence
+          : scan.confidence !== null
+            ? Number(scan.confidence)
+            : null,
+      isLowConfidence: scan.is_low_confidence,
+      language: lang,
+      knowledgeSymptoms: disease?.symptoms ?? null,
+      knowledgePrevention: disease?.prevention ?? null,
+      knowledgeAdvisory: advisory?.content ?? disease?.advisory ?? null,
+      knowledgeSafetyNote: advisory?.safety_note ?? null,
+    });
+
+  const actionChecklist =
+    meta.action_checklist && typeof meta.action_checklist === "object" && !Array.isArray(meta.action_checklist)
+      ? (meta.action_checklist as Record<string, boolean>)
+      : {};
+
+  const chatHistory = Array.isArray(meta.chat_history)
+    ? (meta.chat_history as ScanChatMessage[])
+    : [];
+
+  const shareState =
+    meta.share_state && typeof meta.share_state === "object"
+      ? (meta.share_state as { active?: boolean; expires_at?: string | null })
+      : null;
+
   return {
     id: scan.id,
     owner_id: scan.owner_id,
@@ -116,6 +158,13 @@ export async function formatScanResponse(params: {
     image_path: scan.image_path,
     quality: meta.quality ?? null,
     top_predictions: Array.isArray(meta.top_predictions) ? meta.top_predictions : [],
+    detailed_report: detailedReport,
+    action_checklist: actionChecklist,
+    chat_history: chatHistory,
+    share_info: {
+      active: Boolean(shareState?.active),
+      expires_at: shareState?.expires_at ?? null,
+    },
     advisory: disease
       ? {
           disease_id: disease.id,
@@ -285,6 +334,18 @@ export function registerScanRoutes(
       advisory = knowledge.advisory;
     }
 
+    const detailedReport = await geminiAdapter.generateDetailedReport({
+      predictedIssue: result.predicted_issue,
+      cropName,
+      confidence: result.confidence,
+      isLowConfidence: result.is_low_confidence,
+      language: fields.language,
+      knowledgeSymptoms: disease?.symptoms ?? null,
+      knowledgePrevention: disease?.prevention ?? null,
+      knowledgeAdvisory: advisory?.content ?? disease?.advisory ?? null,
+      knowledgeSafetyNote: advisory?.safety_note ?? null,
+    });
+
     const cleanupOrphanedImage = async () => {
       if (!uploaded || !objectPath.startsWith(`${user.userId}/`)) return;
       try {
@@ -322,6 +383,11 @@ export function registerScanRoutes(
           quality: null,
           top_predictions: [],
           storage_uploaded: uploaded,
+          structured_reports: {
+            [fields.language]: detailedReport,
+          },
+          action_checklist: {},
+          chat_history: [],
         },
       });
     } catch (err) {
@@ -404,16 +470,263 @@ export function registerScanRoutes(
       const user = await authenticate(request.headers.authorization);
       const idOk = uuidSchema.safeParse(request.params.scan_id);
       if (!idOk.success) throw new ValidationError("Invalid scan_id UUID");
-      const scan = await scanRepo.getByIdAndOwner(idOk.data, user.userId, user.accessToken);
+      let scan = await scanRepo.getByIdAndOwner(idOk.data, user.userId, user.accessToken);
       if (!scan) throw new NotFoundError("Scan report");
+
+      const lang = normalizeLanguage(request.query.language);
+      const meta = (scan.inference_meta ?? {}) as Record<string, unknown>;
+      const structuredMap = (meta.structured_reports ?? {}) as Record<string, DetailedReportContent>;
+
+      if (!structuredMap[lang]) {
+        let cropName: string | null = null;
+        if (scan.crop_id) {
+          const crop = await cropRepo.getByIdAndOwner(scan.crop_id, scan.owner_id, user.accessToken);
+          cropName = crop?.crop_name ?? null;
+        }
+        const knowledge = !scan.is_low_confidence
+          ? await scanRepo.findPublishedKnowledge(scan.predicted_issue, lang, user.accessToken)
+          : { disease: null, advisory: null };
+        const localized = await geminiAdapter.generateDetailedReport({
+          predictedIssue: scan.predicted_issue,
+          cropName,
+          confidence: typeof scan.confidence === "number" ? scan.confidence : scan.confidence ? Number(scan.confidence) : null,
+          isLowConfidence: scan.is_low_confidence,
+          language: lang,
+          knowledgeSymptoms: knowledge.disease?.symptoms ?? null,
+          knowledgePrevention: knowledge.disease?.prevention ?? null,
+          knowledgeAdvisory: knowledge.advisory?.content ?? knowledge.disease?.advisory ?? null,
+          knowledgeSafetyNote: knowledge.advisory?.safety_note ?? null,
+        });
+        const nextMeta = {
+          ...meta,
+          structured_reports: {
+            ...structuredMap,
+            [lang]: localized,
+          },
+        };
+        if (scanRepo.updateInferenceMeta) {
+          const updated = await scanRepo.updateInferenceMeta(scan.id, user.userId, user.accessToken, nextMeta);
+          if (updated) scan = updated;
+        } else {
+          scan = { ...scan, inference_meta: nextMeta };
+        }
+      }
+
       return formatScanResponse({
         scan,
-        language: normalizeLanguage(request.query.language),
+        language: lang,
         accessToken: user.accessToken,
         scanRepo,
         cropRepo,
         storageService,
       });
+    },
+  );
+
+  const checklistSchema = z.object({
+    item_id: z.string().min(1).max(120),
+    completed: z.boolean(),
+  });
+
+  app.patch<{ Params: { scan_id: string } }>(
+    "/api/v1/scans/:scan_id/checklist",
+    async (request) => {
+      const user = await authenticate(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.scan_id);
+      if (!idOk.success) throw new ValidationError("Invalid scan_id UUID");
+      const parsed = checklistSchema.safeParse(request.body);
+      if (!parsed.success) throw new ValidationError("Invalid checklist payload", parsed.error.flatten());
+
+      const scan = await scanRepo.getByIdAndOwner(idOk.data, user.userId, user.accessToken);
+      if (!scan) throw new NotFoundError("Scan report");
+
+      const meta = (scan.inference_meta ?? {}) as Record<string, unknown>;
+      const currentChecklist =
+        meta.action_checklist && typeof meta.action_checklist === "object"
+          ? ({ ...(meta.action_checklist as Record<string, boolean>) })
+          : {};
+      currentChecklist[parsed.data.item_id] = parsed.data.completed;
+      const nextMeta = { ...meta, action_checklist: currentChecklist };
+      if (scanRepo.updateInferenceMeta) {
+        await scanRepo.updateInferenceMeta(scan.id, user.userId, user.accessToken, nextMeta);
+      }
+      return { scan_id: scan.id, action_checklist: currentChecklist };
+    },
+  );
+
+  app.get<{ Params: { scan_id: string } }>(
+    "/api/v1/scans/:scan_id/chat",
+    async (request) => {
+      const user = await authenticate(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.scan_id);
+      if (!idOk.success) throw new ValidationError("Invalid scan_id UUID");
+      const scan = await scanRepo.getByIdAndOwner(idOk.data, user.userId, user.accessToken);
+      if (!scan) throw new NotFoundError("Scan report");
+      const meta = (scan.inference_meta ?? {}) as Record<string, unknown>;
+      const chatHistory = Array.isArray(meta.chat_history) ? (meta.chat_history as ScanChatMessage[]) : [];
+      return { scan_id: scan.id, messages: chatHistory };
+    },
+  );
+
+  const chatPostSchema = z.object({
+    message: z.string().trim().min(1).max(1000),
+    language: z.enum(["en", "hi", "mr"]).optional(),
+  });
+
+  app.post<{ Params: { scan_id: string } }>(
+    "/api/v1/scans/:scan_id/chat",
+    async (request) => {
+      const user = await authenticate(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.scan_id);
+      if (!idOk.success) throw new ValidationError("Invalid scan_id UUID");
+      const parsed = chatPostSchema.safeParse(request.body);
+      if (!parsed.success) throw new ValidationError("Invalid chat message", parsed.error.flatten());
+
+      const scan = await scanRepo.getByIdAndOwner(idOk.data, user.userId, user.accessToken);
+      if (!scan) throw new NotFoundError("Scan report");
+
+      const lang = normalizeLanguage(parsed.data.language);
+      const meta = (scan.inference_meta ?? {}) as Record<string, unknown>;
+      const structuredMap = (meta.structured_reports ?? {}) as Record<string, DetailedReportContent>;
+      const reportContext = structuredMap[lang] ?? buildSafeFallbackReport({
+        predictedIssue: scan.predicted_issue,
+        cropName: null,
+        confidence: typeof scan.confidence === "number" ? scan.confidence : null,
+        isLowConfidence: scan.is_low_confidence,
+        language: lang,
+      });
+
+      let cropName: string | null = null;
+      if (scan.crop_id) {
+        const crop = await cropRepo.getByIdAndOwner(scan.crop_id, scan.owner_id, user.accessToken);
+        cropName = crop?.crop_name ?? null;
+      }
+
+      const existingHistory = Array.isArray(meta.chat_history) ? ([...(meta.chat_history as ScanChatMessage[])]) : [];
+      const replyText = await geminiAdapter.answerReportQuestion({
+        question: parsed.data.message,
+        language: lang,
+        predictedIssue: scan.predicted_issue,
+        cropName,
+        confidence: typeof scan.confidence === "number" ? scan.confidence : null,
+        isLowConfidence: scan.is_low_confidence,
+        reportSummary: reportContext.summary,
+        chatHistory: existingHistory,
+      });
+
+      const nowIso = new Date().toISOString();
+      const userMsg: ScanChatMessage = {
+        id: crypto.randomUUID(),
+        role: "user",
+        message: parsed.data.message,
+        language: lang,
+        created_at: nowIso,
+      };
+      const assistantMsg: ScanChatMessage = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        message: replyText,
+        language: lang,
+        created_at: new Date().toISOString(),
+      };
+      const updatedHistory = [...existingHistory, userMsg, assistantMsg].slice(-40);
+      const nextMeta = { ...meta, chat_history: updatedHistory };
+      if (scanRepo.updateInferenceMeta) {
+        await scanRepo.updateInferenceMeta(scan.id, user.userId, user.accessToken, nextMeta);
+      }
+      return { scan_id: scan.id, reply: assistantMsg, messages: updatedHistory };
+    },
+  );
+
+  const shareCreateSchema = z.object({
+    language: z.enum(["en", "hi", "mr"]).optional(),
+  });
+
+  app.post<{ Params: { scan_id: string } }>(
+    "/api/v1/scans/:scan_id/share",
+    async (request) => {
+      const user = await authenticate(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.scan_id);
+      if (!idOk.success) throw new ValidationError("Invalid scan_id UUID");
+      const parsed = shareCreateSchema.safeParse(request.body ?? {});
+      if (!parsed.success) throw new ValidationError("Invalid share request");
+
+      const scan = await scanRepo.getByIdAndOwner(idOk.data, user.userId, user.accessToken);
+      if (!scan) throw new NotFoundError("Scan report");
+
+      const lang = normalizeLanguage(parsed.data.language);
+      let cropName: string | null = null;
+      if (scan.crop_id) {
+        const crop = await cropRepo.getByIdAndOwner(scan.crop_id, scan.owner_id, user.accessToken);
+        cropName = crop?.crop_name ?? null;
+      }
+      const meta = (scan.inference_meta ?? {}) as Record<string, unknown>;
+      const structuredMap = (meta.structured_reports ?? {}) as Record<string, DetailedReportContent>;
+      const report = structuredMap[lang] ?? buildSafeFallbackReport({
+        predictedIssue: scan.predicted_issue,
+        cropName,
+        confidence: typeof scan.confidence === "number" ? scan.confidence : null,
+        isLowConfidence: scan.is_low_confidence,
+        language: lang,
+      });
+
+      const jti = crypto.randomUUID();
+      const { token, expiresAt } = createShareToken(
+        {
+          jti,
+          scan_date: scan.created_at,
+          crop_name: cropName,
+          confidence: typeof scan.confidence === "number" ? scan.confidence : null,
+          is_low_confidence: scan.is_low_confidence,
+          report,
+        },
+        cfg.supabaseJwtSecret,
+        30,
+      );
+
+      const nextMeta = {
+        ...meta,
+        share_state: {
+          jti,
+          active: true,
+          expires_at: expiresAt,
+          created_at: new Date().toISOString(),
+        },
+      };
+      if (scanRepo.updateInferenceMeta) {
+        await scanRepo.updateInferenceMeta(scan.id, user.userId, user.accessToken, nextMeta);
+      }
+
+      return {
+        scan_id: scan.id,
+        share_url: `https://farmer.refixer.in/report/share/${token}`,
+        token,
+        expires_at: expiresAt,
+      };
+    },
+  );
+
+  app.delete<{ Params: { scan_id: string } }>(
+    "/api/v1/scans/:scan_id/share",
+    async (request) => {
+      const user = await authenticate(request.headers.authorization);
+      const idOk = uuidSchema.safeParse(request.params.scan_id);
+      if (!idOk.success) throw new ValidationError("Invalid scan_id UUID");
+      const scan = await scanRepo.getByIdAndOwner(idOk.data, user.userId, user.accessToken);
+      if (!scan) throw new NotFoundError("Scan report");
+
+      const meta = (scan.inference_meta ?? {}) as Record<string, unknown>;
+      const nextMeta = {
+        ...meta,
+        share_state: {
+          active: false,
+          revoked_at: new Date().toISOString(),
+        },
+      };
+      if (scanRepo.updateInferenceMeta) {
+        await scanRepo.updateInferenceMeta(scan.id, user.userId, user.accessToken, nextMeta);
+      }
+      return { scan_id: scan.id, active: false };
     },
   );
 

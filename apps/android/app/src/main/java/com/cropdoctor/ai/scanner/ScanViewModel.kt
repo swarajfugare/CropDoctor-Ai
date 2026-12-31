@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.cropdoctor.ai.core.network.ApiResult
 import com.cropdoctor.ai.data.repository.ScanRepository
 import com.cropdoctor.ai.domain.model.ScanReport
+import com.cropdoctor.ai.domain.model.ScanShareInfo
+import com.cropdoctor.ai.domain.model.ScanShareResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,12 +17,16 @@ import kotlinx.coroutines.launch
 data class ScanUiState(
     val isAnalyzing: Boolean = false,
     val isLoadingHistory: Boolean = false,
+    val isLoadingReportDetail: Boolean = false,
+    val isSendingChat: Boolean = false,
+    val isSharing: Boolean = false,
     val selectedImageUri: Uri? = null,
     val latestResult: ScanReport? = null,
     val scans: List<ScanReport> = emptyList(),
     val selectedScan: ScanReport? = null,
     val selectedFarmFilter: String? = null,
     val feedbackSubmittedForScanIds: Set<String> = emptySet(),
+    val latestShareResult: ScanShareResult? = null,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
 )
@@ -107,7 +113,124 @@ class ScanViewModel(
     }
 
     fun selectScan(scan: ScanReport) {
-        _uiState.update { it.copy(selectedScan = scan, infoMessage = null, errorMessage = null) }
+        _uiState.update { it.copy(selectedScan = scan, latestShareResult = null, infoMessage = null, errorMessage = null) }
+    }
+
+    fun ensureScanLocalized(scanId: String, language: String) {
+        val current = _uiState.value.selectedScan
+        if (current?.id == scanId && current.detailedReport?.language == language) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingReportDetail = true) }
+            when (val res = scanRepository.getScan(scanId, language)) {
+                is ApiResult.Success -> _uiState.update { state ->
+                    state.copy(
+                        isLoadingReportDetail = false,
+                        selectedScan = res.data,
+                        scans = state.scans.map { if (it.id == res.data.id) res.data else it },
+                    )
+                }
+                is ApiResult.Error -> {
+                    if (res.isUnauthorized) onUnauthorized()
+                    else _uiState.update { it.copy(isLoadingReportDetail = false, errorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun toggleActionChecklist(scanId: String, itemId: String, completed: Boolean) {
+        // Optimistic UI update
+        _uiState.update { state ->
+            val target = state.selectedScan ?: return@update state
+            if (target.id != scanId) return@update state
+            val updatedMap = target.actionChecklist.toMutableMap().apply { put(itemId, completed) }
+            state.copy(selectedScan = target.copy(actionChecklist = updatedMap))
+        }
+        viewModelScope.launch {
+            when (val res = scanRepository.toggleChecklistItem(scanId, itemId, completed)) {
+                is ApiResult.Success -> _uiState.update { state ->
+                    val target = state.selectedScan
+                    if (target?.id == scanId) {
+                        val updated = target.copy(actionChecklist = res.data)
+                        state.copy(
+                            selectedScan = updated,
+                            scans = state.scans.map { if (it.id == scanId) updated else it },
+                        )
+                    } else state
+                }
+                is ApiResult.Error -> {
+                    if (res.isUnauthorized) onUnauthorized()
+                }
+            }
+        }
+    }
+
+    fun sendChatMessage(scanId: String, message: String, language: String) {
+        val trimmed = message.trim()
+        if (trimmed.isEmpty() || _uiState.value.isSendingChat) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSendingChat = true, errorMessage = null) }
+            when (val res = scanRepository.sendReportChatMessage(scanId, trimmed, language)) {
+                is ApiResult.Success -> _uiState.update { state ->
+                    val target = state.selectedScan
+                    val updated = target?.takeIf { it.id == scanId }?.copy(chatHistory = res.data)
+                    state.copy(
+                        isSendingChat = false,
+                        selectedScan = updated ?: target,
+                        scans = if (updated != null) state.scans.map { if (it.id == scanId) updated else it } else state.scans,
+                    )
+                }
+                is ApiResult.Error -> {
+                    if (res.isUnauthorized) onUnauthorized()
+                    else _uiState.update { it.copy(isSendingChat = false, errorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun generateShareLink(scanId: String, language: String, onReady: (ScanShareResult?) -> Unit) {
+        if (_uiState.value.isSharing) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSharing = true, errorMessage = null) }
+            when (val res = scanRepository.createShareLink(scanId, language)) {
+                is ApiResult.Success -> {
+                    _uiState.update { state ->
+                        val target = state.selectedScan?.takeIf { it.id == scanId }
+                            ?.copy(shareInfo = ScanShareInfo(active = true, expiresAt = res.data.expiresAt))
+                        state.copy(
+                            isSharing = false,
+                            latestShareResult = res.data,
+                            selectedScan = target ?: state.selectedScan,
+                        )
+                    }
+                    onReady(res.data)
+                }
+                is ApiResult.Error -> {
+                    if (res.isUnauthorized) onUnauthorized()
+                    else _uiState.update { it.copy(isSharing = false, errorMessage = res.message) }
+                    onReady(null)
+                }
+            }
+        }
+    }
+
+    fun revokeShareLink(scanId: String) {
+        viewModelScope.launch {
+            when (val res = scanRepository.revokeShareLink(scanId)) {
+                is ApiResult.Success -> _uiState.update { state ->
+                    val target = state.selectedScan?.takeIf { it.id == scanId }
+                        ?.copy(shareInfo = ScanShareInfo(active = false, expiresAt = null))
+                    state.copy(
+                        latestShareResult = null,
+                        selectedScan = target ?: state.selectedScan,
+                        infoMessage = "Share link revoked.",
+                    )
+                }
+                is ApiResult.Error -> {
+                    if (res.isUnauthorized) onUnauthorized()
+                    else _uiState.update { it.copy(errorMessage = res.message) }
+                }
+            }
+        }
     }
 
     fun submitFeedback(scanId: String, feedbackType: String) {

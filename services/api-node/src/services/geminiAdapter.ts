@@ -13,6 +13,51 @@ export interface GeminiScreeningResult {
   abstain_reason: string | null;
 }
 
+export interface DetailedReportContent {
+  language: "en" | "hi" | "mr";
+  localized_title: string;
+  scientific_name: string | null;
+  category: string;
+  severity_level: "low" | "moderate" | "high" | "critical" | "unknown";
+  severity_reason: string;
+  affected_part: string;
+  summary: string;
+  confidence_explanation: string;
+  requires_expert_confirmation: boolean;
+  problem_overview: string;
+  symptoms: string[];
+  early_signs: string[];
+  progression_signs: string[];
+  possible_causes: string[];
+  crop_impact: string[];
+  immediate_actions: string[];
+  organic_treatments: string[];
+  chemical_guidance: {
+    applicable: boolean;
+    note: string;
+    active_ingredient: string | null;
+    purpose: string | null;
+    application_method: string | null;
+    safety_precautions: string[];
+    expert_consultation_advice: string;
+  };
+  next_action_plan: {
+    immediate: string[];
+    next_3_days: string[];
+    next_7_days: string[];
+    follow_up: string;
+  };
+  safety_disclaimer: string;
+}
+
+export interface ScanChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  message: string;
+  language: "en" | "hi" | "mr";
+  created_at: string;
+}
+
 export interface GeminiDiagnosticResult {
   configured: boolean;
   model: string;
@@ -99,6 +144,16 @@ export interface GeminiVisionClient {
     prompt: string;
     timeoutMs: number;
   }): Promise<string>;
+  generateTextJson?(params: {
+    model: string;
+    prompt: string;
+    timeoutMs: number;
+  }): Promise<string>;
+  generateChatText?(params: {
+    model: string;
+    prompt: string;
+    timeoutMs: number;
+  }): Promise<string>;
   probeHealth?(params: { model: string; timeoutMs: number }): Promise<void>;
 }
 
@@ -150,6 +205,47 @@ export class DefaultGeminiVisionClient implements GeminiVisionClient {
             required: ["is_plant_leaf", "image_quality_ok", "predicted_issue", "confidence"],
           },
         },
+      });
+      return response.text ?? "";
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async generateTextJson(params: {
+    model: string;
+    prompt: string;
+    timeoutMs: number;
+  }): Promise<string> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+    try {
+      const response = await this.ai.models.generateContent({
+        model: params.model,
+        contents: params.prompt,
+        config: {
+          abortSignal: controller.signal,
+          responseMimeType: "application/json",
+        },
+      });
+      return response.text ?? "";
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async generateChatText(params: {
+    model: string;
+    prompt: string;
+    timeoutMs: number;
+  }): Promise<string> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+    try {
+      const response = await this.ai.models.generateContent({
+        model: params.model,
+        contents: params.prompt,
+        config: { abortSignal: controller.signal },
       });
       return response.text ?? "";
     } finally {
@@ -344,4 +440,326 @@ export class GeminiCropAdapter {
         : null,
     };
   }
+
+  async generateDetailedReport(params: {
+    predictedIssue: string;
+    cropName: string | null;
+    confidence: number | null;
+    isLowConfidence: boolean;
+    language: "en" | "hi" | "mr";
+    knowledgeSymptoms?: string | null;
+    knowledgePrevention?: string | null;
+    knowledgeAdvisory?: string | null;
+    knowledgeSafetyNote?: string | null;
+  }): Promise<DetailedReportContent> {
+    const fallback = buildSafeFallbackReport(params);
+    if (!this.client?.generateTextJson) {
+      return fallback;
+    }
+
+    const langName = params.language === "mr" ? "Marathi" : params.language === "hi" ? "Hindi" : "English";
+    const prompt = [
+      `You are CropDoctor AI, an agricultural extension assistant helping Indian farmers.`,
+      `Write EVERY text field in ${langName} (${params.language}). Keep scientific names in Latin where helpful.`,
+      `Scan context: crop=${params.cropName ?? "Unknown"}, predicted_issue=${params.predictedIssue}, confidence=${params.confidence ?? "unknown"}, is_low_confidence=${params.isLowConfidence}.`,
+      params.knowledgeSymptoms ? `Verified symptoms: ${params.knowledgeSymptoms}.` : "",
+      params.knowledgePrevention ? `Verified prevention: ${params.knowledgePrevention}.` : "",
+      params.knowledgeAdvisory ? `Verified advisory: ${params.knowledgeAdvisory}.` : "",
+      `SAFETY RULES: Never invent pesticide brand names, chemical dosages, dilution ratios, or spray intervals. If is_low_confidence is true or treatment is uncertain, set chemical_guidance.applicable=false and advise consulting KVK / local agricultural officer. Never confuse AI confidence with disease severity.`,
+      `Return valid JSON matching keys: localized_title, scientific_name, category, severity_level (low|moderate|high|critical|unknown), severity_reason, affected_part, summary, confidence_explanation, requires_expert_confirmation (boolean), problem_overview, symptoms (string[]), early_signs (string[]), progression_signs (string[]), possible_causes (string[]), crop_impact (string[]), immediate_actions (string[]), organic_treatments (string[]), chemical_guidance { applicable, note, active_ingredient, purpose, application_method, safety_precautions, expert_consultation_advice }, next_action_plan { immediate (string[]), next_3_days (string[]), next_7_days (string[]), follow_up }, safety_disclaimer.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    try {
+      const raw = await this.client.generateTextJson({
+        model: this.cfg.geminiModel,
+        prompt,
+        timeoutMs: this.cfg.geminiTimeoutMs,
+      });
+      const parsed = JSON.parse(raw) as Partial<DetailedReportContent>;
+      if (!parsed || typeof parsed !== "object" || !parsed.localized_title || !parsed.summary) {
+        return fallback;
+      }
+      return {
+        ...fallback,
+        ...parsed,
+        language: params.language,
+        symptoms: Array.isArray(parsed.symptoms) && parsed.symptoms.length ? parsed.symptoms : fallback.symptoms,
+        early_signs: Array.isArray(parsed.early_signs) ? parsed.early_signs : fallback.early_signs,
+        progression_signs: Array.isArray(parsed.progression_signs) ? parsed.progression_signs : fallback.progression_signs,
+        possible_causes: Array.isArray(parsed.possible_causes) && parsed.possible_causes.length ? parsed.possible_causes : fallback.possible_causes,
+        crop_impact: Array.isArray(parsed.crop_impact) ? parsed.crop_impact : fallback.crop_impact,
+        immediate_actions: Array.isArray(parsed.immediate_actions) && parsed.immediate_actions.length ? parsed.immediate_actions : fallback.immediate_actions,
+        organic_treatments: Array.isArray(parsed.organic_treatments) ? parsed.organic_treatments : fallback.organic_treatments,
+        chemical_guidance: parsed.chemical_guidance
+          ? {
+              ...fallback.chemical_guidance,
+              ...parsed.chemical_guidance,
+              safety_precautions: Array.isArray(parsed.chemical_guidance.safety_precautions) && parsed.chemical_guidance.safety_precautions.length
+                ? parsed.chemical_guidance.safety_precautions
+                : fallback.chemical_guidance.safety_precautions,
+            }
+          : fallback.chemical_guidance,
+        next_action_plan: parsed.next_action_plan
+          ? {
+              ...fallback.next_action_plan,
+              ...parsed.next_action_plan,
+              immediate: Array.isArray(parsed.next_action_plan.immediate) ? parsed.next_action_plan.immediate : fallback.next_action_plan.immediate,
+              next_3_days: Array.isArray(parsed.next_action_plan.next_3_days) ? parsed.next_action_plan.next_3_days : fallback.next_action_plan.next_3_days,
+              next_7_days: Array.isArray(parsed.next_action_plan.next_7_days) ? parsed.next_action_plan.next_7_days : fallback.next_action_plan.next_7_days,
+            }
+          : fallback.next_action_plan,
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  async answerReportQuestion(params: {
+    question: string;
+    language: "en" | "hi" | "mr";
+    predictedIssue: string;
+    cropName: string | null;
+    confidence: number | null;
+    isLowConfidence: boolean;
+    reportSummary: string;
+    chatHistory: ScanChatMessage[];
+  }): Promise<string> {
+    const langName = params.language === "mr" ? "Marathi" : params.language === "hi" ? "Hindi" : "English";
+    const fallbackReply =
+      params.language === "mr"
+        ? "कृपया जवळच्या कृषी विज्ञान केंद्र (KVK) किंवा कृषी अधिकाऱ्यांचा सल्ला घ्या. सध्या AI चॅट तात्पुरती उपलब्ध नाही."
+        : params.language === "hi"
+          ? "कृपया नजदीकी कृषि विज्ञान केंद्र (KVK) या कृषि अधिकारी से सलाह लें। AI चैट अस्थायी रूप से उपलब्ध नहीं है।"
+          : "AI chat is temporarily unavailable. Please consult your local KVK or agricultural officer for guidance.";
+
+    if (!this.client?.generateChatText) {
+      return fallbackReply;
+    }
+
+    const historyText = params.chatHistory
+      .slice(-8)
+      .map((m) => `${m.role === "user" ? "Farmer" : "Assistant"}: ${m.message}`)
+      .join("\n");
+
+    const prompt = [
+      `You are CropDoctor AI, a helpful agricultural assistant for Indian farmers.`,
+      `Reply strictly in ${langName} (${params.language}) using simple, clear farmer-friendly language.`,
+      `Report context: Crop=${params.cropName ?? "Unknown"}, Issue=${params.predictedIssue}, Confidence=${params.confidence ?? "unknown"}, LowConfidence=${params.isLowConfidence}, Summary=${params.reportSummary}.`,
+      `RULES: Do not blindly assume the AI screening is confirmed. If low confidence, explain uncertainty. Never invent pesticide dosages, brand names, or mixing instructions. Recommend consulting KVK / local agricultural officer when uncertain. Ask about crop stage/variety if needed.`,
+      historyText ? `Recent conversation:\n${historyText}` : "",
+      `Farmer question: ${params.question}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    try {
+      const reply = await this.client.generateChatText({
+        model: this.cfg.geminiModel,
+        prompt,
+        timeoutMs: this.cfg.geminiTimeoutMs,
+      });
+      return reply.trim() || fallbackReply;
+    } catch {
+      return fallbackReply;
+    }
+  }
+}
+
+export function buildSafeFallbackReport(params: {
+  predictedIssue: string;
+  cropName: string | null;
+  confidence: number | null;
+  isLowConfidence: boolean;
+  language: "en" | "hi" | "mr";
+  knowledgeSymptoms?: string | null;
+  knowledgePrevention?: string | null;
+  knowledgeAdvisory?: string | null;
+  knowledgeSafetyNote?: string | null;
+}): DetailedReportContent {
+  const issueLabel = params.predictedIssue.replace(/_/g, " ");
+  const isHealthy = issueLabel.toLowerCase().includes("healthy");
+  const isUncertain = params.isLowConfidence || issueLabel.toLowerCase().includes("unable to identify");
+
+  if (params.language === "mr") {
+    return {
+      language: "mr",
+      localized_title: isUncertain ? "प्राथमिक तपासणी — तज्ञ सल्ला आवश्यक" : issueLabel,
+      scientific_name: null,
+      category: isHealthy ? "निरोगी" : isUncertain ? "अनिश्चित" : "पीक रोग तपासणी",
+      severity_level: isUncertain ? "unknown" : isHealthy ? "low" : "moderate",
+      severity_reason: isUncertain
+        ? "प्रतिमेची स्पष्टता किंवा AI विश्वास कमी असल्यामुळे तीव्रता निश्चित करता आली नाही."
+        : isHealthy
+          ? "पानावर रोगाची स्पष्ट लक्षणे आढळली नाहीत."
+          : "प्राथमिक AI तपासणीत लक्षणे दिसून आली आहेत; शेतातील प्रत्यक्ष पाहणी आवश्यक आहे.",
+      affected_part: "पान",
+      summary:
+        params.knowledgeAdvisory ??
+        (isUncertain
+          ? "या फोटोवरून खात्रीशीर निदान होऊ शकले नाही. स्वच्छ नैसर्गिक प्रकाशात पानाचा जवळचा फोटो पुन्हा काढा."
+          : `पानावर ${issueLabel} ची संभाव्य लक्षणे आढळली आहेत. ही केवळ प्राथमिक AI तपासणी आहे.`),
+      confidence_explanation: isUncertain
+        ? "AI विश्वास कमी आहे; कृपया स्पष्ट फोटो घ्या किंवा तज्ञांचा सल्ला घ्या."
+        : "AI मॉडेलने पानाच्या नमुन्यावरून हा प्राथमिक अंदाज दिला आहे.",
+      requires_expert_confirmation: !isHealthy,
+      problem_overview: params.knowledgeSymptoms ?? "पानावरील दृश्य लक्षणांचे प्राथमिक विश्लेषण केले आहे.",
+      symptoms: params.knowledgeSymptoms ? [params.knowledgeSymptoms] : ["पानावरील डाग, रंग बदल किंवा करपा लक्षणांची तपासणी करा."],
+      early_signs: ["पानावर लहान डाग किंवा पिवळसरपणा दिसणे."],
+      progression_signs: ["लक्षणे शेजारील पानांवर पसरणे किंवा पान सुकणे."],
+      possible_causes: ["बुरशीजन्य, जिवाणूजन्य किंवा हवामान ताण (नक्की कारणासाठी तज्ञ तपासणी आवश्यक)."],
+      crop_impact: ["वेळेवर नियंत्रण न केल्यास प्रकाशसंश्लेषण आणि उत्पादनावर परिणाम होऊ शकतो."],
+      immediate_actions: [
+        "प्रभावित झाडाची आणि जवळच्या रोपांची पाहणी करा.",
+        "अतिशय खराब झालेली पाने सुरक्षितपणे वेगळी करा.",
+        "अतिरिक्त पाणी देणे टाळा आणि हवा खेळती राहील याची काळजी घ्या.",
+      ],
+      organic_treatments: params.knowledgePrevention
+        ? [params.knowledgePrevention]
+        : ["संतुलित अन्नद्रव्ये आणि स्वच्छ शेती पद्धती वापरा."],
+      chemical_guidance: {
+        applicable: false,
+        note: "अधिकृत तपासणीशिवाय कोणतेही रासायनिक कीटकनाशक किंवा मात्रा सुचवली जात नाही.",
+        active_ingredient: null,
+        purpose: null,
+        application_method: null,
+        safety_precautions: [
+          "फवारणी करताना हातमोजे, मास्क आणि संरक्षक कपडे वापरा.",
+          "औषधे लहान मुले आणि जनावरांपासून दूर सुरक्षित ठिकाणी ठेवा.",
+          "लेबलवरील अधिकृत सूचना आणि प्रमाण नेहमी पाळा.",
+        ],
+        expert_consultation_advice: "अचूक औषध आणि मात्रेसाठी जवळच्या कृषी विज्ञान केंद्र (KVK) किंवा कृषी अधिकाऱ्यांचा सल्ला घ्या.",
+      },
+      next_action_plan: {
+        immediate: ["प्रभावित रोपांची तपासणी करा आणि स्वच्छ प्रकाशात नोंद घ्या."],
+        next_3_days: ["रोगाची लक्षणे शेजारील झाडांवर पसरत आहेत का ते पहा."],
+        next_7_days: ["लक्षणे कायम राहिल्यास कृषी अधिकाऱ्यांशी संपर्क साधा."],
+        follow_up: "३ ते ५ दिवसांनी त्याच पानाचा किंवा रोपाचा पुन्हा स्कॅन घ्या.",
+      },
+      safety_disclaimer:
+        params.knowledgeSafetyNote ??
+        "ही माहिती केवळ प्राथमिक AI मार्गदर्शनासाठी आहे. कोणतीही फवारणी करण्यापूर्वी अधिकृत उत्पादन लेबल आणि KVK सल्ला तपासा.",
+    };
+  }
+
+  if (params.language === "hi") {
+    return {
+      language: "hi",
+      localized_title: isUncertain ? "प्रारंभिक जांच — विशेषज्ञ सलाह आवश्यक" : issueLabel,
+      scientific_name: null,
+      category: isHealthy ? "स्वस्थ" : isUncertain ? "अनिश्चित" : "फसल रोग जांच",
+      severity_level: isUncertain ? "unknown" : isHealthy ? "low" : "moderate",
+      severity_reason: isUncertain
+        ? "फोटो की स्पष्टता या AI विश्वास कम होने के कारण गंभीरता तय नहीं की जा सकी।"
+        : isHealthy
+          ? "पत्ती पर रोग के स्पष्ट लक्षण नहीं दिखे।"
+          : "प्रारंभिक AI जांच में संभावित लक्षण दिखे हैं; खेत में प्रत्यक्ष जांच आवश्यक है।",
+      affected_part: "पत्ती",
+      summary:
+        params.knowledgeAdvisory ??
+        (isUncertain
+          ? "इस फोटो से विश्वसनीय पहचान नहीं हो सकी। कृपया साफ प्राकृतिक रोशनी में पत्ती की नजदीकी फोटो लें।"
+          : `पत्ती पर ${issueLabel} के संभावित लक्षण दिखे हैं। यह केवल प्रारंभिक AI जांच है।`),
+      confidence_explanation: isUncertain
+        ? "AI विश्वास कम है; कृपया साफ फोटो लें या विशेषज्ञ से सलाह लें।"
+        : "AI मॉडल ने पत्ती के पैटर्न के आधार पर यह प्रारंभिक अनुमान दिया है।",
+      requires_expert_confirmation: !isHealthy,
+      problem_overview: params.knowledgeSymptoms ?? "पत्ती के दृश्य लक्षणों का प्रारंभिक विश्लेषण किया गया है।",
+      symptoms: params.knowledgeSymptoms ? [params.knowledgeSymptoms] : ["पत्ती पर धब्बे, रंग बदलाव या झुलसा लक्षण देखें।"],
+      early_signs: ["पत्ती पर छोटे धब्बे या पीलापन दिखना।"],
+      progression_signs: ["लक्षण पास की पत्तियों पर फैलना या पत्ती सूखना।"],
+      possible_causes: ["फफूंद, जीवाणु या मौसम तनाव (सटीक कारण के लिए विशेषज्ञ जांच जरूरी)।"],
+      crop_impact: ["समय पर ध्यान न देने पर पौधे की बढ़वार और उपज प्रभावित हो सकती है।"],
+      immediate_actions: [
+        "प्रभावित पौधे और आसपास के पौधों की जांच करें।",
+        "अधिक खराब पत्तियों को सावधानी से अलग करें।",
+        "अनावश्यक सिंचाई से बचें और हवा का प्रवाह बनाए रखें।",
+      ],
+      organic_treatments: params.knowledgePrevention
+        ? [params.knowledgePrevention]
+        : ["संतुलित पोषण और स्वच्छ कृषि पद्धतियाँ अपनाएँ।"],
+      chemical_guidance: {
+        applicable: false,
+        note: "बिना अधिकृत पुष्टि के कोई रासायनिक दवा या मात्रा सुझाई नहीं जाती।",
+        active_ingredient: null,
+        purpose: null,
+        application_method: null,
+        safety_precautions: [
+          "छिड़काव के समय दस्ताने, मास्क और सुरक्षात्मक कपड़े पहनें।",
+          "दवाओं को बच्चों और पशुओं से दूर सुरक्षित रखें।",
+          "हमेशा उत्पाद के लेबल और स्थानीय नियमों का पालन करें।",
+        ],
+        expert_consultation_advice: "सही दवा और मात्रा के लिए नजदीकी कृषि विज्ञान केंद्र (KVK) या कृषि अधिकारी से संपर्क करें।",
+      },
+      next_action_plan: {
+        immediate: ["प्रभावित पौधों की जांच करें और लक्षण नोट करें।"],
+        next_3_days: ["देखें कि लक्षण अन्य पौधों में तो नहीं फैल रहे हैं।"],
+        next_7_days: ["समस्या बनी रहने पर कृषि विशेषज्ञ से सलाह लें।"],
+        follow_up: "3 से 5 दिनों में दोबारा पत्ती स्कैन करें।",
+      },
+      safety_disclaimer:
+        params.knowledgeSafetyNote ??
+        "यह केवल प्रारंभिक AI मार्गदर्शन है। किसी भी छिड़काव से पहले उत्पाद लेबल और KVK की सलाह अवश्य लें।",
+    };
+  }
+
+  return {
+    language: "en",
+    localized_title: isUncertain ? "Preliminary Screening — Expert Review Needed" : issueLabel,
+    scientific_name: null,
+    category: isHealthy ? "Healthy" : isUncertain ? "Uncertain" : "Leaf Disease Screening",
+    severity_level: isUncertain ? "unknown" : isHealthy ? "low" : "moderate",
+    severity_reason: isUncertain
+      ? "Severity cannot be confirmed because visual certainty or image clarity is low."
+      : isHealthy
+        ? "No obvious disease symptoms detected on this leaf."
+        : "Preliminary screening suggests visible stress or disease; field inspection is recommended.",
+    affected_part: "Leaf",
+    summary:
+      params.knowledgeAdvisory ??
+      (isUncertain
+        ? "Unable to identify reliably from this image. Please capture a clear, well-lit close-up of a single leaf."
+        : `Preliminary AI screening detected signs consistent with ${issueLabel}. Confirm in the field before treatment.`),
+    confidence_explanation: isUncertain
+      ? "Model certainty is low; retake a sharper photo or consult an agricultural expert."
+      : "AI confidence reflects visual pattern similarity, not a confirmed agronomic diagnosis.",
+    requires_expert_confirmation: !isHealthy,
+    problem_overview: params.knowledgeSymptoms ?? "Initial visual screening of the submitted crop leaf image.",
+    symptoms: params.knowledgeSymptoms ? [params.knowledgeSymptoms] : ["Check leaves for spots, discoloration, lesions, or wilting."],
+    early_signs: ["Small isolated spots or mild yellowing on lower/outer leaves."],
+    progression_signs: ["Lesions expanding or spreading to neighboring leaves."],
+    possible_causes: ["Fungal, bacterial, viral, pest, or environmental stress (requires field confirmation)."],
+    crop_impact: ["Unchecked leaf damage can reduce photosynthesis and yield potential."],
+    immediate_actions: [
+      "Inspect the affected plant and neighboring plants closely.",
+      "Remove severely damaged leaves carefully where practical.",
+      "Avoid over-irrigation and improve airflow around plants.",
+    ],
+    organic_treatments: params.knowledgePrevention
+      ? [params.knowledgePrevention]
+      : ["Maintain field sanitation, balanced nutrition, and proper spacing."],
+    chemical_guidance: {
+      applicable: false,
+      note: "No chemical product or dosage is recommended without confirmed crop and disease verification.",
+      active_ingredient: null,
+      purpose: null,
+      application_method: null,
+      safety_precautions: [
+        "Wear protective gloves, mask, and eye protection during any spray.",
+        "Store agricultural products safely away from children and livestock.",
+        "Always follow the registered product label and local regulations.",
+      ],
+      expert_consultation_advice: "Consult your local KVK, agricultural officer, or university extension center before applying chemicals.",
+    },
+    next_action_plan: {
+      immediate: ["Inspect affected plants and isolate severely damaged leaves if needed."],
+      next_3_days: ["Monitor nearby plants for spread and check soil moisture."],
+      next_7_days: ["Consult a KVK or agricultural officer if symptoms persist or worsen."],
+      follow_up: "Take a follow-up leaf scan in 3–5 days to track changes.",
+    },
+    safety_disclaimer:
+      params.knowledgeSafetyNote ??
+      "This report is AI-assisted decision support, not a confirmed diagnosis. Always follow official product labels and KVK guidance.",
+  };
 }

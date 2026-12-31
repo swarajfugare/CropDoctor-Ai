@@ -356,12 +356,28 @@ fun CropDoctorNavRoot(container: AppContainer) {
                 }
                 composable("scan_detail") {
                     scanState.selectedScan?.let { report ->
-                        ScanDetailScreen(
+                        com.cropdoctor.ai.scanner.ScanReportDetailScreen(
                             report = report,
+                            languageCode = selectedLanguage.code,
+                            isLoadingDetail = scanState.isLoadingReportDetail,
+                            isSendingChat = scanState.isSendingChat,
+                            isSharing = scanState.isSharing,
+                            feedbackSubmitted = report.id in scanState.feedbackSubmittedForScanIds,
                             infoMessage = scanState.infoMessage,
                             errorMessage = scanState.errorMessage,
                             onBack = { navController.popBackStack() },
+                            onEnsureLocalized = { id, lang -> scanViewModel.ensureScanLocalized(id, lang) },
                             onFeedback = { fbType -> scanViewModel.submitFeedback(report.id, fbType) },
+                            onToggleChecklist = { itemId, completed ->
+                                scanViewModel.toggleActionChecklist(report.id, itemId, completed)
+                            },
+                            onSendChat = { msg -> scanViewModel.sendChatMessage(report.id, msg, selectedLanguage.code) },
+                            onCreateShare = { onReady ->
+                                scanViewModel.generateShareLink(report.id, selectedLanguage.code) { res ->
+                                    onReady(res?.shareUrl)
+                                }
+                            },
+                            onRevokeShare = { scanViewModel.revokeShareLink(report.id) },
                         )
                     }
                 }

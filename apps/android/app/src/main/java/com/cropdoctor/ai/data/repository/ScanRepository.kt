@@ -8,12 +8,21 @@ import com.cropdoctor.ai.core.network.ApiResult
 import com.cropdoctor.ai.core.network.ErrorParser
 import com.cropdoctor.ai.data.local.SyncQueueDao
 import com.cropdoctor.ai.data.local.SyncQueueEntity
+import com.cropdoctor.ai.data.remote.ChecklistUpdateRequest
 import com.cropdoctor.ai.data.remote.CropDoctorApi
+import com.cropdoctor.ai.data.remote.ScanChatRequest
 import com.cropdoctor.ai.data.remote.ScanFeedbackRequest
 import com.cropdoctor.ai.data.remote.ScanReportDto
+import com.cropdoctor.ai.data.remote.ScanShareRequest
+import com.cropdoctor.ai.domain.model.ChemicalGuidance
+import com.cropdoctor.ai.domain.model.DetailedScanReport
 import com.cropdoctor.ai.domain.model.DiseaseAdvisory
 import com.cropdoctor.ai.domain.model.ImageQuality
+import com.cropdoctor.ai.domain.model.NextActionPlan
+import com.cropdoctor.ai.domain.model.ScanChatMessage
 import com.cropdoctor.ai.domain.model.ScanReport
+import com.cropdoctor.ai.domain.model.ScanShareInfo
+import com.cropdoctor.ai.domain.model.ScanShareResult
 import com.cropdoctor.ai.offline.SyncWorker
 import com.google.gson.Gson
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -54,6 +63,18 @@ interface ScanRepository {
     suspend fun getScan(scanId: String, language: String = "en"): ApiResult<ScanReport>
 
     suspend fun submitFeedback(scanId: String, feedbackType: String, comment: String?): ApiResult<Unit>
+
+    suspend fun toggleChecklistItem(scanId: String, itemId: String, completed: Boolean): ApiResult<Map<String, Boolean>> =
+        ApiResult.Error("Checklist update unsupported")
+
+    suspend fun sendReportChatMessage(scanId: String, message: String, language: String): ApiResult<List<ScanChatMessage>> =
+        ApiResult.Error("Chat unsupported")
+
+    suspend fun createShareLink(scanId: String, language: String): ApiResult<ScanShareResult> =
+        ApiResult.Error("Share unsupported")
+
+    suspend fun revokeShareLink(scanId: String): ApiResult<Unit> =
+        ApiResult.Error("Revoke unsupported")
 }
 
 class DefaultScanRepository(
@@ -216,6 +237,62 @@ class DefaultScanRepository(
         }
     }
 
+    override suspend fun toggleChecklistItem(
+        scanId: String,
+        itemId: String,
+        completed: Boolean,
+    ): ApiResult<Map<String, Boolean>> = try {
+        val resp = api.updateScanChecklist(scanId, ChecklistUpdateRequest(itemId, completed))
+        ApiResult.Success(resp.actionChecklist)
+    } catch (t: Throwable) {
+        ErrorParser.fromThrowable(t)
+    }
+
+    override suspend fun sendReportChatMessage(
+        scanId: String,
+        message: String,
+        language: String,
+    ): ApiResult<List<ScanChatMessage>> = try {
+        val resp = api.sendScanChatMessage(scanId, ScanChatRequest(message, language))
+        ApiResult.Success(
+            resp.messages.map {
+                ScanChatMessage(
+                    id = it.id,
+                    role = it.role,
+                    message = it.message,
+                    language = it.language,
+                    createdAt = it.createdAt,
+                )
+            },
+        )
+    } catch (t: Throwable) {
+        ErrorParser.fromThrowable(t)
+    }
+
+    override suspend fun createShareLink(
+        scanId: String,
+        language: String,
+    ): ApiResult<ScanShareResult> = try {
+        val resp = api.createScanShareLink(scanId, ScanShareRequest(language))
+        ApiResult.Success(
+            ScanShareResult(
+                scanId = resp.scanId,
+                shareUrl = resp.shareUrl,
+                expiresAt = resp.expiresAt,
+            ),
+        )
+    } catch (t: Throwable) {
+        ErrorParser.fromThrowable(t)
+    }
+
+    override suspend fun revokeShareLink(scanId: String): ApiResult<Unit> = try {
+        val resp = api.revokeScanShareLink(scanId)
+        if (resp.isSuccessful) ApiResult.Success(Unit)
+        else ApiResult.Error("Failed to revoke share link (${resp.code()}).", resp.code(), resp.code() == 401)
+    } catch (t: Throwable) {
+        ErrorParser.fromThrowable(t)
+    }
+
     private fun ScanReportDto.toDomain(): ScanReport = ScanReport(
         id = id,
         farmId = farmId,
@@ -257,5 +334,58 @@ class DefaultScanRepository(
             )
         },
         createdAt = createdAt,
+        detailedReport = detailedReport?.let { d ->
+            DetailedScanReport(
+                language = d.language,
+                localizedTitle = d.localizedTitle,
+                scientificName = d.scientificName,
+                category = d.category,
+                severityLevel = d.severityLevel,
+                severityReason = d.severityReason,
+                affectedPart = d.affectedPart,
+                summary = d.summary,
+                confidenceExplanation = d.confidenceExplanation,
+                requiresExpertConfirmation = d.requiresExpertConfirmation,
+                problemOverview = d.problemOverview,
+                symptoms = d.symptoms,
+                earlySigns = d.earlySigns,
+                progressionSigns = d.progressionSigns,
+                possibleCauses = d.possibleCauses,
+                cropImpact = d.cropImpact,
+                immediateActions = d.immediateActions,
+                organicTreatments = d.organicTreatments,
+                chemicalGuidance = d.chemicalGuidance?.let { c ->
+                    ChemicalGuidance(
+                        applicable = c.applicable,
+                        note = c.note,
+                        activeIngredient = c.activeIngredient,
+                        purpose = c.purpose,
+                        applicationMethod = c.applicationMethod,
+                        safetyPrecautions = c.safetyPrecautions,
+                        expertConsultationAdvice = c.expertConsultationAdvice,
+                    )
+                } ?: ChemicalGuidance(),
+                nextActionPlan = d.nextActionPlan?.let { n ->
+                    NextActionPlan(
+                        immediate = n.immediate,
+                        next3Days = n.next3Days,
+                        next7Days = n.next7Days,
+                        followUp = n.followUp,
+                    )
+                } ?: NextActionPlan(),
+                safetyDisclaimer = d.safetyDisclaimer,
+            )
+        },
+        actionChecklist = actionChecklist,
+        chatHistory = chatHistory.map { m ->
+            ScanChatMessage(
+                id = m.id,
+                role = m.role,
+                message = m.message,
+                language = m.language,
+                createdAt = m.createdAt,
+            )
+        },
+        shareInfo = shareInfo?.let { ScanShareInfo(it.active, it.expiresAt) } ?: ScanShareInfo(),
     )
 }

@@ -8,6 +8,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
@@ -142,6 +143,29 @@ interface CropDoctorApi {
         @Path("scan_id") scanId: String,
         @Query("language") language: String = "en",
     ): ScanReportDto
+
+    @PATCH("scans/{scan_id}/checklist")
+    suspend fun updateScanChecklist(
+        @Path("scan_id") scanId: String,
+        @Body body: ChecklistUpdateRequest,
+    ): ChecklistUpdateResponseDto
+
+    @POST("scans/{scan_id}/chat")
+    suspend fun sendScanChatMessage(
+        @Path("scan_id") scanId: String,
+        @Body body: ScanChatRequest,
+    ): ScanChatResponseDto
+
+    @POST("scans/{scan_id}/share")
+    suspend fun createScanShareLink(
+        @Path("scan_id") scanId: String,
+        @Body body: ScanShareRequest,
+    ): ScanShareResponseDto
+
+    @DELETE("scans/{scan_id}/share")
+    suspend fun revokeScanShareLink(
+        @Path("scan_id") scanId: String,
+    ): Response<Unit>
 
     @POST("scans/{scan_id}/feedback")
     suspend fun submitScanFeedback(

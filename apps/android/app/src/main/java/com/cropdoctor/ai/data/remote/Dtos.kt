@@ -169,6 +169,60 @@ data class DiseaseAdvisoryDto(
     @SerializedName("reviewed_at") val reviewedAt: String? = null,
 )
 
+data class ChemicalGuidanceDto(
+    val applicable: Boolean = false,
+    val note: String = "",
+    @SerializedName("active_ingredient") val activeIngredient: String? = null,
+    val purpose: String? = null,
+    @SerializedName("application_method") val applicationMethod: String? = null,
+    @SerializedName("safety_precautions") val safetyPrecautions: List<String> = emptyList(),
+    @SerializedName("expert_consultation_advice") val expertConsultationAdvice: String = "",
+)
+
+data class NextActionPlanDto(
+    val immediate: List<String> = emptyList(),
+    @SerializedName("next_3_days") val next3Days: List<String> = emptyList(),
+    @SerializedName("next_7_days") val next7Days: List<String> = emptyList(),
+    @SerializedName("follow_up") val followUp: String = "",
+)
+
+data class DetailedReportDto(
+    val language: String = "en",
+    @SerializedName("localized_title") val localizedTitle: String = "",
+    @SerializedName("scientific_name") val scientificName: String? = null,
+    val category: String = "",
+    @SerializedName("severity_level") val severityLevel: String = "unknown",
+    @SerializedName("severity_reason") val severityReason: String = "",
+    @SerializedName("affected_part") val affectedPart: String = "",
+    val summary: String = "",
+    @SerializedName("confidence_explanation") val confidenceExplanation: String = "",
+    @SerializedName("requires_expert_confirmation") val requiresExpertConfirmation: Boolean = true,
+    @SerializedName("problem_overview") val problemOverview: String = "",
+    val symptoms: List<String> = emptyList(),
+    @SerializedName("early_signs") val earlySigns: List<String> = emptyList(),
+    @SerializedName("progression_signs") val progressionSigns: List<String> = emptyList(),
+    @SerializedName("possible_causes") val possibleCauses: List<String> = emptyList(),
+    @SerializedName("crop_impact") val cropImpact: List<String> = emptyList(),
+    @SerializedName("immediate_actions") val immediateActions: List<String> = emptyList(),
+    @SerializedName("organic_treatments") val organicTreatments: List<String> = emptyList(),
+    @SerializedName("chemical_guidance") val chemicalGuidance: ChemicalGuidanceDto? = null,
+    @SerializedName("next_action_plan") val nextActionPlan: NextActionPlanDto? = null,
+    @SerializedName("safety_disclaimer") val safetyDisclaimer: String = "",
+)
+
+data class ScanChatMessageDto(
+    val id: String,
+    val role: String,
+    val message: String,
+    val language: String = "en",
+    @SerializedName("created_at") val createdAt: String,
+)
+
+data class ScanShareInfoDto(
+    val active: Boolean = false,
+    @SerializedName("expires_at") val expiresAt: String? = null,
+)
+
 data class ScanReportDto(
     val id: String,
     @SerializedName("farm_id") val farmId: String,
@@ -186,7 +240,43 @@ data class ScanReportDto(
     @SerializedName("signed_image_url") val signedImageUrl: String? = null,
     val quality: ImageQualityDto? = null,
     val advisory: DiseaseAdvisoryDto? = null,
+    @SerializedName("detailed_report") val detailedReport: DetailedReportDto? = null,
+    @SerializedName("action_checklist") val actionChecklist: Map<String, Boolean> = emptyMap(),
+    @SerializedName("chat_history") val chatHistory: List<ScanChatMessageDto> = emptyList(),
+    @SerializedName("share_info") val shareInfo: ScanShareInfoDto? = null,
     @SerializedName("created_at") val createdAt: String,
+)
+
+data class ChecklistUpdateRequest(
+    @SerializedName("item_id") val itemId: String,
+    val completed: Boolean,
+)
+
+data class ChecklistUpdateResponseDto(
+    @SerializedName("scan_id") val scanId: String,
+    @SerializedName("action_checklist") val actionChecklist: Map<String, Boolean> = emptyMap(),
+)
+
+data class ScanChatRequest(
+    val message: String,
+    val language: String,
+)
+
+data class ScanChatResponseDto(
+    @SerializedName("scan_id") val scanId: String,
+    val reply: ScanChatMessageDto? = null,
+    val messages: List<ScanChatMessageDto> = emptyList(),
+)
+
+data class ScanShareRequest(
+    val language: String,
+)
+
+data class ScanShareResponseDto(
+    @SerializedName("scan_id") val scanId: String,
+    @SerializedName("share_url") val shareUrl: String,
+    val token: String,
+    @SerializedName("expires_at") val expiresAt: String,
 )
 
 data class HealthDto(
