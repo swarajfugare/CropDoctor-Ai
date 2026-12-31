@@ -62,14 +62,19 @@ export default async function BlogListPage({
         </form>
 
         {data.items.length === 0 ? (
-          <div className="card">
-            <p className="muted">{t.empty}</p>
+          <div className="card" style={{ display: "grid", gap: 16 }}>
+            <p className="muted" style={{ margin: 0, fontSize: "1.02rem" }}>{t.empty}</p>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <Link className="btn btn-sm" href={`/${lang}/diseases`}>{DICTIONARIES[lang].nav.diseases}</Link>
+              <Link className="btn-outline btn-sm" href={`/${lang}/advisories`}>{DICTIONARIES[lang].nav.advisories}</Link>
+              <Link className="btn-outline btn-sm" href={`/${lang}/download`}>{DICTIONARIES[lang].nav.download}</Link>
+            </div>
           </div>
         ) : (
           <>
             <div className="grid">
               {data.items.map((post) => (
-                <article className="card" key={post.id}>
+                <article className="card card-interactive" key={post.id}>
                   {post.cover_image && (
                     <img
                       src={post.cover_image}

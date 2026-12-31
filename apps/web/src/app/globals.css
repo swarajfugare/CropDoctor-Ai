@@ -374,9 +374,22 @@ h1, h2, h3, h4 {
   }
 }
 
+.hero-compact {
+  padding: 36px 0 42px;
+}
+
 /* ==================== SECTIONS & CARDS ==================== */
 .section {
-  padding: 68px 0;
+  padding: 48px 0;
+}
+
+@media (max-width: 768px) {
+  .section {
+    padding: 34px 0;
+  }
+  .hero-compact {
+    padding: 28px 0 32px;
+  }
 }
 
 .section-surface {
@@ -431,6 +444,54 @@ h1, h2, h3, h4 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 20px;
+}
+
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.contact-main-grid {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.contact-form-card {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+}
+
+.contact-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.legal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .contact-main-grid,
+  .legal-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .contact-form-row {
+    grid-template-columns: 1fr;
+  }
+  .contact-submit-btn {
+    width: 100%;
+  }
 }
 
 .bento-grid {
@@ -603,8 +664,8 @@ h1, h2, h3, h4 {
 .site-footer {
   background: #0f2919;
   color: #e2efe5;
-  padding: 56px 0 32px;
-  margin-top: 40px;
+  padding: 48px 0 28px;
+  margin-top: 0;
 }
 
 .footer-grid {

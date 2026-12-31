@@ -282,7 +282,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
               <h2 className="section-title">{t.sections.howItWorksTitle}</h2>
             </div>
           </MotionReveal>
-          <div className="grid">
+          <div className="steps-grid">
             {t.steps.map((s, idx) => (
               <MotionReveal key={s.num} delayMs={idx * 70}>
                 <div className="card" style={{ height: "100%" }}>
@@ -434,8 +434,12 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
             </Link>
           </div>
           {blogs.items.length === 0 ? (
-            <div className="card">
+            <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
               <p className="muted" style={{ margin: 0 }}>{t.blog.empty}</p>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <Link className="btn-outline btn-sm" href={`/${lang}/diseases`}>{t.nav.diseases}</Link>
+                <Link className="btn-outline btn-sm" href={`/${lang}/advisories`}>{t.nav.advisories}</Link>
+              </div>
             </div>
           ) : (
             <div className="grid">

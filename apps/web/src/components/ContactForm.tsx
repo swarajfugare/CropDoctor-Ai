@@ -4,8 +4,39 @@ import { FormEvent, useState } from "react";
 import { DICTIONARIES, Locale } from "@/lib/i18n";
 import { API_BASE_URL } from "@/lib/publicApi";
 
+const FORM_EXTRAS = {
+  mr: {
+    formTitle: "संदेश पाठवा",
+    formSubtitle: "तुमचा प्रश्न, अभिप्राय किंवा सहकार्याची माहिती खाली भरा.",
+    namePlaceholder: "उदा. रमेश पाटील",
+    emailPlaceholder: "name@example.com",
+    subjectPlaceholder: "उदा. अँड्रॉइड अ‍ॅप मदत किंवा अभिप्राय",
+    messagePlaceholder: "तुमचा संदेश किंवा प्रश्न सविस्तर लिहा (किमान १० अक्षरे)…",
+    privacyHint: "तुमची माहिती केवळ तुमच्या संदेशाला उत्तर देण्यासाठी वापरली जाते.",
+  },
+  hi: {
+    formTitle: "संदेश भेजें",
+    formSubtitle: "अपना प्रश्न, सुझाव या सहयोग से जुड़ी जानकारी नीचे भरें।",
+    namePlaceholder: "उदा. रमेश शर्मा",
+    emailPlaceholder: "name@example.com",
+    subjectPlaceholder: "उदा. ऐप सहायता या सुझाव",
+    messagePlaceholder: "अपना संदेश या प्रश्न विस्तार से लिखें (कम से कम 10 अक्षर)…",
+    privacyHint: "आपकी जानकारी केवल आपके संदेश का उत्तर देने के लिए उपयोग की जाती है।",
+  },
+  en: {
+    formTitle: "Send a Message",
+    formSubtitle: "Fill out the form below for questions, feedback, or collaboration enquiries.",
+    namePlaceholder: "e.g. Ramesh Patil",
+    emailPlaceholder: "name@example.com",
+    subjectPlaceholder: "e.g. Android app support or feedback",
+    messagePlaceholder: "Write your message or question in detail (minimum 10 characters)…",
+    privacyHint: "Your details are used solely to respond to your enquiry.",
+  },
+} as const;
+
 export function ContactForm({ locale }: { locale: Locale }) {
   const t = DICTIONARIES[locale].contact;
+  const ex = FORM_EXTRAS[locale];
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
@@ -72,11 +103,15 @@ export function ContactForm({ locale }: { locale: Locale }) {
 
   return (
     <form
-      className="card"
+      className="card contact-form-card"
       onSubmit={onSubmit}
       noValidate
-      style={{ display: "grid", gap: 14, maxWidth: 640 }}
     >
+      <div style={{ marginBottom: 4 }}>
+        <h2 style={{ margin: "0 0 4px", fontSize: "1.4rem" }}>{ex.formTitle}</h2>
+        <p className="muted" style={{ margin: 0 }}>{ex.formSubtitle}</p>
+      </div>
+
       {error && (
         <div className="notice" role="alert">
           {error}
@@ -86,9 +121,9 @@ export function ContactForm({ locale }: { locale: Locale }) {
         <div
           className="card"
           role="status"
-          style={{ background: "var(--primary-soft)", borderColor: "var(--primary)" }}
+          style={{ background: "var(--primary-soft)", borderColor: "var(--primary)", padding: 16 }}
         >
-          {t.successMessage}
+          <strong>{t.successMessage}</strong>
         </div>
       )}
 
@@ -105,58 +140,62 @@ export function ContactForm({ locale }: { locale: Locale }) {
         />
       </div>
 
-      <label style={{ display: "grid", gap: 6 }}>
-        <span className="muted">{t.name}</span>
-        <input
-          className="input"
-          required
-          maxLength={120}
-          style={{ maxWidth: "100%" }}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
+      <div className="contact-form-row">
+        <label style={{ display: "grid", gap: 6 }}>
+          <span className="label" style={{ marginBottom: 0 }}>{t.name}</span>
+          <input
+            className="input"
+            required
+            maxLength={120}
+            placeholder={ex.namePlaceholder}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+
+        <label style={{ display: "grid", gap: 6 }}>
+          <span className="label" style={{ marginBottom: 0 }}>{t.email}</span>
+          <input
+            className="input"
+            type="email"
+            required
+            maxLength={160}
+            placeholder={ex.emailPlaceholder}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+      </div>
 
       <label style={{ display: "grid", gap: 6 }}>
-        <span className="muted">{t.email}</span>
-        <input
-          className="input"
-          type="email"
-          required
-          maxLength={160}
-          style={{ maxWidth: "100%" }}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </label>
-
-      <label style={{ display: "grid", gap: 6 }}>
-        <span className="muted">{t.subject}</span>
+        <span className="label" style={{ marginBottom: 0 }}>{t.subject}</span>
         <input
           className="input"
           required
           maxLength={160}
-          style={{ maxWidth: "100%" }}
+          placeholder={ex.subjectPlaceholder}
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
         />
       </label>
 
       <label style={{ display: "grid", gap: 6 }}>
-        <span className="muted">{t.message}</span>
+        <span className="label" style={{ marginBottom: 0 }}>{t.message}</span>
         <textarea
           className="input"
           rows={5}
           required
           maxLength={4000}
-          style={{ maxWidth: "100%" }}
+          placeholder={ex.messagePlaceholder}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
         />
       </label>
 
+      <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>{ex.privacyHint}</p>
+
       <div>
-        <button className="btn" type="submit" disabled={submitting}>
+        <button className="btn contact-submit-btn" type="submit" disabled={submitting}>
           {submitting ? t.sending : t.submit}
         </button>
       </div>
