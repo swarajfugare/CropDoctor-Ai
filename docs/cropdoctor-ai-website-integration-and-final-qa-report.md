@@ -38,7 +38,7 @@
     - Digital Farm Health Record vision & the 4 core farmer questions.
     - AI boundaries & scientific honesty (confidence is not disease probability, abstention on unclear images, no fabricated chemical dosages).
     - System architecture overview and Implemented (Phase 1 MVP) vs Planned (Phase 2 & 3) roadmap.
-    - **Developer Profile** card featuring initials badge (`SS`), **Sanskar Suryvanshi**, **Developer of CropDoctor AI**, **Bharti Vidyapeeth College of Engineering**, and verified project contributions.
+    - **Developer Profile** card featuring initials badge (`SS`), **Sanskar Suryawanshi**, **Developer of CropDoctor AI**, **Bharti Vidyapeeth College of Engineering**, and verified project contributions.
 - **Download Page (`apps/web/src/app/[lang]/download/page.tsx`):**
   - Added localized **How to Install on Android** steps, **Permissions Used by the App**, and **Last Updated** date alongside package ID, version, size, and SHA-256 checksum.
 

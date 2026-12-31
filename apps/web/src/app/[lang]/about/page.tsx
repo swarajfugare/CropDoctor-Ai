@@ -92,7 +92,7 @@ const ABOUT_COPY: Record<
       },
     ],
     devKicker: "डेव्हलपर परिचय",
-    devTitle: "Sanskar Suryvanshi",
+    devTitle: "Sanskar Suryawanshi",
     devRole: "Developer of CropDoctor AI",
     devCollege: "Bharti Vidyapeeth College of Engineering",
     devBio:
@@ -165,7 +165,7 @@ const ABOUT_COPY: Record<
       },
     ],
     devKicker: "डेवलपर प्रोफ़ाइल",
-    devTitle: "Sanskar Suryvanshi",
+    devTitle: "Sanskar Suryawanshi",
     devRole: "Developer of CropDoctor AI",
     devCollege: "Bharti Vidyapeeth College of Engineering",
     devBio:
@@ -238,7 +238,7 @@ const ABOUT_COPY: Record<
       },
     ],
     devKicker: "Developer Profile",
-    devTitle: "Sanskar Suryvanshi",
+    devTitle: "Sanskar Suryawanshi",
     devRole: "Developer of CropDoctor AI",
     devCollege: "Bharti Vidyapeeth College of Engineering",
     devBio:
