@@ -1143,3 +1143,132 @@ export async function uploadAdminAppRelease(formData: FormData): Promise<AdminAp
   }
   return parsed as unknown as AdminAppRelease;
 }
+
+export type SettingsCategoryKey =
+  | "general"
+  | "website"
+  | "android"
+  | "farmers"
+  | "security"
+  | "notifications"
+  | "ai"
+  | "content"
+  | "localization"
+  | "email"
+  | "analytics"
+  | "maintenance"
+  | "integrations";
+
+export interface AdminSettingsSnapshot {
+  settings: Record<SettingsCategoryKey, Record<string, unknown>>;
+  defaults: Record<SettingsCategoryKey, Record<string, unknown>>;
+  storage_backend: "supabase" | "local_fallback";
+  last_updated_at: string | null;
+}
+
+export interface AdminSettingsHistoryItem {
+  id: string;
+  category: string;
+  key: string;
+  previous_value: unknown;
+  new_value: unknown;
+  admin_id: string | null;
+  admin_email: string | null;
+  action: "update" | "reset_category" | "reset_key";
+  result: "success" | "failed";
+  created_at: string;
+}
+
+export interface AdminSystemStatus {
+  api: { status: string; app_name: string; app_version: string; node_env: string };
+  database: {
+    connected: boolean;
+    total_farmers: number;
+    total_farms: number;
+    total_plots: number;
+    total_crops: number;
+    total_scans: number;
+    pending_scan_reviews: number;
+  };
+  storage: {
+    scans_bucket: string;
+    signed_url_expires_seconds: number;
+    max_upload_mb: number;
+    apk_available: boolean;
+    apk_version: string | null;
+  };
+  ai: {
+    configured: boolean;
+    model: string;
+    reachable: boolean;
+    latency_ms: number | null;
+    error_code: string | null;
+  };
+  email: {
+    smtp_configured: boolean;
+    smtp_host: string | null;
+    smtp_port: number;
+    smtp_use_tls: boolean;
+    from_email: string | null;
+    admin_contact_email: string | null;
+  };
+  fcm: {
+    configured: boolean;
+    project_id: string | null;
+  };
+}
+
+export const fetchAllAdminSettings = () => adminGet<AdminSettingsSnapshot>("/admin/settings");
+
+export const updateAdminSettingsCategory = (
+  category: SettingsCategoryKey,
+  payload: Record<string, unknown>,
+) =>
+  adminMutate<{
+    category: SettingsCategoryKey;
+    values: Record<string, unknown>;
+    storage_backend: "supabase" | "local_fallback";
+    updated_at: string;
+  }>(`/admin/settings/${encodeURIComponent(category)}`, "PUT", payload);
+
+export const resetAdminSettingsCategory = (category: SettingsCategoryKey) =>
+  adminMutate<{
+    category: SettingsCategoryKey;
+    values: Record<string, unknown>;
+    storage_backend: "supabase" | "local_fallback";
+    updated_at: string;
+  }>(`/admin/settings/${encodeURIComponent(category)}/reset`, "POST", {});
+
+export const resetAdminSettingKey = (category: SettingsCategoryKey, key: string) =>
+  adminMutate<{
+    category: SettingsCategoryKey;
+    values: Record<string, unknown>;
+    storage_backend: "supabase" | "local_fallback";
+    updated_at: string;
+  }>(`/admin/settings/${encodeURIComponent(category)}/reset-key`, "POST", { key });
+
+export const fetchAdminSettingsHistory = (params?: {
+  category?: string;
+  action?: string;
+  q?: string;
+  limit?: number;
+}) => {
+  const qs = new URLSearchParams();
+  if (params?.category) qs.set("category", params.category);
+  if (params?.action) qs.set("action", params.action);
+  if (params?.q) qs.set("q", params.q);
+  if (params?.limit) qs.set("limit", String(params.limit));
+  return adminGet<{ items: AdminSettingsHistoryItem[]; storage_backend: string }>(
+    `/admin/settings/history?${qs.toString()}`,
+  );
+};
+
+export const fetchAdminSystemStatus = () =>
+  adminGet<AdminSystemStatus>("/admin/settings/system-status");
+
+export const sendAdminTestEmail = (to_email?: string) =>
+  adminMutate<{ sent: boolean; configured: boolean; status?: string; message: string }>(
+    "/admin/settings/test-email",
+    "POST",
+    to_email ? { to_email } : {},
+  );

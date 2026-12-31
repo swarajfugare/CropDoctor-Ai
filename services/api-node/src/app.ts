@@ -52,6 +52,7 @@ import { registerProfileRoutes } from "./routes/profile.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { registerReportRoutes } from "./routes/reports.js";
 import { registerScanRoutes } from "./routes/scans.js";
+import { registerSettingsRoutes } from "./routes/settings.js";
 import { registerWebAuthRoutes, WebAuthService } from "./routes/webAuth.js";
 import { EmailService, SmtpEmailService } from "./services/emailService.js";
 import { FcmService, GoogleFcmService } from "./services/fcmService.js";
@@ -62,6 +63,7 @@ import {
   shouldBypassApiRateLimit,
 } from "./services/rateLimitPolicy.js";
 import { ShortShareStore } from "./services/shareTokenService.js";
+import { SettingsService } from "./services/settingsService.js";
 import { StorageService, SupabaseStorageService } from "./services/storageService.js";
 import { OpenMeteoWeatherService, WeatherService } from "./services/weatherService.js";
 import { AppError, formatErrorEnvelope } from "./utils/errors.js";
@@ -233,10 +235,11 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     return verifier(token);
   };
 
+  const settingsService = new SettingsService(cfg);
   registerHealthRoutes(app, cfg);
   registerAuthRoutes(app, cfg, authenticate, profileRepo);
   registerProfileRoutes(app, authenticate, profileRepo);
-  registerFarmRoutes(app, authenticate, farmRepo);
+  registerFarmRoutes(app, authenticate, farmRepo, settingsService);
   registerPlotRoutes(app, authenticate, plotRepo, farmRepo);
   registerCropRoutes(app, authenticate, cropRepo, plotRepo);
   registerDiaryRoutes(app, authenticate, diaryRepo, farmRepo);
@@ -252,6 +255,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     storageService,
     geminiAdapter,
     shortShareStore,
+    settingsService,
   });
   registerReportRoutes(app, authenticate, {
     reportsRepo,
@@ -260,9 +264,13 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     storageService,
   });
   registerAdvisoryRoutes(app, advisoryRepo);
-  registerPublicRoutes(app, cfg, publicRepo, emailService, { scanRepo, shortShareStore });
+  registerPublicRoutes(app, cfg, publicRepo, emailService, { scanRepo, shortShareStore, settingsService });
   registerIntelligenceRoutes(app, cfg, authenticate, weatherService);
   registerAdminRoutes(app, authenticate, profileRepo, adminRepo, geminiAdapter, cfg);
+  registerSettingsRoutes(app, cfg, authenticate, profileRepo, adminRepo, settingsService, {
+    geminiAdapter,
+    emailService,
+  });
   registerNotificationRoutes(
     app,
     authenticate,
@@ -271,7 +279,34 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     fcmService,
     adminRepo,
   );
-  registerWebAuthRoutes(app, cfg, profileRepo, deps.webAuthService);
+  registerWebAuthRoutes(app, cfg, profileRepo, deps.webAuthService, settingsService);
+
+  app.addHook("preHandler", async (request, reply) => {
+    const urlPath = request.url.split("?")[0];
+    if (
+      !urlPath.startsWith("/api/v1/") ||
+      urlPath.startsWith("/api/v1/health") ||
+      urlPath.startsWith("/api/v1/admin") ||
+      urlPath.startsWith("/api/v1/public") ||
+      urlPath.startsWith("/api/v1/auth") ||
+      urlPath.startsWith("/api/v1/web/auth")
+    ) {
+      return;
+    }
+    const effective = await settingsService.getEffectiveSettings();
+    if (effective.maintenance.api_maintenance_mode || effective.maintenance.maintenance_mode) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return reply.code(503).send({
+          error: {
+            code: "MAINTENANCE_MODE",
+            message:
+              effective.maintenance.maintenance_message ||
+              "Platform is currently undergoing scheduled maintenance.",
+          },
+        });
+      }
+    }
+  });
 
   const nextHandler = deps.nextHandler;
   if (nextHandler) {

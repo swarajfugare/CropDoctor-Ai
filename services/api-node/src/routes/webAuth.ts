@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { NodeApiConfig } from "../config/env.js";
+import { SettingsService } from "../services/settingsService.js";
 import { ProfileRepository } from "../repositories/profileRepo.js";
 import { createServiceStorageClient } from "../repositories/supabaseClient.js";
 import {
@@ -215,6 +216,7 @@ export function registerWebAuthRoutes(
   cfg: NodeApiConfig,
   profileRepo: ProfileRepository,
   webAuthService: WebAuthService = new SupabaseWebAuthService(cfg),
+  settingsService?: SettingsService,
 ): void {
   const authHits = new Map<string, number[]>();
 
@@ -231,6 +233,12 @@ export function registerWebAuthRoutes(
 
   app.post("/api/v1/web/auth/signup", async (request, reply) => {
     checkAuthRateLimit(`signup:${request.ip || "unknown"}`, 15);
+    if (settingsService) {
+      const effective = await settingsService.getEffectiveSettings();
+      if (!effective.general.public_registration_enabled || !effective.farmers.allow_new_registration) {
+        throw new AppError(403, "REGISTRATION_DISABLED", "New farmer registration is currently paused.");
+      }
+    }
     const parsed = webSignupSchema.safeParse(request.body);
     if (!parsed.success) {
       throw new ValidationError("Request validation failed", parsed.error.flatten());

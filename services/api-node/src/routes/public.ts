@@ -12,6 +12,7 @@ import {
   uuidSchema,
 } from "../schemas/api.js";
 import { EmailService } from "../services/emailService.js";
+import { SettingsService } from "../services/settingsService.js";
 import {
   hashShortShareCode,
   isShortShareCode,
@@ -45,6 +46,7 @@ export function registerPublicRoutes(
   shareDeps?: {
     scanRepo?: ScanRepository;
     shortShareStore?: ShortShareStore;
+    settingsService?: SettingsService;
   },
 ): void {
   // Single-process in-memory sliding window rate limiter for /public/contact.
@@ -65,6 +67,37 @@ export function registerPublicRoutes(
     recent.push(now);
     contactHits.set(clientIp, recent);
   }
+
+  app.get("/api/v1/public/config", async (_request, reply) => {
+    const effective = shareDeps?.settingsService
+      ? await shareDeps.settingsService.getEffectiveSettings()
+      : null;
+    reply.header("Cache-Control", "public, max-age=30");
+    if (!effective) {
+      return { available: false };
+    }
+    return {
+      available: true,
+      general: {
+        platform_name: effective.general.platform_name,
+        default_language: effective.general.default_language,
+        maintenance_mode: effective.general.maintenance_mode || effective.maintenance.maintenance_mode,
+        public_registration_enabled:
+          effective.general.public_registration_enabled && effective.farmers.allow_new_registration,
+        platform_announcement_banner: effective.general.platform_announcement_banner,
+      },
+      website: effective.website,
+      android: effective.android,
+      localization: effective.localization,
+      content: effective.content,
+      maintenance: {
+        maintenance_mode: effective.maintenance.maintenance_mode,
+        maintenance_message: effective.maintenance.maintenance_message,
+        website_maintenance_notice: effective.maintenance.website_maintenance_notice,
+        android_maintenance_notice: effective.maintenance.android_maintenance_notice,
+      },
+    };
+  });
 
   app.get("/api/v1/public/diseases", async (request, reply) => {
     const parsed = diseaseQuerySchema.safeParse(request.query);

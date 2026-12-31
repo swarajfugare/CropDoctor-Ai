@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { NodeApiConfig } from "../config/env.js";
+import { SettingsService } from "../services/settingsService.js";
 import { AuthenticatedUser } from "../middleware/auth.js";
 import { CropRepository } from "../repositories/cropRepo.js";
 import { FarmRepository } from "../repositories/farmRepo.js";
@@ -35,6 +36,7 @@ import {
   BadRequestError,
   NotFoundError,
   PayloadTooLargeError,
+  ServiceUnavailableError,
   UnsupportedMediaTypeError,
   ValidationError,
 } from "../utils/errors.js";
@@ -201,12 +203,22 @@ export function registerScanRoutes(
     storageService: StorageService;
     geminiAdapter: GeminiCropAdapter;
     shortShareStore?: ShortShareStore;
+    settingsService?: SettingsService;
   },
 ): void {
-  const { scanRepo, farmRepo, plotRepo, cropRepo, storageService, geminiAdapter, shortShareStore } = deps;
+  const { scanRepo, farmRepo, plotRepo, cropRepo, storageService, geminiAdapter, shortShareStore, settingsService } = deps;
 
   app.post("/api/v1/scans/analyze", async (request, reply) => {
     const user = await authenticate(request.headers.authorization);
+    if (settingsService) {
+      const effective = await settingsService.getEffectiveSettings();
+      if (!effective.ai.ai_scanning_enabled || !effective.android.ai_scanner_enabled) {
+        throw new ServiceUnavailableError(
+          "AI_SCANNING_DISABLED",
+          "AI crop scanning is currently paused by the platform administrator.",
+        );
+      }
+    }
     if (!request.isMultipart()) {
       throw new ValidationError("Expected multipart/form-data request");
     }

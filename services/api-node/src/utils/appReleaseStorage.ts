@@ -36,7 +36,7 @@ export function resolveDownloadsDir(cfg: NodeApiConfig, createIfMissing = false)
     }
   }
   if (createIfMissing) {
-    const preferred = candidates.find((d) => fs.existsSync(path.dirname(d))) ?? candidates[0];
+    const preferred = candidates[0];
     fs.mkdirSync(preferred, { recursive: true });
     return preferred;
   }

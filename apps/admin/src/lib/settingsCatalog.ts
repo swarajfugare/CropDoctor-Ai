@@ -1,0 +1,182 @@
+import { SettingFieldDef } from "@/components/SettingsField";
+import { SettingsCategoryKey } from "@/lib/adminApi";
+
+export type SettingsNavSectionId =
+  | SettingsCategoryKey
+  | "database"
+  | "history"
+  | "backup"
+  | "account";
+
+export interface SettingsNavSection {
+  id: SettingsNavSectionId;
+  label: string;
+  description: string;
+  isConfigurableCategory: boolean;
+}
+
+export const SETTINGS_NAV_SECTIONS: SettingsNavSection[] = [
+  { id: "general", label: "General & Platform", description: "Brand identity, timezone, language, and registration availability.", isConfigurableCategory: true },
+  { id: "website", label: "Website", description: "Public website SEO, visibility toggles, footer, and social links.", isConfigurableCategory: true },
+  { id: "android", label: "Android App & APK", description: "Version policy, force update, feature flags, and APK release upload.", isConfigurableCategory: true },
+  { id: "farmers", label: "Farmers & Limits", description: "Signup rules, profile policies, max farms, and daily scan quotas.", isConfigurableCategory: true },
+  { id: "security", label: "Auth & Security", description: "Password policy, session timeout, and API rate-limit controls.", isConfigurableCategory: true },
+  { id: "notifications", label: "Notifications", description: "Push & email alert channels, defaults, and FCM diagnostics.", isConfigurableCategory: true },
+  { id: "ai", label: "AI & Disease Detection", description: "Gemini scanning toggle, confidence threshold, and image rules.", isConfigurableCategory: true },
+  { id: "content", label: "Content Management", description: "Announcements, blogs, disease library, and advisory publishing.", isConfigurableCategory: true },
+  { id: "localization", label: "Localization", description: "Enable/disable Marathi, Hindi, English and fallback rules.", isConfigurableCategory: true },
+  { id: "email", label: "Email & Communication", description: "Sender details, support email, and live SMTP test.", isConfigurableCategory: true },
+  { id: "analytics", label: "Analytics & Dashboard", description: "Default date ranges, refresh intervals, and CSV export policy.", isConfigurableCategory: true },
+  { id: "integrations", label: "Integrations", description: "Weather, FCM push, Gemini AI, and Android App Links toggles.", isConfigurableCategory: true },
+  { id: "database", label: "Database & Storage", description: "Live PostgreSQL connectivity, table counts, and storage health.", isConfigurableCategory: false },
+  { id: "maintenance", label: "Maintenance", description: "Maintenance mode, notices, and safe API write protection.", isConfigurableCategory: true },
+  { id: "history", label: "Audit & Settings History", description: "Chronological record of every settings change and reset.", isConfigurableCategory: false },
+  { id: "backup", label: "Backup & Recovery", description: "Export configuration snapshot and production backup checklist.", isConfigurableCategory: false },
+  { id: "account", label: "Admin Profile & Password", description: "Update your Super Admin profile and account password.", isConfigurableCategory: false },
+];
+
+export const CATEGORY_FIELDS: Record<SettingsCategoryKey, SettingFieldDef[]> = {
+  general: [
+    { key: "platform_name", label: "Platform Name", description: "Primary brand name displayed across portals.", type: "text" },
+    { key: "platform_description", label: "Platform Description", description: "Short summary of the CropDoctor AI ecosystem.", type: "textarea" },
+    { key: "support_email", label: "Support Email", description: "Public support contact address.", type: "text", placeholder: "support@farmer.refixer.in" },
+    { key: "support_phone", label: "Support Phone", description: "Optional farmer helpline number.", type: "text", placeholder: "+91 ..." },
+    { key: "default_language", label: "Default Platform Language", description: "Default language for new sessions.", type: "select", options: [{ value: "mr", label: "Marathi (mr)" }, { value: "hi", label: "Hindi (hi)" }, { value: "en", label: "English (en)" }] },
+    { key: "default_timezone", label: "Default Timezone", description: "Platform timezone (IANA identifier).", type: "text", placeholder: "Asia/Kolkata" },
+    { key: "date_format", label: "Date Format", description: "Preferred date formatting across dashboards.", type: "select", options: [{ value: "DD/MM/YYYY", label: "DD/MM/YYYY" }, { value: "YYYY-MM-DD", label: "YYYY-MM-DD" }, { value: "MM/DD/YYYY", label: "MM/DD/YYYY" }] },
+    { key: "time_format", label: "Time Format", description: "12-hour or 24-hour clock display.", type: "select", options: [{ value: "12h", label: "12-hour (AM/PM)" }, { value: "24h", label: "24-hour" }] },
+    { key: "public_registration_enabled", label: "Public Registration Enabled", description: "Allow new farmers to sign up on Web & Android.", type: "boolean" },
+    { key: "default_user_status", label: "Default User Status", description: "Initial status assigned to newly created farmer profiles.", type: "select", options: [{ value: "active", label: "Active immediately" }, { value: "pending_review", label: "Pending admin review" }] },
+    { key: "platform_announcement_banner", label: "Platform Banner Message", description: "Optional global notice exposed via /api/v1/public/config.", type: "text" },
+    { key: "maintenance_mode", label: "Global Maintenance Mode", description: "Pause non-admin write operations across the platform.", type: "boolean" },
+  ],
+  website: [
+    { key: "website_title", label: "Website Title", description: "Default title shown on the public portal.", type: "text" },
+    { key: "website_description", label: "Website Description", description: "Public meta description summary.", type: "textarea" },
+    { key: "seo_title", label: "SEO Title", description: "Search engine title tag.", type: "text" },
+    { key: "seo_description", label: "SEO Meta Description", description: "Search engine meta description.", type: "textarea" },
+    { key: "contact_email", label: "Website Contact Email", description: "Displayed on the public Contact page.", type: "text" },
+    { key: "contact_phone", label: "Website Contact Phone", description: "Optional phone number on the Contact page.", type: "text" },
+    { key: "footer_text", label: "Footer Text", description: "Copyright/footer message.", type: "text" },
+    { key: "default_language", label: "Default Website Language", description: "Default locale when visiting root URL.", type: "select", options: [{ value: "mr", label: "Marathi (mr)" }, { value: "hi", label: "Hindi (hi)" }, { value: "en", label: "English (en)" }] },
+    { key: "available_languages", label: "Available Website Languages", description: "Languages selectable in website switcher.", type: "multilang" },
+    { key: "show_knowledge_library", label: "Show Disease Knowledge Library", description: "Toggle public visibility of the disease library.", type: "boolean" },
+    { key: "show_announcements", label: "Show Public Announcements", description: "Display published announcements on the public website.", type: "boolean" },
+    { key: "show_apk_download", label: "Show Android APK Download", description: "Show Download App buttons and /download page.", type: "boolean" },
+    { key: "website_maintenance_mode", label: "Website Maintenance Notice", description: "Show maintenance banner on public website.", type: "boolean" },
+    { key: "youtube_url", label: "YouTube URL", description: "Optional https:// link for social footer.", type: "text", placeholder: "https://youtube.com/..." },
+    { key: "instagram_url", label: "Instagram URL", description: "Optional https:// link for social footer.", type: "text", placeholder: "https://instagram.com/..." },
+    { key: "github_url", label: "GitHub URL", description: "Optional https:// link for social footer.", type: "text", placeholder: "https://github.com/..." },
+  ],
+  android: [
+    { key: "app_display_name", label: "App Display Name", description: "Name shown in public config and update prompts.", type: "text" },
+    { key: "min_supported_version", label: "Minimum Supported Version", description: "Oldest Android version allowed before force update.", type: "text" },
+    { key: "latest_release_version", label: "Latest Release Version", description: "Latest published version string (e.g. 0.9.0-rc1).", type: "text" },
+    { key: "latest_version_code", label: "Latest Version Code", description: "Integer versionCode for Android version comparison.", type: "number", min: 1, max: 999999 },
+    { key: "force_update_enabled", label: "Force Update Enabled", description: "Require outdated Android builds to update via /download.", type: "boolean" },
+    { key: "optional_update_prompt", label: "Optional Update Prompt", description: "Notify users when a newer APK is available.", type: "boolean" },
+    { key: "maintenance_notice", label: "Android Maintenance Notice", description: "Optional notice returned in /api/v1/public/config.", type: "text" },
+    { key: "default_app_language", label: "Default App Language", description: "Initial language for new Android installs.", type: "select", options: [{ value: "mr", label: "Marathi (mr)" }, { value: "hi", label: "Hindi (hi)" }, { value: "en", label: "English (en)" }] },
+    { key: "available_languages", label: "Available App Languages", description: "Languages exposed in app config.", type: "multilang" },
+    { key: "announcements_enabled", label: "Show Announcements in App", description: "Display platform announcements on Farmer Dashboard.", type: "boolean" },
+    { key: "notifications_enabled", label: "Push Notifications Enabled", description: "Allow FCM notifications for Android devices.", type: "boolean" },
+    { key: "ai_scanner_enabled", label: "AI Leaf Scanner Enabled", description: "Runtime gate enforced by POST /api/v1/scans/analyze.", type: "boolean" },
+    { key: "offline_sync_enabled", label: "Offline Sync Enabled", description: "Allow background WorkManager sync.", type: "boolean" },
+  ],
+  farmers: [
+    { key: "allow_new_registration", label: "Allow New Farmer Registration", description: "Enforced on POST /api/v1/web/auth/signup.", type: "boolean" },
+    { key: "allow_profile_editing", label: "Allow Profile Editing", description: "Allow farmers to update their profile details.", type: "boolean" },
+    { key: "require_mobile_on_signup", label: "Require Mobile Number on Signup", description: "Require 10-digit mobile number during registration.", type: "boolean" },
+    { key: "default_app_language", label: "Default Farmer Language", description: "Default preferred_language for new accounts.", type: "select", options: [{ value: "mr", label: "Marathi (mr)" }, { value: "hi", label: "Hindi (hi)" }, { value: "en", label: "English (en)" }] },
+    { key: "account_activation_policy", label: "Account Activation Policy", description: "Instant activation or admin review.", type: "select", options: [{ value: "instant", label: "Instant activation" }, { value: "admin_review", label: "Admin review" }] },
+    { key: "account_suspension_policy", label: "Account Suspension Policy", description: "How suspicious or abusive accounts are handled.", type: "select", options: [{ value: "admin_only", label: "Manual Super Admin action only" }, { value: "auto_abuse_flag", label: "Flag for Super Admin review" }] },
+    { key: "allow_deletion_request", label: "Allow Account Deletion Requests", description: "Allow farmers to submit deletion requests.", type: "boolean" },
+    { key: "profile_completion_reminder", label: "Profile Completion Reminders", description: "Remind farmers missing district/state info.", type: "boolean" },
+    { key: "max_farms_per_farmer", label: "Max Farms per Farmer", description: "Enforced on POST /api/v1/farms (1–100).", type: "number", min: 1, max: 100 },
+    { key: "max_scans_per_day", label: "Max Scans per Day", description: "Daily scan quota per farmer (1–500).", type: "number", min: 1, max: 500 },
+    { key: "support_note", label: "Farmer Support Note", description: "Help text shown to farmers.", type: "text" },
+  ],
+  security: [
+    { key: "session_timeout_minutes", label: "Session Timeout (Minutes)", description: "Recommended session lifetime policy (15–43200).", type: "number", min: 15, max: 43200 },
+    { key: "login_rate_limit_per_min", label: "Login Rate Limit (req/min)", description: "Maximum login attempts per IP per minute.", type: "number", min: 3, max: 120 },
+    { key: "min_password_length", label: "Minimum Password Length", description: "Minimum required characters (8–64).", type: "number", min: 8, max: 64 },
+    { key: "require_strong_password", label: "Require Strong Password", description: "Encourage mixed letters & numbers on signup.", type: "boolean" },
+    { key: "monitor_login_failures", label: "Monitor Login Failures", description: "Log repeated failed login attempts.", type: "boolean" },
+    { key: "api_rate_limit_per_min", label: "API Rate Limit (req/min)", description: "Reference API per-minute rate limit policy.", type: "number", min: 20, max: 600 },
+    { key: "suspicious_activity_alerts", label: "Suspicious Activity Alerts", description: "Highlight unusual access patterns in audit logs.", type: "boolean" },
+  ],
+  notifications: [
+    { key: "announcements_enabled", label: "Enable Platform Announcements", description: "Allow announcement delivery across channels.", type: "boolean" },
+    { key: "push_notifications_enabled", label: "Enable Push Notifications", description: "Master toggle for FCM push notifications.", type: "boolean" },
+    { key: "default_language", label: "Default Notification Language", description: "Default audience language in Admin Push composer.", type: "select", options: [{ value: "mr", label: "Marathi (mr)" }, { value: "hi", label: "Hindi (hi)" }, { value: "en", label: "English (en)" }, { value: "all", label: "All Languages" }] },
+    { key: "maintenance_notifications", label: "Maintenance Notifications", description: "Notify users of planned maintenance windows.", type: "boolean" },
+    { key: "new_announcement_push", label: "Auto-Suggest Push on Announcement", description: "Default push checkbox state when publishing announcements.", type: "boolean" },
+    { key: "admin_alerts", label: "Admin Operational Alerts", description: "Notify admins of critical platform events.", type: "boolean" },
+    { key: "farmer_activity_alerts", label: "Farmer Activity Alerts", description: "Track spike in farmer registrations/scans.", type: "boolean" },
+    { key: "ai_failure_alerts", label: "AI Inference Failure Alerts", description: "Flag Gemini provider outages in dashboard.", type: "boolean" },
+    { key: "email_notifications_enabled", label: "Email Notifications Enabled", description: "Allow SMTP contact & alert emails.", type: "boolean" },
+    { key: "retry_attempts", label: "Notification Retry Attempts", description: "Retry count for transient delivery errors (0–5).", type: "number", min: 0, max: 5 },
+  ],
+  ai: [
+    { key: "ai_scanning_enabled", label: "AI Scanning Enabled", description: "Master runtime gate enforced on POST /api/v1/scans/analyze.", type: "boolean" },
+    { key: "supported_crops", label: "Supported Crops List", description: "Comma-separated list of supported crops.", type: "textarea" },
+    { key: "min_confidence_threshold", label: "Minimum Confidence Threshold", description: "Threshold (0.30–0.95) below which scans are marked low-confidence.", type: "number", min: 0.3, max: 0.95, step: 0.05 },
+    { key: "low_confidence_warning_enabled", label: "Low-Confidence Warning", description: "Surface explicit uncertainty notice when confidence is below threshold.", type: "boolean" },
+    { key: "unknown_result_abstention", label: "Unknown Result Abstention", description: "Abstain instead of guessing when leaf image is unclear.", type: "boolean" },
+    { key: "max_image_upload_mb", label: "Max Image Upload Size (MB)", description: "Maximum leaf image size (1–20 MB).", type: "number", min: 1, max: 20 },
+    { key: "image_compression_quality", label: "Image Compression Quality (%)", description: "Target JPEG/WebP quality (50–95).", type: "number", min: 50, max: 95 },
+    { key: "allowed_image_formats", label: "Allowed Image Formats", description: "Accepted MIME types for leaf uploads.", type: "text" },
+    { key: "request_timeout_ms", label: "AI Request Timeout (ms)", description: "Timeout in milliseconds (3000–60000).", type: "number", min: 3000, max: 60000, step: 1000 },
+    { key: "request_retries", label: "AI Request Retries", description: "Transient retry attempts (0–3).", type: "number", min: 0, max: 3 },
+  ],
+  content: [
+    { key: "enable_public_announcements", label: "Enable Public Announcements", description: "Expose published announcements on public API.", type: "boolean" },
+    { key: "enable_announcement_publishing", label: "Allow Announcement Publishing", description: "Enable publishing workflow in Admin Panel.", type: "boolean" },
+    { key: "default_announcement_language", label: "Default Announcement Language", description: "Default language when creating announcements.", type: "select", options: [{ value: "mr", label: "Marathi (mr)" }, { value: "hi", label: "Hindi (hi)" }, { value: "en", label: "English (en)" }] },
+    { key: "enable_public_blogs", label: "Enable Public Blogs", description: "Show published blog articles on website.", type: "boolean" },
+    { key: "enable_disease_library", label: "Enable Disease Knowledge Library", description: "Show verified crop disease pages publicly.", type: "boolean" },
+    { key: "enable_advisory_publishing", label: "Enable Advisory Publishing", description: "Allow publishing approved advisories.", type: "boolean" },
+    { key: "require_advisory_review", label: "Require Advisory Review", description: "Only expert-reviewed advisories are shown to farmers.", type: "boolean" },
+    { key: "default_publishing_status", label: "Default Publishing Status", description: "Default initial status for new content.", type: "select", options: [{ value: "published", label: "Published" }, { value: "draft", label: "Draft" }] },
+  ],
+  localization: [
+    { key: "marathi_enabled", label: "Marathi (mr) Enabled", description: "Keep Marathi active in website and app.", type: "boolean" },
+    { key: "hindi_enabled", label: "Hindi (hi) Enabled", description: "Keep Hindi active in website and app.", type: "boolean" },
+    { key: "english_enabled", label: "English (en) Enabled", description: "Keep English active in website and app.", type: "boolean" },
+    { key: "default_language", label: "Default Language", description: "Primary default locale.", type: "select", options: [{ value: "mr", label: "Marathi (mr)" }, { value: "hi", label: "Hindi (hi)" }, { value: "en", label: "English (en)" }] },
+    { key: "fallback_language", label: "Fallback Language", description: "Fallback locale when a translation is missing.", type: "select", options: [{ value: "en", label: "English (en)" }, { value: "mr", label: "Marathi (mr)" }, { value: "hi", label: "Hindi (hi)" }] },
+    { key: "language_order", label: "Language Display Order", description: "Comma-separated order (e.g. mr, hi, en).", type: "text" },
+  ],
+  email: [
+    { key: "sender_name", label: "Sender Display Name", description: "Display name for outgoing platform emails.", type: "text" },
+    { key: "support_contact_email", label: "Support Contact Email", description: "Reply-to / support email address.", type: "text" },
+    { key: "admin_alert_emails", label: "Admin Alert Emails", description: "Comma-separated alert recipient emails.", type: "text" },
+    { key: "enable_contact_auto_ack", label: "Contact Form Auto-Acknowledgement", description: "Send acknowledgement notice on contact submission.", type: "boolean" },
+  ],
+  analytics: [
+    { key: "default_date_range_days", label: "Default Date Range", description: "Default window used in Admin Analytics.", type: "select", options: [{ value: "7", label: "Last 7 days" }, { value: "14", label: "Last 14 days" }, { value: "30", label: "Last 30 days" }, { value: "90", label: "Last 90 days" }] },
+    { key: "default_chart_interval", label: "Default Chart Interval", description: "Default time grouping for charts.", type: "select", options: [{ value: "day", label: "Daily" }, { value: "week", label: "Weekly" }, { value: "month", label: "Monthly" }] },
+    { key: "dashboard_refresh_seconds", label: "Auto-Refresh Interval", description: "Cache stale time / refresh cadence.", type: "select", options: [{ value: "0", label: "Manual only" }, { value: "60", label: "Every 60 seconds" }, { value: "120", label: "Every 2 minutes" }, { value: "300", label: "Every 5 minutes" }] },
+    { key: "analytics_date_format", label: "Analytics Date Format", description: "Date format in exports and charts.", type: "select", options: [{ value: "YYYY-MM-DD", label: "YYYY-MM-DD" }, { value: "DD/MM/YYYY", label: "DD/MM/YYYY" }] },
+    { key: "show_scan_chart", label: "Show Scan Activity Chart", description: "Display daily scan chart on Dashboard.", type: "boolean" },
+    { key: "show_farmer_chart", label: "Show Farmer Registration Chart", description: "Display farmer registration trend on Dashboard.", type: "boolean" },
+    { key: "show_confidence_chart", label: "Show AI Confidence Chart", description: "Display AI confidence distribution on Analytics.", type: "boolean" },
+    { key: "csv_export_enabled", label: "CSV Export Enabled", description: "Allow CSV downloads from Analytics.", type: "boolean" },
+  ],
+  maintenance: [
+    { key: "maintenance_mode", label: "Enable Maintenance Mode", description: "Blocks non-admin write requests with HTTP 503 while keeping Super Admin access active.", type: "boolean" },
+    { key: "api_maintenance_mode", label: "API Maintenance Mode", description: "Return 503 on farmer write endpoints during maintenance.", type: "boolean" },
+    { key: "maintenance_message", label: "Maintenance Message", description: "Message returned to users during maintenance.", type: "textarea" },
+    { key: "maintenance_start_at", label: "Maintenance Start (Optional)", description: "ISO or human-readable window start.", type: "text" },
+    { key: "maintenance_end_at", label: "Maintenance End (Optional)", description: "ISO or human-readable window end.", type: "text" },
+    { key: "website_maintenance_notice", label: "Public Website Notice", description: "Notice exposed to website config.", type: "text" },
+    { key: "android_maintenance_notice", label: "Android App Notice", description: "Notice exposed to Android app config.", type: "text" },
+    { key: "pause_non_critical_jobs", label: "Pause Non-Critical Background Jobs", description: "Skip optional background sync/alert tasks during maintenance.", type: "boolean" },
+  ],
+  integrations: [
+    { key: "weather_provider_enabled", label: "Open-Meteo Weather Integration", description: "Enable weather snapshots on Farm Intelligence.", type: "boolean" },
+    { key: "fcm_push_enabled", label: "Firebase Cloud Messaging (FCM)", description: "Allow push notification dispatch when credentials are configured.", type: "boolean" },
+    { key: "gemini_ai_enabled", label: "Gemini AI Integration", description: "Allow server-side Gemini leaf diagnosis.", type: "boolean" },
+    { key: "android_app_links_enabled", label: "Android App Links", description: "Enable deep-link verification via /.well-known/assetlinks.json.", type: "boolean" },
+  ],
+};
