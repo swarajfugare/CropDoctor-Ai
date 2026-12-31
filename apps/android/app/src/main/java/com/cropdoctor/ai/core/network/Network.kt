@@ -86,6 +86,7 @@ sealed class ApiResult<out T> {
         val statusCode: Int? = null,
         val isUnauthorized: Boolean = false,
         val isNetworkError: Boolean = false,
+        val retryAfterSeconds: Int? = null,
     ) : ApiResult<Nothing>()
 }
 
@@ -144,12 +145,22 @@ object ErrorParser {
     fun fromThrowable(throwable: Throwable): ApiResult.Error = when (throwable) {
         is HttpException -> {
             val code = throwable.code()
+            val retryAfter = throwable.response()?.headers()?.get("Retry-After")?.toIntOrNull()
             val raw = runCatching { throwable.response()?.errorBody()?.string() }.getOrNull()
-            val message = extractMessage(raw) ?: "Request failed ($code)"
+            val message = if (code == 429) {
+                extractMessage(raw) ?: if (retryAfter != null) {
+                    "Too many requests. Please retry in ${retryAfter}s."
+                } else {
+                    "Too many requests. Please slow down and try again."
+                }
+            } else {
+                extractMessage(raw) ?: "Request failed ($code)"
+            }
             ApiResult.Error(
                 message = message,
                 statusCode = code,
                 isUnauthorized = code == 401,
+                retryAfterSeconds = retryAfter,
             )
         }
         is IOException -> ApiResult.Error(

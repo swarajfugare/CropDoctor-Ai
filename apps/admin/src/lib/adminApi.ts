@@ -1,5 +1,16 @@
 import { clearAdminQueryCache, invalidateAdminQueries } from "./adminQueryCache";
 
+export class AdminApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly retryAfterSeconds: number | null = null,
+  ) {
+    super(message);
+    this.name = "AdminApiError";
+  }
+}
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -138,10 +149,21 @@ async function adminGet<T>(path: string): Promise<T> {
   if (res.status === 401 || res.status === 403) {
     setStoredToken(null);
     clearAdminQueryCache();
-    throw new Error("UNAUTHORIZED");
+    throw new AdminApiError("UNAUTHORIZED", res.status);
+  }
+  if (res.status === 429) {
+    const retryAfter = Number(res.headers.get("retry-after") ?? "");
+    const retrySec = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null;
+    throw new AdminApiError(
+      retrySec
+        ? `Too many requests (429). Please retry in ${retrySec}s.`
+        : "Too many requests (429). Please slow down and try again.",
+      429,
+      retrySec,
+    );
   }
   if (!res.ok) {
-    throw new Error(`Request failed (${res.status})`);
+    throw new AdminApiError(`Request failed (${res.status})`, res.status);
   }
   return (await res.json()) as T;
 }

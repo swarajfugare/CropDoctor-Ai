@@ -49,6 +49,11 @@ import { registerReportRoutes } from "./routes/reports.js";
 import { registerScanRoutes } from "./routes/scans.js";
 import { EmailService, SmtpEmailService } from "./services/emailService.js";
 import { GeminiCropAdapter } from "./services/geminiAdapter.js";
+import {
+  classifyApiRateLimit,
+  createRateLimitKeyGenerator,
+  shouldBypassApiRateLimit,
+} from "./services/rateLimitPolicy.js";
 import { StorageService, SupabaseStorageService } from "./services/storageService.js";
 import { OpenMeteoWeatherService, WeatherService } from "./services/weatherService.js";
 import { AppError, formatErrorEnvelope } from "./utils/errors.js";
@@ -121,18 +126,36 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     limits: { fileSize: cfg.maxUploadSizeBytes, files: 1 },
   });
 
+  const generateRateLimitKey = createRateLimitKeyGenerator(verifier);
+
   await app.register(rateLimit, {
-    max: cfg.rateLimitPerMinute,
+    max: (req) => classifyApiRateLimit(req.method, req.url, cfg).max,
     timeWindow: "1 minute",
-    allowList: (req) => req.url.endsWith("/health"),
-    errorResponseBuilder: (req, context) => ({
-      statusCode: 429,
-      ...formatErrorEnvelope(
-        "RATE_LIMITED",
-        `Rate limit exceeded. Retry in ${Math.ceil(context.ttl / 1000)}s.`,
-        req.id,
-      ),
-    }),
+    keyGenerator: (req) => generateRateLimitKey(req, cfg),
+    allowList: (req) => shouldBypassApiRateLimit(req.url),
+    addHeadersOnExceeding: {
+      "x-ratelimit-limit": true,
+      "x-ratelimit-remaining": true,
+      "x-ratelimit-reset": true,
+    },
+    addHeaders: {
+      "x-ratelimit-limit": true,
+      "x-ratelimit-remaining": true,
+      "x-ratelimit-reset": true,
+      "retry-after": true,
+    },
+    errorResponseBuilder: (req, context) => {
+      const retryAfterSec = Math.max(1, Math.ceil(context.ttl / 1000));
+      return {
+        statusCode: 429,
+        ...formatErrorEnvelope(
+          "RATE_LIMITED",
+          `Rate limit exceeded. Retry in ${retryAfterSec}s.`,
+          req.id,
+          { retry_after_seconds: retryAfterSec },
+        ),
+      };
+    },
   });
 
   app.addHook("onSend", async (req, reply, payload) => {

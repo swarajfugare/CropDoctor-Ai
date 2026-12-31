@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { AdminMe, fetchAdminMe, getStoredToken, setStoredToken } from "@/lib/adminApi";
+import { AdminApiError, AdminMe, fetchAdminMe, getStoredToken, setStoredToken } from "@/lib/adminApi";
 import { clearAdminQueryCache } from "@/lib/adminQueryCache";
 
 const ADMIN_ME_HINT_KEY = "cropdoctor_admin_me_hint";
@@ -88,8 +88,14 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
           setChecking(false);
           return me;
         })
-        .catch(() => {
-          clearSessionState();
+        .catch((err) => {
+          const isAuthFailure =
+            err instanceof AdminApiError
+              ? err.status === 401 || err.status === 403
+              : err instanceof Error && err.message === "UNAUTHORIZED";
+          if (isAuthFailure) {
+            clearSessionState();
+          }
           setChecking(false);
           return null;
         })
