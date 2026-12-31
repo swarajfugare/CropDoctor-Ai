@@ -180,6 +180,29 @@ tasks.register("validateReleaseApiBaseUrl") {
     }
 }
 
+tasks.register("validateReleaseSigning") {
+    doLast {
+        val missing = buildList {
+            if (releaseStoreFilePath.isBlank()) add("RELEASE_STORE_FILE")
+            if (releaseStorePassword.isBlank()) add("RELEASE_STORE_PASSWORD")
+            if (releaseKeyAlias.isBlank()) add("RELEASE_KEY_ALIAS")
+            if (releaseKeyPassword.isBlank()) add("RELEASE_KEY_PASSWORD")
+        }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Release signing credentials missing: ${missing.joinToString(", ")}. " +
+                    "Configure them via environment variables or apps/android/key.properties.",
+            )
+        }
+        if (!file(releaseStoreFilePath).isFile) {
+            throw GradleException(
+                "Release keystore file not found at configured RELEASE_STORE_FILE path.",
+            )
+        }
+    }
+}
+
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     dependsOn("validateReleaseApiBaseUrl")
+    dependsOn("validateReleaseSigning")
 }
