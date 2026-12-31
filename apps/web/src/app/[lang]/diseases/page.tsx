@@ -1,7 +1,30 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DICTIONARIES, isLocale } from "@/lib/i18n";
+import { DICTIONARIES, isLocale, SITE_URL } from "@/lib/i18n";
 import { fetchPublicDiseases } from "@/lib/publicApi";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}): Promise<Metadata> {
+  const { lang } = await params;
+  if (!isLocale(lang)) return {};
+  const t = DICTIONARIES[lang].diseases;
+  return {
+    title: `${t.title} — CropDoctor AI`,
+    description: t.subtitle,
+    alternates: {
+      canonical: `${SITE_URL}/${lang}/diseases`,
+      languages: {
+        mr: `${SITE_URL}/mr/diseases`,
+        hi: `${SITE_URL}/hi/diseases`,
+        en: `${SITE_URL}/en/diseases`,
+      },
+    },
+  };
+}
 
 export default async function DiseasesPage({
   params,
@@ -13,7 +36,8 @@ export default async function DiseasesPage({
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const sp = await searchParams;
-  const t = DICTIONARIES[lang].diseases;
+  const dict = DICTIONARIES[lang];
+  const t = dict.diseases;
   const data = await fetchPublicDiseases({
     language: lang,
     q: sp.q,
@@ -27,18 +51,43 @@ export default async function DiseasesPage({
         <h1>{t.title}</h1>
         <p className="muted">{t.subtitle}</p>
 
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+          <Link
+            className={!sp.crop ? "btn" : "btn-outline"}
+            style={{ padding: "6px 12px", fontSize: "0.85rem" }}
+            href={`/${lang}/diseases`}
+          >
+            {dict.sections.viewAll}
+          </Link>
+          {dict.supportedCrops.map((crop) => {
+            const active = sp.crop?.toLowerCase() === crop.toLowerCase();
+            return (
+              <Link
+                key={crop}
+                className={active ? "btn" : "btn-outline"}
+                style={{ padding: "6px 12px", fontSize: "0.85rem" }}
+                href={`/${lang}/diseases?crop=${encodeURIComponent(crop)}`}
+              >
+                {crop}
+              </Link>
+            );
+          })}
+        </div>
+
         <form className="toolbar" method="get" action={`/${lang}/diseases`}>
           <input
             className="input"
             name="q"
             defaultValue={sp.q ?? ""}
             placeholder={t.searchPlaceholder}
+            aria-label={t.searchPlaceholder}
           />
           <input
             className="input"
             name="crop"
             defaultValue={sp.crop ?? ""}
             placeholder={t.cropPlaceholder}
+            aria-label={t.cropPlaceholder}
             style={{ maxWidth: 200 }}
           />
           <button className="btn" type="submit">
@@ -56,7 +105,7 @@ export default async function DiseasesPage({
         ) : (
           <div className="grid">
             {data.items.map((item) => (
-              <div className="card" key={item.id}>
+              <article className="card" key={item.id}>
                 <span className="pill" style={{ marginBottom: 8 }}>
                   {item.crop_name}
                 </span>
@@ -66,7 +115,7 @@ export default async function DiseasesPage({
                   </Link>
                 </h3>
                 <p>{item.symptoms}</p>
-              </div>
+              </article>
             ))}
           </div>
         )}

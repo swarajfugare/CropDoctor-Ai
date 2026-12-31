@@ -24,6 +24,11 @@ html, body {
 
 a { color: inherit; }
 
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .container {
   max-width: 1140px;
   margin: 0 auto;

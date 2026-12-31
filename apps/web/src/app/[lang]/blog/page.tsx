@@ -1,7 +1,30 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DICTIONARIES, isLocale } from "@/lib/i18n";
+import { DICTIONARIES, isLocale, SITE_URL } from "@/lib/i18n";
 import { fetchPublicBlogs } from "@/lib/publicApi";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}): Promise<Metadata> {
+  const { lang } = await params;
+  if (!isLocale(lang)) return {};
+  const t = DICTIONARIES[lang].blog;
+  return {
+    title: `${t.title} — CropDoctor AI`,
+    description: t.subtitle,
+    alternates: {
+      canonical: `${SITE_URL}/${lang}/blog`,
+      languages: {
+        mr: `${SITE_URL}/mr/blog`,
+        hi: `${SITE_URL}/hi/blog`,
+        en: `${SITE_URL}/en/blog`,
+      },
+    },
+  };
+}
 
 const PAGE_SIZE = 12;
 
