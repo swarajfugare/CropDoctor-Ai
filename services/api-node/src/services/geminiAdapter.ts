@@ -29,9 +29,18 @@ export function classifyGeminiError(err: unknown): {
   statusCode: number | null;
 } {
   const errObj = err as { status?: number; statusCode?: number; name?: string; message?: string; code?: string };
-  const status = typeof errObj?.status === "number" ? errObj.status : typeof errObj?.statusCode === "number" ? errObj.statusCode : null;
+  const rawMsg = errObj?.message ?? String(err);
+  const parsedStatusMatch = rawMsg.match(/got status:\s*(\d{3})/i) ?? rawMsg.match(/"code"\s*:\s*(\d{3})/);
+  const status =
+    typeof errObj?.status === "number"
+      ? errObj.status
+      : typeof errObj?.statusCode === "number"
+        ? errObj.statusCode
+        : parsedStatusMatch
+          ? Number(parsedStatusMatch[1])
+          : null;
   const name = (errObj?.name ?? "").toLowerCase();
-  const msg = (errObj?.message ?? String(err)).toLowerCase();
+  const msg = rawMsg.toLowerCase();
 
   if (name === "aborterror" || msg.includes("abort") || msg.includes("timeout") || errObj?.code === "ETIMEDOUT") {
     return {

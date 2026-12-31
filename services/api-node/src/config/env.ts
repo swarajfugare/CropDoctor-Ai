@@ -70,7 +70,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NodeApiConfig 
     rateLimitPerMinute: Math.max(1, Number(env.RATE_LIMIT_PER_MINUTE ?? "60") || 60),
     maxUploadSizeBytes: maxUploadMb * 1024 * 1024,
     geminiApiKey: (env.GEMINI_API_KEY ?? "").trim(),
-    geminiModel: (env.GEMINI_MODEL ?? "gemini-2.5-flash").trim(),
+    geminiModel: (env.GEMINI_MODEL ?? "gemini-3.5-flash-lite").trim(),
     aiConfidenceThreshold: Math.min(
       1,
       Math.max(0, Number(env.AI_CONFIDENCE_THRESHOLD ?? "0.70") || 0.7),
