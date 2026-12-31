@@ -4,6 +4,7 @@ import path from "node:path";
 const rootDir = process.cwd();
 const outDir = path.join(rootDir, "hostinger-output");
 const adminSrcDir = path.join(rootDir, "apps", "admin");
+const webSrcDir = path.join(rootDir, "apps", "web");
 const apiSrcDir = path.join(rootDir, "services", "api-node");
 
 const PRUNE_DEV_PACKAGES = new Set([
@@ -25,6 +26,7 @@ function copyFiltered(src, dest, isNodeModules = false) {
       const base = path.basename(itemPath);
       if (base === ".git" || base.startsWith(".env") || base === ".cache") return false;
       if (itemPath === path.join(adminSrcDir, ".next", "cache")) return false;
+      if (itemPath === path.join(webSrcDir, ".next", "cache")) return false;
       if (base.endsWith(".map")) return false;
       if (isNodeModules) {
         const rel = path.relative(src, itemPath);
@@ -48,6 +50,9 @@ const requiredInputs = [
   path.join(adminSrcDir, ".next"),
   path.join(adminSrcDir, "node_modules"),
   path.join(adminSrcDir, "package.json"),
+  path.join(webSrcDir, ".next"),
+  path.join(webSrcDir, "node_modules"),
+  path.join(webSrcDir, "package.json"),
 ];
 for (const p of requiredInputs) {
   if (!fs.existsSync(p)) {
@@ -77,6 +82,21 @@ if (fs.existsSync(path.join(adminSrcDir, "public"))) {
 }
 copyFiltered(path.join(adminSrcDir, ".next"), path.join(outAdminDir, ".next"));
 copyFiltered(path.join(adminSrcDir, "node_modules"), path.join(outAdminDir, "node_modules"), true);
+
+// 4b. Stage Next.js Public Website runtime
+const outWebDir = path.join(outDir, "apps", "web");
+fs.mkdirSync(outWebDir, { recursive: true });
+fs.copyFileSync(path.join(webSrcDir, "package.json"), path.join(outWebDir, "package.json"));
+for (const cfgFile of ["next.config.mjs", "next.config.ts"]) {
+  if (fs.existsSync(path.join(webSrcDir, cfgFile))) {
+    fs.copyFileSync(path.join(webSrcDir, cfgFile), path.join(outWebDir, cfgFile));
+  }
+}
+if (fs.existsSync(path.join(webSrcDir, "public"))) {
+  copyFiltered(path.join(webSrcDir, "public"), path.join(outWebDir, "public"));
+}
+copyFiltered(path.join(webSrcDir, ".next"), path.join(outWebDir, ".next"));
+copyFiltered(path.join(webSrcDir, "node_modules"), path.join(outWebDir, "node_modules"), true);
 
 // 5. Write Hostinger root CommonJS startup wrapper (hostinger-output/server.js)
 // Hostinger's LiteSpeed Node.js launcher (lsnode.js) looks for server.js at the published root.

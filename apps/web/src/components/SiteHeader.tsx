@@ -26,6 +26,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
 
         <nav className="nav" aria-label="Main navigation">
           <Link href={`/${locale}`}>{t.nav.home}</Link>
+          <Link href={`/${locale}/features`}>{t.sections.featuresTitle.split(" ")[0]}</Link>
           <Link href={`/${locale}/diseases`}>{t.nav.diseases}</Link>
           <Link href={`/${locale}/blog`}>{t.nav.blog}</Link>
           <Link href={`/${locale}/advisories`}>{t.nav.advisories}</Link>

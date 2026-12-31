@@ -1,7 +1,18 @@
 import type { MetadataRoute } from "next";
 import { LOCALES, SITE_URL } from "@/lib/i18n";
 
-const SUBPAGES = ["", "/diseases", "/blog", "/advisories", "/about", "/contact", "/download", "/privacy", "/terms"];
+const SUBPAGES = [
+  "",
+  "/features",
+  "/diseases",
+  "/blog",
+  "/advisories",
+  "/about",
+  "/contact",
+  "/download",
+  "/privacy",
+  "/terms",
+];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];

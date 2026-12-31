@@ -32,6 +32,8 @@ export interface NodeApiConfig {
   contactRateLimitWindowMs: number;
   serveAdminUi: boolean;
   adminDir: string;
+  serveWebUi: boolean;
+  webDir: string;
   openMeteoBaseUrl: string;
 }
 
@@ -95,6 +97,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NodeApiConfig 
     adminDir:
       (env.ADMIN_DIR ?? "").trim() ||
       path.resolve(fileURLToPath(new URL("../../../../apps/admin", import.meta.url))),
+    serveWebUi: (env.SERVE_WEB_UI ?? "true").trim().toLowerCase() !== "false",
+    webDir:
+      (env.WEB_DIR ?? "").trim() ||
+      path.resolve(fileURLToPath(new URL("../../../../apps/web", import.meta.url))),
     openMeteoBaseUrl: (env.OPEN_METEO_BASE_URL ?? "https://api.open-meteo.com/v1")
       .trim()
       .replace(/\/$/, ""),

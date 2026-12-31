@@ -35,6 +35,11 @@ export async function generateMetadata({
       locale: lang === "mr" ? "mr_IN" : lang === "hi" ? "hi_IN" : "en_IN",
       type: "website",
     },
+    twitter: {
+      card: "summary_large_image",
+      title: t.seo.siteTitle,
+      description: t.seo.siteDescription,
+    },
   };
 }
 
@@ -47,8 +52,25 @@ export default async function LocaleLayout({
 }) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
+  const orgJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "CropDoctor AI",
+    url: SITE_URL,
+  };
+  const siteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "CropDoctor AI",
+    url: `${SITE_URL}/${lang}`,
+    inLanguage: lang,
+  };
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([orgJsonLd, siteJsonLd]) }}
+      />
       <SiteHeader locale={lang} />
       <main>{children}</main>
       <SiteFooter locale={lang} />
