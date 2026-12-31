@@ -69,9 +69,9 @@ export function DiseaseForm({ initial, submitLabel, onSubmit }: DiseaseFormProps
 
       {error && <div className="error">{error}</div>}
 
-      <div className="grid" style={{ marginTop: 0 }}>
-        <label style={{ display: "grid", gap: 6 }}>
-          <span className="muted">Crop Name *</span>
+      <div className="form-grid">
+        <label className="field">
+          <span className="field-label">Crop Name <span className="field-required">*</span></span>
           <input
             className="input"
             required
@@ -81,8 +81,8 @@ export function DiseaseForm({ initial, submitLabel, onSubmit }: DiseaseFormProps
           />
         </label>
 
-        <label style={{ display: "grid", gap: 6 }}>
-          <span className="muted">Disease / Issue Name *</span>
+        <label className="field">
+          <span className="field-label">Disease / Issue Name <span className="field-required">*</span></span>
           <input
             className="input"
             required
@@ -92,8 +92,8 @@ export function DiseaseForm({ initial, submitLabel, onSubmit }: DiseaseFormProps
           />
         </label>
 
-        <label style={{ display: "grid", gap: 6 }}>
-          <span className="muted">Language *</span>
+        <label className="field">
+          <span className="field-label">Language <span className="field-required">*</span></span>
           <select
             className="select"
             value={language}

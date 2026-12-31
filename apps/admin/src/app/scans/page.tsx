@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { fetchAdminScans, PaginatedAdminScans } from "@/lib/adminApi";
+import { fetchAdminScans } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const PAGE_SIZE = 20;
 
@@ -14,10 +15,6 @@ function statusBadge(status: string): string {
 }
 
 export default function ScansPage() {
-  const [data, setData] = useState<PaginatedAdminScans | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   const [reviewStatus, setReviewStatus] = useState("");
   const [cropInput, setCropInput] = useState("");
   const [issueInput, setIssueInput] = useState("");
@@ -32,11 +29,10 @@ export default function ScansPage() {
   });
   const [offset, setOffset] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAdminScans({
+  const { data, isLoading: loading, error } = useAdminQuery(
+    `admin:scans:${filters.review_status}:${filters.crop_name}:${filters.predicted_issue}:${filters.date_from}:${filters.date_to}:${offset}`,
+    () =>
+      fetchAdminScans({
         review_status: filters.review_status || undefined,
         crop_name: filters.crop_name || undefined,
         predicted_issue: filters.predicted_issue || undefined,
@@ -44,18 +40,9 @@ export default function ScansPage() {
         date_to: filters.date_to || undefined,
         limit: PAGE_SIZE,
         offset,
-      });
-      setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load scan review queue.");
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, offset]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      }),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   function applyFilters(e: FormEvent) {
     e.preventDefault();

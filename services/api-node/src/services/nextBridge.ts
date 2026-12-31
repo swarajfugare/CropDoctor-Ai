@@ -24,6 +24,7 @@ const ADMIN_PREFIXES = [
   "/content",
   "/contact-messages",
   "/announcements",
+  "/notifications",
   "/audit-logs",
   "/settings",
   "/_next",

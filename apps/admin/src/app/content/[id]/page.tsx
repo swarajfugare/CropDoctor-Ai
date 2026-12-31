@@ -2,35 +2,45 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { BlogForm } from "@/components/BlogForm";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 import {
-  AdminBlogDetail,
   deleteAdminBlog,
   fetchAdminBlogDetail,
   updateAdminBlog,
 } from "@/lib/adminApi";
+import { invalidateAdminQueries } from "@/lib/adminQueryCache";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 export default function ContentDetailPage() {
   const router = useRouter();
   const { notify } = useToast();
   const params = useParams<{ id: string }>();
   const blogId = params?.id ?? "";
-  const [item, setItem] = useState<AdminBlogDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  const {
+    data: item,
+    isLoading: loading,
+    error,
+    refetch,
+  } = useAdminQuery(
+    blogId ? `admin:blog:${blogId}` : null,
+    () => fetchAdminBlogDetail(blogId),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   async function handleDelete() {
     if (!item) return;
     setDeleting(true);
     try {
       await deleteAdminBlog(item.id);
+      invalidateAdminQueries("admin:blog");
       notify("Blog article deleted.", "success");
       router.replace("/content");
     } catch (err) {
@@ -41,22 +51,10 @@ export default function ContentDetailPage() {
     }
   }
 
-  const load = useCallback(async () => {
-    if (!blogId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      setItem(await fetchAdminBlogDetail(blogId));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load article.");
-    } finally {
-      setLoading(false);
-    }
-  }, [blogId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const load = async () => {
+    invalidateAdminQueries("admin:blog");
+    await refetch();
+  };
 
   return (
     <AdminShell>

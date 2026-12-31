@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { AdminCropListItem, fetchAdminCrops } from "@/lib/adminApi";
+import { fetchAdminCrops } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const PAGE_SIZE = 20;
 
@@ -12,33 +13,20 @@ export default function CropsPage() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [offset, setOffset] = useState(0);
-  const [items, setItems] = useState<AdminCropListItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAdminCrops({
+  const { data, isLoading: loading, error } = useAdminQuery(
+    `admin:crops:${q}:${status}:${offset}`,
+    () =>
+      fetchAdminCrops({
         q: q || undefined,
         status: status || undefined,
         limit: PAGE_SIZE,
         offset,
-      });
-      setItems(res.items);
-      setTotal(res.total);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load crops.");
-    } finally {
-      setLoading(false);
-    }
-  }, [q, status, offset]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+      }),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
 
   function onSearchSubmit(e: React.FormEvent) {
     e.preventDefault();

@@ -89,6 +89,7 @@ apps/android/**/build/
 apps/android/captures/
 apps/android/.cxx/
 *.apk
+!apps/web/public/downloads/cropdoctor-ai-latest.apk
 *.aab
 *.ap_
 *.dex

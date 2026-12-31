@@ -2,18 +2,19 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { AdvisoryForm } from "@/components/AdvisoryForm";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 import {
-  AdminAdvisoryDetail,
   AdvisoryStatus,
   deleteAdminAdvisory,
   fetchAdminAdvisoryDetail,
   updateAdminAdvisory,
 } from "@/lib/adminApi";
+import { invalidateAdminQueries } from "@/lib/adminQueryCache";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const NEXT_ACTIONS: Record<AdvisoryStatus, { label: string; next: AdvisoryStatus }[]> = {
   draft: [
@@ -37,9 +38,7 @@ export default function AdvisoryDetailPage() {
   const { notify } = useToast();
   const params = useParams<{ id: string }>();
   const advisoryId = params?.id ?? "";
-  const [item, setItem] = useState<AdminAdvisoryDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -49,23 +48,22 @@ export default function AdvisoryDetailPage() {
   } | null>(null);
   const [transitioning, setTransitioning] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!advisoryId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAdminAdvisoryDetail(advisoryId);
-      setItem(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load advisory.");
-    } finally {
-      setLoading(false);
-    }
-  }, [advisoryId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    data: item,
+    isLoading: loading,
+    error: queryError,
+    refetch,
+  } = useAdminQuery(
+    advisoryId ? `admin:advisory:${advisoryId}` : null,
+    () => fetchAdminAdvisoryDetail(advisoryId),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
+  const error = actionError ?? queryError;
+  const setError = setActionError;
+  const load = async () => {
+    invalidateAdminQueries("admin:advisor");
+    await refetch();
+  };
 
   async function confirmTransition() {
     if (!item || !pendingTransition) return;

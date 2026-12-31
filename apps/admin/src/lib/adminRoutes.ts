@@ -11,6 +11,7 @@ export const ALLOWED_ADMIN_PREFIXES = [
   "/advisories",
   "/content",
   "/announcements",
+  "/notifications",
   "/contact-messages",
   "/audit-logs",
   "/settings",

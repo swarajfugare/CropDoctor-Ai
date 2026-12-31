@@ -21,7 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardType
+import com.cropdoctor.ai.core.util.Validators
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -703,7 +706,15 @@ private fun AddEditFarmDialog(
                 OutlinedTextField(district, { district = it }, label = { Text(stringResource(R.string.district)) }, singleLine = true)
                 OutlinedTextField(state, { state = it }, label = { Text(stringResource(R.string.state)) }, singleLine = true)
                 OutlinedTextField(approx, { approx = it }, label = { Text(stringResource(R.string.approx_location)) }, singleLine = true)
-                OutlinedTextField(area, { area = it }, label = { Text(stringResource(R.string.area)) }, singleLine = true)
+                OutlinedTextField(
+                    value = area,
+                    onValueChange = { area = Validators.sanitizeDecimalInput(it) },
+                    label = { Text(stringResource(R.string.area)) },
+                    placeholder = { Text("e.g., 2.5") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = area.isNotBlank() && !Validators.isValidNonNegativeDecimal(area),
+                    singleLine = true,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AREA_UNITS.forEach { u ->
                         FilterChip(selected = unit == u, onClick = { unit = u }, label = { Text(u) })
@@ -739,7 +750,15 @@ private fun AddEditPlotDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.plot_name)) }, singleLine = true)
-                OutlinedTextField(area, { area = it }, label = { Text(stringResource(R.string.area)) }, singleLine = true)
+                OutlinedTextField(
+                    value = area,
+                    onValueChange = { area = Validators.sanitizeDecimalInput(it) },
+                    label = { Text(stringResource(R.string.area)) },
+                    placeholder = { Text("e.g., 2.5") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = area.isNotBlank() && !Validators.isValidNonNegativeDecimal(area),
+                    singleLine = true,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AREA_UNITS.forEach { u ->
                         FilterChip(selected = unit == u, onClick = { unit = u }, label = { Text(u) })

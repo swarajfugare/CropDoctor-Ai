@@ -2,35 +2,45 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DiseaseForm } from "@/components/DiseaseForm";
 import { useToast } from "@/components/ToastProvider";
 import {
-  AdminDiseaseItem,
   deleteAdminDisease,
   fetchAdminDiseaseDetail,
   updateAdminDisease,
 } from "@/lib/adminApi";
+import { invalidateAdminQueries } from "@/lib/adminQueryCache";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 export default function DiseaseDetailPage() {
   const router = useRouter();
   const { notify } = useToast();
   const params = useParams<{ id: string }>();
   const diseaseId = params?.id ?? "";
-  const [item, setItem] = useState<AdminDiseaseItem | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  const {
+    data: item,
+    isLoading: loading,
+    error,
+    refetch,
+  } = useAdminQuery(
+    diseaseId ? `admin:disease:${diseaseId}` : null,
+    () => fetchAdminDiseaseDetail(diseaseId),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   async function handleDelete() {
     if (!item) return;
     setDeleting(true);
     try {
       await deleteAdminDisease(item.id);
+      invalidateAdminQueries("admin:disease");
       notify("Disease entry deleted.", "success");
       router.replace("/diseases");
     } catch (err) {
@@ -40,16 +50,6 @@ export default function DiseaseDetailPage() {
       setDeleting(false);
     }
   }
-
-  useEffect(() => {
-    if (!diseaseId) return;
-    setLoading(true);
-    setError(null);
-    fetchAdminDiseaseDetail(diseaseId)
-      .then(setItem)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load entry."))
-      .finally(() => setLoading(false));
-  }, [diseaseId]);
 
   return (
     <AdminShell>
@@ -97,8 +97,9 @@ export default function DiseaseDetailPage() {
           submitLabel="Save Changes"
           onSubmit={async (payload) => {
             setSavedMsg(null);
-            const updated = await updateAdminDisease(item.id, payload);
-            setItem(updated);
+            await updateAdminDisease(item.id, payload);
+            invalidateAdminQueries("admin:disease");
+            await refetch();
             setSavedMsg("Changes saved and recorded in the admin audit log.");
           }}
         />

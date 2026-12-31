@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { AdminPlotListItem, fetchAdminPlots } from "@/lib/adminApi";
+import { fetchAdminPlots } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const PAGE_SIZE = 20;
 
@@ -13,34 +14,21 @@ export default function PlotsPage() {
   const [soilType, setSoilType] = useState("");
   const [irrigationType, setIrrigationType] = useState("");
   const [offset, setOffset] = useState(0);
-  const [items, setItems] = useState<AdminPlotListItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAdminPlots({
+  const { data, isLoading: loading, error } = useAdminQuery(
+    `admin:plots:${q}:${soilType}:${irrigationType}:${offset}`,
+    () =>
+      fetchAdminPlots({
         q: q || undefined,
         soil_type: soilType || undefined,
         irrigation_type: irrigationType || undefined,
         limit: PAGE_SIZE,
         offset,
-      });
-      setItems(res.items);
-      setTotal(res.total);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load plots.");
-    } finally {
-      setLoading(false);
-    }
-  }, [q, soilType, irrigationType, offset]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+      }),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
 
   function onSearchSubmit(e: React.FormEvent) {
     e.preventDefault();

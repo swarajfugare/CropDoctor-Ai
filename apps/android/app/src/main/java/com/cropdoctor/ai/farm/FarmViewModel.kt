@@ -158,7 +158,7 @@ class FarmViewModel(
             district = district.trim().ifBlank { null },
             state = state.trim().ifBlank { null },
             approximateLocation = approxLocation.trim().ifBlank { null },
-            area = areaText.trim().toDoubleOrNull(),
+            area = Validators.parseDecimalOrNull(areaText),
             areaUnit = areaUnit,
         )
         viewModelScope.launch {
@@ -216,9 +216,24 @@ class FarmViewModel(
             _uiState.update { it.copy(errorMessage = "Area must be a valid non-negative number.") }
             return
         }
+        val parsedArea = Validators.parseDecimalOrNull(areaText)
+        val farmArea = _uiState.value.selectedFarm?.area
+        val farmUnit = _uiState.value.selectedFarm?.areaUnit
+        if (parsedArea != null && farmArea != null && farmUnit.equals(areaUnit, ignoreCase = true)) {
+            val otherPlotsSum = _uiState.value.plots
+                .filter { it.id != plotId && it.areaUnit.equals(areaUnit, ignoreCase = true) }
+                .mapNotNull { it.area }
+                .sum()
+            if (otherPlotsSum + parsedArea > farmArea + 0.0001) {
+                _uiState.update {
+                    it.copy(errorMessage = "Total plot area (${String.format(java.util.Locale.getDefault(), "%.2f", otherPlotsSum + parsedArea)} $areaUnit) exceeds farm area ($farmArea $farmUnit).")
+                }
+                return
+            }
+        }
         val req = PlotWriteRequest(
             name = name.trim(),
-            area = areaText.trim().toDoubleOrNull(),
+            area = parsedArea,
             areaUnit = areaUnit,
             soilType = soilType.trim().ifBlank { null },
             irrigationType = irrigationType.trim().ifBlank { null },

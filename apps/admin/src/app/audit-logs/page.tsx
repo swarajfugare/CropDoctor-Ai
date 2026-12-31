@@ -1,34 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { AuditLogItem, fetchAuditLogs } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 export default function AuditLogsPage() {
-  const [logs, setLogs] = useState<AuditLogItem[] | null>(null);
   const [actionFilter, setActionFilter] = useState("");
   const [targetFilter, setTargetFilter] = useState("");
   const [limit, setLimit] = useState(50);
   const [selected, setSelected] = useState<AuditLogItem | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const res = await fetchAuditLogs({
+  const { data: logs, error, refetch } = useAdminQuery(
+    `admin:audit-logs:${limit}:${actionFilter}:${targetFilter}`,
+    () =>
+      fetchAuditLogs({
         limit,
         action: actionFilter || undefined,
         target_type: targetFilter || undefined,
-      });
-      setLogs(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load audit logs.");
-    }
-  }, [limit, actionFilter, targetFilter]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      }),
+    { staleTimeMs: 30_000, gcTimeMs: 180_000 },
+  );
 
   return (
     <AdminShell>
@@ -67,7 +59,7 @@ export default function AuditLogsPage() {
           <option value="100">Last 100</option>
           <option value="200">Last 200</option>
         </select>
-        <button type="button" className="btn" onClick={() => void load()}>
+        <button type="button" className="btn" onClick={() => void refetch(true)}>
           Refresh
         </button>
       </div>

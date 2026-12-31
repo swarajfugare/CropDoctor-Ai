@@ -44,7 +44,10 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Communication",
-    items: [{ href: "/contact-messages", label: "Contact Messages", icon: "mail" }],
+    items: [
+      { href: "/notifications", label: "Push Notifications", icon: "bell" },
+      { href: "/contact-messages", label: "Contact Messages", icon: "mail" },
+    ],
   },
   {
     label: "Platform",
@@ -66,6 +69,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   advisories: "Advisories",
   content: "Blogs",
   announcements: "Announcements",
+  notifications: "Push Notifications",
   "contact-messages": "Contact Messages",
   "audit-logs": "Activity Logs",
   settings: "Settings & Profile",

@@ -1,40 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { fetchAdminFarms, PaginatedFarms } from "@/lib/adminApi";
+import { fetchAdminFarms } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const PAGE_SIZE = 20;
 
 export default function FarmsPage() {
-  const [data, setData] = useState<PaginatedFarms | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAdminFarms({
+  const { data, isLoading: loading, error } = useAdminQuery(
+    `admin:farms:${query}:${offset}`,
+    () =>
+      fetchAdminFarms({
         q: query || undefined,
         limit: PAGE_SIZE,
         offset,
-      });
-      setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load farms.");
-    } finally {
-      setLoading(false);
-    }
-  }, [query, offset]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      }),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   function onSearchSubmit(e: FormEvent) {
     e.preventDefault();

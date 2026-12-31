@@ -35,6 +35,9 @@ export interface NodeApiConfig {
   serveWebUi: boolean;
   webDir: string;
   openMeteoBaseUrl: string;
+  fcmProjectId: string;
+  googleApplicationCredentials: string;
+  fcmServiceAccountJson: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): NodeApiConfig {
@@ -104,5 +107,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NodeApiConfig 
     openMeteoBaseUrl: (env.OPEN_METEO_BASE_URL ?? "https://api.open-meteo.com/v1")
       .trim()
       .replace(/\/$/, ""),
+    fcmProjectId: (env.FCM_PROJECT_ID ?? "").trim(),
+    googleApplicationCredentials: (env.GOOGLE_APPLICATION_CREDENTIALS ?? "").trim(),
+    fcmServiceAccountJson: (env.FCM_SERVICE_ACCOUNT_JSON ?? "").trim(),
   };
 }

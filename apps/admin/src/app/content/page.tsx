@@ -1,45 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { BlogStatus, fetchAdminBlogs, LanguageCode, PaginatedBlogs } from "@/lib/adminApi";
+import { BlogStatus, fetchAdminBlogs, LanguageCode } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const PAGE_SIZE = 20;
 
 export default function ContentPage() {
-  const [data, setData] = useState<PaginatedBlogs | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   const [language, setLanguage] = useState<"" | LanguageCode>("");
   const [statusFilter, setStatusFilter] = useState<"" | BlogStatus>("");
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAdminBlogs({
+  const { data, isLoading: loading, error } = useAdminQuery(
+    `admin:blogs:${language}:${statusFilter}:${query}:${offset}`,
+    () =>
+      fetchAdminBlogs({
         language: language || undefined,
         status: statusFilter || undefined,
         q: query || undefined,
         limit: PAGE_SIZE,
         offset,
-      });
-      setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load blog articles.");
-    } finally {
-      setLoading(false);
-    }
-  }, [language, statusFilter, query, offset]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      }),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   function onSearch(e: FormEvent) {
     e.preventDefault();

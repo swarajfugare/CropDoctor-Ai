@@ -1,5 +1,7 @@
 package com.cropdoctor.ai.domain.model
 
+import com.google.gson.annotations.SerializedName
+
 enum class SyncStatus {
     SYNCED,
     PENDING,
@@ -75,4 +77,30 @@ data class Crop(
     val currentStage: String?,
     val status: String,
     val syncStatus: SyncStatus = SyncStatus.SYNCED,
+)
+
+data class DeviceTokenRequest(
+    @SerializedName("device_token") val deviceToken: String,
+    val platform: String = "android",
+    @SerializedName("app_version") val appVersion: String? = null,
+    val language: String = "mr",
+)
+
+data class DeviceTokenDeactivateRequest(
+    @SerializedName("device_token") val deviceToken: String,
+)
+
+data class NotificationPreferencesDto(
+    @SerializedName("user_id") val userId: String,
+    @SerializedName("advisories_enabled") val advisoriesEnabled: Boolean = true,
+    @SerializedName("scan_updates_enabled") val scanUpdatesEnabled: Boolean = true,
+    @SerializedName("weather_alerts_enabled") val weatherAlertsEnabled: Boolean = true,
+    @SerializedName("announcements_enabled") val announcementsEnabled: Boolean = true,
+)
+
+data class NotificationPreferencesPatchRequest(
+    @SerializedName("advisories_enabled") val advisoriesEnabled: Boolean? = null,
+    @SerializedName("scan_updates_enabled") val scanUpdatesEnabled: Boolean? = null,
+    @SerializedName("weather_alerts_enabled") val weatherAlertsEnabled: Boolean? = null,
+    @SerializedName("announcements_enabled") val announcementsEnabled: Boolean? = null,
 )

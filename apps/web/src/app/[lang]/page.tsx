@@ -479,9 +479,18 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
               />
               <div style={{ flex: "1 1 260px" }}>
                 <h3 style={{ marginTop: 0, fontSize: "1.35rem" }}>{t.sections.downloadTitle}</h3>
-                <p className="muted" style={{ marginBottom: 12 }}>{t.sections.downloadBody}</p>
-                <div className="notice" style={{ padding: "10px 14px", fontSize: "0.88rem" }}>
-                  <strong>{t.sections.downloadUnavailable}</strong> — {t.sections.downloadNote}
+                <p className="muted" style={{ marginBottom: 14 }}>{t.sections.downloadBody}</p>
+                <div className="cta-row">
+                  <a
+                    className="btn btn-sm"
+                    href="/download/cropdoctor-ai-latest.apk"
+                    download="cropdoctor-ai-latest.apk"
+                  >
+                    {t.sections.downloadCta}
+                  </a>
+                  <Link className="btn-outline btn-sm" href={`/${lang}/download`}>
+                    {t.nav.download}
+                  </Link>
                 </div>
               </div>
             </div>

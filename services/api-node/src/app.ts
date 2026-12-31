@@ -24,6 +24,10 @@ import {
 import { FarmRepository, SupabaseFarmRepository } from "./repositories/farmRepo.js";
 import { PlotRepository, SupabasePlotRepository } from "./repositories/plotRepo.js";
 import { ProfileRepository, SupabaseProfileRepository } from "./repositories/profileRepo.js";
+import {
+  NotificationRepository,
+  SupabaseNotificationRepository,
+} from "./repositories/notificationRepo.js";
 import { PublicRepository, SupabasePublicRepository } from "./repositories/publicRepo.js";
 import {
   AdvisoryRepository,
@@ -42,12 +46,14 @@ import { registerFarmRoutes } from "./routes/farms.js";
 import { registerFollowUpRoutes } from "./routes/followUps.js";
 import { registerHealthRoutes } from "./routes/health.js";
 import { registerIntelligenceRoutes } from "./routes/intelligence.js";
+import { registerNotificationRoutes } from "./routes/notifications.js";
 import { registerPlotRoutes } from "./routes/plots.js";
 import { registerProfileRoutes } from "./routes/profile.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { registerReportRoutes } from "./routes/reports.js";
 import { registerScanRoutes } from "./routes/scans.js";
 import { EmailService, SmtpEmailService } from "./services/emailService.js";
+import { FcmService, GoogleFcmService } from "./services/fcmService.js";
 import { GeminiCropAdapter } from "./services/geminiAdapter.js";
 import {
   classifyApiRateLimit,
@@ -78,6 +84,8 @@ export interface AppDependencies {
   emailService?: EmailService;
   adminRepo?: AdminRepository;
   weatherService?: WeatherService;
+  notificationRepo?: NotificationRepository;
+  fcmService?: FcmService;
   nextHandler?: (req: IncomingMessage, res: ServerResponse) => Promise<void> | void;
 }
 
@@ -98,6 +106,8 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   const advisoryRepo = deps.advisoryRepo ?? new SupabaseAdvisoryRepository(cfg);
   const publicRepo = deps.publicRepo ?? new SupabasePublicRepository(cfg);
   const emailService = deps.emailService ?? new SmtpEmailService(cfg);
+  const notificationRepo = deps.notificationRepo ?? new SupabaseNotificationRepository(cfg);
+  const fcmService = deps.fcmService ?? new GoogleFcmService(cfg);
   const adminRepo = deps.adminRepo ?? new SupabaseAdminRepository(cfg, storageService);
   const weatherService = deps.weatherService ?? new OpenMeteoWeatherService(cfg.openMeteoBaseUrl);
 
@@ -251,6 +261,14 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   registerPublicRoutes(app, cfg, publicRepo, emailService, { scanRepo, shortShareStore });
   registerIntelligenceRoutes(app, cfg, authenticate, weatherService);
   registerAdminRoutes(app, authenticate, profileRepo, adminRepo, geminiAdapter);
+  registerNotificationRoutes(
+    app,
+    authenticate,
+    profileRepo,
+    notificationRepo,
+    fcmService,
+    adminRepo,
+  );
 
   const nextHandler = deps.nextHandler;
   if (nextHandler) {

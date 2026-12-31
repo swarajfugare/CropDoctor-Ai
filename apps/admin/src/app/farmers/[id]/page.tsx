@@ -2,29 +2,40 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
-import { AdminFarmerDetail, fetchFarmerDetail, updateAdminFarmer } from "@/lib/adminApi";
+import { fetchFarmerDetail, updateAdminFarmer } from "@/lib/adminApi";
+import { invalidateAdminQueries } from "@/lib/adminQueryCache";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 export default function FarmerDetailPage() {
   const { notify } = useToast();
   const params = useParams<{ id: string }>();
   const farmerId = params?.id ?? "";
-  const [farmer, setFarmer] = useState<AdminFarmerDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [confirmToggle, setConfirmToggle] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const {
+    data: farmer,
+    isLoading: loading,
+    error,
+    refetch,
+  } = useAdminQuery(
+    farmerId ? `admin:farmer:${farmerId}` : null,
+    () => fetchFarmerDetail(farmerId),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   async function toggleFarmerStatus() {
     if (!farmer) return;
     setUpdatingStatus(true);
     try {
       const nextActive = !farmer.is_active;
-      const updated = await updateAdminFarmer(farmer.id, { is_active: nextActive });
-      setFarmer(updated);
+      await updateAdminFarmer(farmer.id, { is_active: nextActive });
+      invalidateAdminQueries("admin:farmer");
+      await refetch();
       setConfirmToggle(false);
       notify(
         nextActive ? "Farmer account reactivated." : "Farmer account suspended.",
@@ -36,16 +47,6 @@ export default function FarmerDetailPage() {
       setUpdatingStatus(false);
     }
   }
-
-  useEffect(() => {
-    if (!farmerId) return;
-    setLoading(true);
-    setError(null);
-    fetchFarmerDetail(farmerId)
-      .then(setFarmer)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load farmer."))
-      .finally(() => setLoading(false));
-  }, [farmerId]);
 
   return (
     <AdminShell>

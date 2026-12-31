@@ -86,9 +86,9 @@ export function AdvisoryForm({ initial, submitLabel, onSubmit }: AdvisoryFormPro
 
       {error && <div className="error">{error}</div>}
 
-      <div className="grid" style={{ marginTop: 0 }}>
-        <label style={{ display: "grid", gap: 6 }}>
-          <span className="muted">Linked Disease Knowledge *</span>
+      <div className="form-grid">
+        <label className="field">
+          <span className="field-label">Linked Disease Knowledge <span className="field-required">*</span></span>
           <select
             className="select"
             required
@@ -108,8 +108,8 @@ export function AdvisoryForm({ initial, submitLabel, onSubmit }: AdvisoryFormPro
           </select>
         </label>
 
-        <label style={{ display: "grid", gap: 6 }}>
-          <span className="muted">Language *</span>
+        <label className="field">
+          <span className="field-label">Language <span className="field-required">*</span></span>
           <select
             className="select"
             value={language}
@@ -136,8 +136,8 @@ export function AdvisoryForm({ initial, submitLabel, onSubmit }: AdvisoryFormPro
         )}
       </div>
 
-      <label style={{ display: "grid", gap: 6 }}>
-        <span className="muted">Advisory Title *</span>
+      <label className="field">
+        <span className="field-label">Advisory Title <span className="field-required">*</span></span>
         <input
           className="input"
           required
@@ -147,8 +147,8 @@ export function AdvisoryForm({ initial, submitLabel, onSubmit }: AdvisoryFormPro
         />
       </label>
 
-      <label style={{ display: "grid", gap: 6 }}>
-        <span className="muted">Preventive &amp; Management Guidance *</span>
+      <label className="field">
+        <span className="field-label">Preventive &amp; Management Guidance <span className="field-required">*</span></span>
         <textarea
           className="input"
           required

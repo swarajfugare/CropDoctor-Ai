@@ -1045,3 +1045,55 @@ export const updateAdminAnnouncement = (id: string, payload: Partial<AdminAnnoun
 
 export const deleteAdminAnnouncement = (id: string) =>
   adminMutate<void>(`/admin/announcements/${encodeURIComponent(id)}`, "DELETE");
+
+export type NotificationCategory = "advisories" | "scan_updates" | "weather_alerts" | "announcements";
+export type NotificationTargetType = "all" | "language" | "district" | "crop" | "user_ids";
+
+export interface AdminNotificationStatus {
+  fcm_configured: boolean;
+  active_devices_count: number;
+  total_notifications_sent: number;
+  total_deliveries: number;
+  failed_deliveries: number;
+}
+
+export interface AdminNotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  category: NotificationCategory;
+  language: string;
+  target_type: NotificationTargetType;
+  target_payload: Record<string, unknown>;
+  deep_link: string;
+  status: "pending" | "sent" | "partial" | "failed";
+  recipient_count: number;
+  delivered_count: number;
+  failed_count: number;
+  error_summary: string | null;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export const getAdminNotificationStatus = () =>
+  adminGet<AdminNotificationStatus>("/admin/notifications/status");
+
+export const listAdminNotifications = (limit = 20, offset = 0) =>
+  adminGet<{ items: AdminNotificationItem[]; total: number; fcm_configured: boolean }>(
+    `/admin/notifications?limit=${limit}&offset=${offset}`,
+  );
+
+export const sendAdminNotification = (payload: {
+  title: string;
+  body: string;
+  category: NotificationCategory;
+  language: "mr" | "hi" | "en" | "all";
+  target_type: NotificationTargetType;
+  target_payload: Record<string, unknown>;
+  deep_link: string;
+}) =>
+  adminMutate<{ notification: AdminNotificationItem; fcm_configured: boolean }>(
+    "/admin/notifications",
+    "POST",
+    payload,
+  );

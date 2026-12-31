@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useToast } from "@/components/ToastProvider";
 import {
@@ -12,10 +12,16 @@ import {
   updateAdminMe,
   updateAdminPassword,
 } from "@/lib/adminApi";
+import { invalidateAdminQueries } from "@/lib/adminQueryCache";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 export default function SettingsPage() {
   const { notify } = useToast();
-  const [loading, setLoading] = useState(true);
+  const { data: me, isLoading: loading } = useAdminQuery("admin:me", fetchAdminMe, {
+    staleTimeMs: 120_000,
+    gcTimeMs: 600_000,
+  });
+  const hydratedRef = useRef(false);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState<LanguageCode>("en");
@@ -32,20 +38,16 @@ export default function SettingsPage() {
   const [checkingDiag, setCheckingDiag] = useState(false);
 
   useEffect(() => {
-    fetchAdminMe()
-      .then((me) => {
-        setFullName(me.full_name);
-        setPhone(me.phone ?? "");
-        setPreferredLanguage(me.preferred_language ?? "en");
-        setDistrict(me.district ?? "");
-        setStateName(me.state ?? "");
-        setEmail(me.email ?? "");
-      })
-      .catch((err) => {
-        notify(err instanceof Error ? err.message : "Failed to load profile.", "error");
-      })
-      .finally(() => setLoading(false));
-  }, [notify]);
+    if (me && !hydratedRef.current) {
+      hydratedRef.current = true;
+      setFullName(me.full_name);
+      setPhone(me.phone ?? "");
+      setPreferredLanguage(me.preferred_language ?? "en");
+      setDistrict(me.district ?? "");
+      setStateName(me.state ?? "");
+      setEmail(me.email ?? "");
+    }
+  }, [me]);
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();

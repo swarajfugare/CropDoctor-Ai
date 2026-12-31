@@ -1,11 +1,13 @@
 package com.cropdoctor.ai.data.remote
 
+import com.cropdoctor.ai.domain.model.*
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
@@ -245,4 +247,19 @@ interface CropDoctorApi {
         @Query("date_from") dateFrom: String? = null,
         @Query("date_to") dateTo: String? = null,
     ): CalendarResponseDto
+
+    // Push Notifications: Device Registration & Preferences
+    @POST("notifications/device-token")
+    suspend fun registerDeviceToken(@Body body: DeviceTokenRequest): Response<Unit>
+
+    @HTTP(method = "DELETE", path = "notifications/device-token", hasBody = true)
+    suspend fun deactivateDeviceToken(@Body body: DeviceTokenDeactivateRequest): Response<Unit>
+
+    @GET("notifications/preferences")
+    suspend fun getNotificationPreferences(): NotificationPreferencesDto
+
+    @PUT("notifications/preferences")
+    suspend fun updateNotificationPreferences(
+        @Body body: NotificationPreferencesPatchRequest,
+    ): NotificationPreferencesDto
 }

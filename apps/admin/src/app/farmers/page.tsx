@@ -1,45 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { useToast } from "@/components/ToastProvider";
-import { downloadAdminCsv, fetchFarmers, PaginatedFarmers } from "@/lib/adminApi";
+import { downloadAdminCsv, fetchFarmers } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const PAGE_SIZE = 20;
 
 export default function FarmersPage() {
   const { notify } = useToast();
   const [exporting, setExporting] = useState(false);
-  const [data, setData] = useState<PaginatedFarmers | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [offset, setOffset] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchFarmers({
+  const { data, isLoading: loading, error } = useAdminQuery(
+    `admin:farmers:${query}:${statusFilter}:${offset}`,
+    () =>
+      fetchFarmers({
         q: query || undefined,
         is_active: statusFilter === "all" ? undefined : statusFilter === "active",
         limit: PAGE_SIZE,
         offset,
-      });
-      setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load farmers.");
-    } finally {
-      setLoading(false);
-    }
-  }, [query, statusFilter, offset]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      }),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   function onSearchSubmit(e: FormEvent) {
     e.preventDefault();

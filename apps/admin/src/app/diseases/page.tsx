@@ -1,45 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { fetchAdminDiseases, LanguageCode, PaginatedDiseases } from "@/lib/adminApi";
+import { fetchAdminDiseases, LanguageCode } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const PAGE_SIZE = 20;
 
 export default function DiseasesPage() {
-  const [data, setData] = useState<PaginatedDiseases | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   const [language, setLanguage] = useState<"" | LanguageCode>("");
   const [published, setPublished] = useState<"" | "true" | "false">("");
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAdminDiseases({
+  const { data, isLoading: loading, error } = useAdminQuery(
+    `admin:diseases:${language}:${published}:${query}:${offset}`,
+    () =>
+      fetchAdminDiseases({
         language: language || undefined,
         is_published: published === "" ? undefined : published === "true",
         q: query || undefined,
         limit: PAGE_SIZE,
         offset,
-      });
-      setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load disease knowledge.");
-    } finally {
-      setLoading(false);
-    }
-  }, [language, published, query, offset]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      }),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   function onSearch(e: FormEvent) {
     e.preventDefault();

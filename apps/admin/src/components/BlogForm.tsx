@@ -89,8 +89,8 @@ export function BlogForm({ initial, submitLabel, onSubmit }: BlogFormProps) {
         </label>
       </div>
 
-      <label style={{ display: "grid", gap: 6 }}>
-        <span className="muted">Article Title *</span>
+      <label className="field">
+        <span className="field-label">Article Title <span className="field-required">*</span></span>
         <input
           className="input"
           required
@@ -100,8 +100,8 @@ export function BlogForm({ initial, submitLabel, onSubmit }: BlogFormProps) {
         />
       </label>
 
-      <label style={{ display: "grid", gap: 6 }}>
-        <span className="muted">Summary</span>
+      <label className="field">
+        <span className="field-label">Summary</span>
         <textarea
           className="input"
           rows={2}
@@ -111,8 +111,8 @@ export function BlogForm({ initial, submitLabel, onSubmit }: BlogFormProps) {
         />
       </label>
 
-      <label style={{ display: "grid", gap: 6 }}>
-        <span className="muted">Article Body *</span>
+      <label className="field">
+        <span className="field-label">Article Body <span className="field-required">*</span></span>
         <textarea
           className="input"
           required

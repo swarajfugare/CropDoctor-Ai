@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import {
-  AdminScanDetail,
   fetchAdminScanDetail,
   ReviewAction,
   submitScanReview,
 } from "@/lib/adminApi";
+import { invalidateAdminQueries } from "@/lib/adminQueryCache";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const ACTION_LABELS: Record<ReviewAction, string> = {
   confirm_prediction: "Confirm AI prediction",
@@ -22,9 +23,7 @@ const ACTION_LABELS: Record<ReviewAction, string> = {
 export default function ScanDetailPage() {
   const params = useParams<{ id: string }>();
   const scanId = params?.id ?? "";
-  const [scan, setScan] = useState<AdminScanDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [action, setAction] = useState<ReviewAction>("confirm_prediction");
   const [classification, setClassification] = useState("");
@@ -33,23 +32,22 @@ export default function ScanDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitMsg, setSubmitMsg] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    if (!scanId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAdminScanDetail(scanId);
-      setScan(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load scan detail.");
-    } finally {
-      setLoading(false);
-    }
-  }, [scanId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    data: scan,
+    isLoading: loading,
+    error: queryError,
+    refetch,
+  } = useAdminQuery(
+    scanId ? `admin:scan:${scanId}` : null,
+    () => fetchAdminScanDetail(scanId),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
+  const error = actionError ?? queryError;
+  const setError = setActionError;
+  const load = async () => {
+    invalidateAdminQueries("admin:scan");
+    await refetch();
+  };
 
   function onPrepareReview(e: FormEvent) {
     e.preventDefault();

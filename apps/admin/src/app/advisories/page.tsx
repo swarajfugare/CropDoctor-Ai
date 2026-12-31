@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import {
   AdvisoryStatus,
   fetchAdminAdvisories,
   LanguageCode,
-  PaginatedAdvisories,
 } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 const PAGE_SIZE = 20;
 
@@ -19,10 +19,6 @@ function statusBadge(status: AdvisoryStatus): string {
 }
 
 export default function AdvisoriesPage() {
-  const [data, setData] = useState<PaginatedAdvisories | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   const [language, setLanguage] = useState<"" | LanguageCode>("");
   const [reviewStatus, setReviewStatus] = useState<"" | AdvisoryStatus>("");
   const [cropInput, setCropInput] = useState("");
@@ -30,29 +26,19 @@ export default function AdvisoriesPage() {
   const [filters, setFilters] = useState({ crop_name: "", q: "" });
   const [offset, setOffset] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAdminAdvisories({
+  const { data, isLoading: loading, error } = useAdminQuery(
+    `admin:advisories:${language}:${reviewStatus}:${filters.crop_name}:${filters.q}:${offset}`,
+    () =>
+      fetchAdminAdvisories({
         language: language || undefined,
         review_status: reviewStatus || undefined,
         crop_name: filters.crop_name || undefined,
         q: filters.q || undefined,
         limit: PAGE_SIZE,
         offset,
-      });
-      setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load advisories.");
-    } finally {
-      setLoading(false);
-    }
-  }, [language, reviewStatus, filters, offset]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      }),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   function onSearch(e: FormEvent) {
     e.preventDefault();

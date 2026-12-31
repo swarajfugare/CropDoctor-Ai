@@ -44,6 +44,8 @@ export interface Dictionary {
     viewAll: string;
     downloadTitle: string;
     downloadBody: string;
+    downloadCta: string;
+    downloadReadyNote: string;
     downloadUnavailable: string;
     downloadNote: string;
   };
@@ -155,7 +157,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       viewAll: "सर्व पहा",
       downloadTitle: "अँड्रॉइड ॲप डाउनलोड",
       downloadBody:
-        "शेतातील इंटरनेटशिवाय नोंदी ठेवण्यासाठी, पीक डायरी, खर्च नोंद आणि प्राथमिक पानांच्या तपासणीसाठी CropDoctor AI अँड्रॉइड ॲप तयार केले जात आहे.",
+        "शेतातील इंटरनेटशिवाय नोंदी ठेवण्यासाठी, पीक डायरी, खर्च नोंद आणि प्राथमिक पानांच्या तपासणीसाठी CropDoctor AI अँड्रॉइड ॲप आता डाउनलोडसाठी उपलब्ध आहे.",
+      downloadCta: "लेटेस्ट APK डाउनलोड करा",
+      downloadReadyNote: "सत्यापित व स्वाक्षरी केलेला प्रोडक्शन Android रिलीझ APK.",
       downloadUnavailable: "सध्या सत्यापित रिलीझ APK उपलब्ध नाही (लवकरच येत आहे).",
       downloadNote:
         "सुरक्षिततेसाठी आम्ही फक्त तपासलेले आणि स्वाक्षरी केलेले रिलीझ APK येथे देतो. डीबग बिल्ड सार्वजनिक डाउनलोड म्हणून दिले जात नाही.",
@@ -319,7 +323,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       viewAll: "सभी देखें",
       downloadTitle: "एंड्रॉइड ऐप डाउनलोड",
       downloadBody:
-        "बिना इंटरनेट के खेती रिकॉर्ड, डायरी, खर्च और प्रारंभिक पत्ती जांच के लिए CropDoctor AI एंड्रॉइड ऐप तैयार किया जा रहा है।",
+        "बिना इंटरनेट के खेती रिकॉर्ड, डायरी, खर्च और प्रारंभिक पत्ती जांच के लिए CropDoctor AI एंड्रॉइड ऐप अब डाउनलोड के लिए उपलब्ध है।",
+      downloadCta: "नवीनतम APK डाउनलोड करें",
+      downloadReadyNote: "सत्यापित और हस्ताक्षरित प्रोडक्शन Android रिलीज़ APK।",
       downloadUnavailable: "अभी सत्यापित रिलीज़ APK उपलब्ध नहीं है (जल्द आ रहा है)।",
       downloadNote:
         "सुरक्षा के लिए केवल सत्यापित रिलीज़ APK ही सार्वजनिक रूप से उपलब्ध कराया जाएगा। डीबग बिल्ड को रिलीज़ के रूप में साझा नहीं किया जाता।",
@@ -463,6 +469,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       downloadTitle: "Android App Download",
       downloadBody:
         "Track farms, plots, crops, diary entries, expenses, and offline-friendly crop screening with the CropDoctor AI Android application.",
+      downloadCta: "Download Latest APK",
+      downloadReadyNote: "Verified, signed production Android release APK.",
       downloadUnavailable: "No verified release APK is currently published (coming soon).",
       downloadNote:
         "Only verified, signed release APKs will be linked here. Debug builds are intentionally never published as production downloads.",

@@ -2,26 +2,19 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { AdminFarmDetail, fetchAdminFarmDetail } from "@/lib/adminApi";
+import { fetchAdminFarmDetail } from "@/lib/adminApi";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 export default function FarmDetailPage() {
   const params = useParams<{ id: string }>();
   const farmId = params?.id ?? "";
-  const [farm, setFarm] = useState<AdminFarmDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (!farmId) return;
-    setLoading(true);
-    setError(null);
-    fetchAdminFarmDetail(farmId)
-      .then(setFarm)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load farm."))
-      .finally(() => setLoading(false));
-  }, [farmId]);
+  const { data: farm, isLoading: loading, error } = useAdminQuery(
+    farmId ? `admin:farm:${farmId}` : null,
+    () => fetchAdminFarmDetail(farmId),
+    { staleTimeMs: 45_000, gcTimeMs: 300_000 },
+  );
 
   const totalCrops = farm ? farm.plots.reduce((acc, p) => acc + p.crops.length, 0) : 0;
 

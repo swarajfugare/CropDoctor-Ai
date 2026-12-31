@@ -9,10 +9,32 @@ object Validators {
     fun isValidPassword(value: String): Boolean = value.length >= 6
 
     fun isValidNonNegativeDecimal(value: String): Boolean {
-        val trimmed = value.trim()
+        val trimmed = value.trim().replace(',', '.')
         if (trimmed.isEmpty()) return true
         val parsed = trimmed.toDoubleOrNull() ?: return false
         return parsed >= 0.0 && parsed.isFinite()
+    }
+
+    fun parseDecimalOrNull(value: String): Double? {
+        val trimmed = value.trim().replace(',', '.')
+        if (trimmed.isEmpty()) return null
+        return trimmed.toDoubleOrNull()?.takeIf { it >= 0.0 && it.isFinite() }
+    }
+
+    fun sanitizeDecimalInput(raw: String): String {
+        val normalized = raw.replace(',', '.')
+        val sb = StringBuilder(normalized.length)
+        var hasDot = false
+        for (ch in normalized) {
+            if (ch.isDigit()) {
+                sb.append(ch)
+            } else if (ch == '.' && !hasDot) {
+                if (sb.isEmpty()) sb.append('0')
+                sb.append('.')
+                hasDot = true
+            }
+        }
+        return sb.toString()
     }
 
     fun isValidOptionalDate(value: String): Boolean {
