@@ -76,17 +76,32 @@ interface ReleaseMetadata {
   size_bytes: number;
   sha256: string;
   released_at: string;
+  release_notes?: string | null;
 }
 
 function getReleaseMetadata(): ReleaseMetadata | null {
-  try {
-    const metaPath = path.join(process.cwd(), "public", "downloads", "release-metadata.json");
-    const apkPath = path.join(process.cwd(), "public", "downloads", "cropdoctor-ai-latest.apk");
-    if (!fs.existsSync(metaPath) || !fs.existsSync(apkPath)) return null;
-    return JSON.parse(fs.readFileSync(metaPath, "utf8")) as ReleaseMetadata;
-  } catch {
-    return null;
+  const candidates = [
+    path.join(process.cwd(), "public", "downloads"),
+    path.resolve(process.cwd(), "..", "..", "apps", "web", "public", "downloads"),
+  ];
+  for (const dir of candidates) {
+    try {
+      const metaPath = path.join(dir, "release-metadata.json");
+      const apkPath = path.join(dir, "cropdoctor-ai-latest.apk");
+      if (fs.existsSync(metaPath) && fs.existsSync(apkPath)) {
+        const stat = fs.statSync(apkPath);
+        const parsed = JSON.parse(fs.readFileSync(metaPath, "utf8")) as ReleaseMetadata;
+        return {
+          ...parsed,
+          size_bytes: stat.size,
+          download_url: "/download/cropdoctor-ai-latest.apk",
+        };
+      }
+    } catch {
+      // Try next candidate
+    }
   }
+  return null;
 }
 
 export async function generateMetadata({

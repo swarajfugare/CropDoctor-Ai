@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
@@ -251,5 +254,94 @@ describe("APK Download & Push Notifications API", () => {
     expect(json.notification.failed_count).toBe(1);
 
     await app.close();
+  });
+
+  it("allows Super Admin to upload a valid APK and serves it on website download endpoints", async () => {
+    const tmpWebDir = fs.mkdtempSync(path.join(os.tmpdir(), "cropdoctor-apk-test-"));
+    try {
+      const cfg = loadConfig({
+        ...process.env,
+        NODE_ENV: "test",
+        SUPABASE_URL: "https://example.supabase.co",
+        SUPABASE_ANON_KEY: "anon-key",
+        WEB_DIR: tmpWebDir,
+      });
+
+      const app = await buildApp({
+        config: cfg,
+        jwtVerifier: async () => ({
+          userId: "99999999-9999-4999-8999-999999999999",
+          email: "admin@example.com",
+          accessToken: "admin-jwt",
+        }),
+        profileRepo: makeFakeProfileRepo("super_admin"),
+        notificationRepo: makeFakeNotificationRepo(),
+        fcmService: unconfiguredFcm,
+      });
+
+      // Reject non-APK file
+      const boundaryBad = "----testboundarybad";
+      const badBody = Buffer.concat([
+        Buffer.from(
+          `--${boundaryBad}\r\nContent-Disposition: form-data; name="version_name"\r\n\r\n1.0.1\r\n` +
+            `--${boundaryBad}\r\nContent-Disposition: form-data; name="version_code"\r\n\r\n2\r\n` +
+            `--${boundaryBad}\r\nContent-Disposition: form-data; name="file"; filename="bad.txt"\r\nContent-Type: text/plain\r\n\r\nnot-an-apk\r\n` +
+            `--${boundaryBad}--\r\n`,
+        ),
+      ]);
+      const badRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/app-release/upload",
+        headers: {
+          authorization: "Bearer admin-jwt",
+          "content-type": `multipart/form-data; boundary=${boundaryBad}`,
+        },
+        payload: badBody,
+      });
+      expect(badRes.statusCode).toBe(422);
+
+      // Upload valid APK (starts with PK\x03\x04)
+      const boundaryOk = "----testboundaryok";
+      const fakeApkBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x41, 0x42]);
+      const okBody = Buffer.concat([
+        Buffer.from(
+          `--${boundaryOk}\r\nContent-Disposition: form-data; name="version_name"\r\n\r\n1.2.3\r\n` +
+            `--${boundaryOk}\r\nContent-Disposition: form-data; name="version_code"\r\n\r\n5\r\n` +
+            `--${boundaryOk}\r\nContent-Disposition: form-data; name="release_notes"\r\n\r\nBug fixes\r\n` +
+            `--${boundaryOk}\r\nContent-Disposition: form-data; name="file"; filename="app-release.apk"\r\nContent-Type: application/vnd.android.package-archive\r\n\r\n`,
+        ),
+        fakeApkBytes,
+        Buffer.from(`\r\n--${boundaryOk}--\r\n`),
+      ]);
+      const uploadRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/app-release/upload",
+        headers: {
+          authorization: "Bearer admin-jwt",
+          "content-type": `multipart/form-data; boundary=${boundaryOk}`,
+        },
+        payload: okBody,
+      });
+      expect(uploadRes.statusCode).toBe(201);
+      const uploaded = uploadRes.json();
+      expect(uploaded.version_name).toBe("1.2.3");
+      expect(uploaded.version_code).toBe(5);
+      expect(uploaded.download_filename).toBe("cropdoctor-ai-v1.2.3.apk");
+      expect(uploaded.size_bytes).toBe(fakeApkBytes.length);
+
+      // Public app-release and download endpoint serve the newly uploaded APK
+      const metaRes = await app.inject({ method: "GET", url: "/api/v1/public/app-release" });
+      expect(metaRes.statusCode).toBe(200);
+      expect(metaRes.json().version_name).toBe("1.2.3");
+
+      const dlRes = await app.inject({ method: "GET", url: "/download/cropdoctor-ai-latest.apk" });
+      expect(dlRes.statusCode).toBe(200);
+      expect(dlRes.headers["content-disposition"]).toContain("cropdoctor-ai-v1.2.3.apk");
+      expect(Buffer.compare(dlRes.rawPayload, fakeApkBytes)).toBe(0);
+
+      await app.close();
+    } finally {
+      fs.rmSync(tmpWebDir, { recursive: true, force: true });
+    }
   });
 });

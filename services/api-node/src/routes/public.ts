@@ -20,6 +20,7 @@ import {
   verifyShareToken,
 } from "../services/shareTokenService.js";
 import { AppError, NotFoundError, ValidationError } from "../utils/errors.js";
+import { readAppReleaseMetadata, resolveDownloadsDir } from "../utils/appReleaseStorage.js";
 
 const diseaseQuerySchema = z.object({
   language: languageCodeEnum.default("mr"),
@@ -229,73 +230,23 @@ export function registerPublicRoutes(
   // --- Signed Production APK Release & Download Endpoints ---
   let apkDownloadCount = 0;
 
-  function resolveDownloadsDir(): string | null {
-    const candidates = [
-      path.join(cfg.webDir, "public", "downloads"),
-      path.resolve(process.cwd(), "apps", "web", "public", "downloads"),
-      path.resolve(process.cwd(), "..", "..", "apps", "web", "public", "downloads"),
-    ];
-    for (const dir of candidates) {
-      if (fs.existsSync(path.join(dir, "cropdoctor-ai-latest.apk"))) {
-        return dir;
-      }
-    }
-    return null;
-  }
-
-  function readAppReleaseMetadata(): Record<string, unknown> | null {
-    const dir = resolveDownloadsDir();
-    if (!dir) return null;
-    const metaPath = path.join(dir, "release-metadata.json");
-    const apkPath = path.join(dir, "cropdoctor-ai-latest.apk");
-    if (!fs.existsSync(apkPath)) return null;
-    const stat = fs.statSync(apkPath);
-    if (fs.existsSync(metaPath)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(metaPath, "utf8")) as Record<string, unknown>;
-        return {
-          ...parsed,
-          size_bytes: stat.size,
-          download_url: "/download/cropdoctor-ai-latest.apk",
-          download_count: apkDownloadCount,
-          available: true,
-        };
-      } catch {
-        // Fallback to stat-derived metadata below
-      }
-    }
-    return {
-      application_id: "com.cropdoctor.ai",
-      version_name: "0.9.0-rc1",
-      version_code: 1,
-      min_sdk: 24,
-      target_sdk: 35,
-      filename: "cropdoctor-ai-latest.apk",
-      download_filename: "cropdoctor-ai-latest.apk",
-      download_url: "/download/cropdoctor-ai-latest.apk",
-      size_bytes: stat.size,
-      download_count: apkDownloadCount,
-      available: true,
-    };
-  }
-
   app.get("/api/v1/public/app-release", async (_request, reply) => {
-    const meta = readAppReleaseMetadata();
+    const meta = readAppReleaseMetadata(cfg, apkDownloadCount);
     if (!meta) {
       throw new NotFoundError("Android release APK");
     }
-    reply.header("Cache-Control", "public, max-age=120");
+    reply.header("Cache-Control", "public, max-age=60");
     return meta;
   });
 
   app.get("/download/cropdoctor-ai-latest.apk", async (request, reply) => {
-    const dir = resolveDownloadsDir();
+    const dir = resolveDownloadsDir(cfg, false);
     if (!dir) {
       throw new NotFoundError("Android release APK");
     }
     const apkPath = path.join(dir, "cropdoctor-ai-latest.apk");
     const stat = fs.statSync(apkPath);
-    const meta = readAppReleaseMetadata();
+    const meta = readAppReleaseMetadata(cfg, apkDownloadCount);
     const downloadFilename =
       typeof meta?.download_filename === "string" && meta.download_filename.trim()
         ? meta.download_filename.trim()
@@ -316,7 +267,7 @@ export function registerPublicRoutes(
     reply.header("Content-Disposition", `attachment; filename="${downloadFilename}"`);
     reply.header("Content-Length", String(stat.size));
     reply.header("X-Content-Type-Options", "nosniff");
-    reply.header("Cache-Control", "public, max-age=300");
+    reply.header("Cache-Control", "public, max-age=60");
 
     if (request.method === "HEAD") {
       return reply.code(200).send();

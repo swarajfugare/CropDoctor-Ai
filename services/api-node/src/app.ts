@@ -136,7 +136,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   });
 
   await app.register(multipart, {
-    limits: { fileSize: cfg.maxUploadSizeBytes, files: 1 },
+    limits: { fileSize: Math.max(cfg.maxUploadSizeBytes, 150 * 1024 * 1024), files: 1 },
   });
 
   const generateRateLimitKey = createRateLimitKeyGenerator(verifier);
@@ -262,7 +262,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   registerAdvisoryRoutes(app, advisoryRepo);
   registerPublicRoutes(app, cfg, publicRepo, emailService, { scanRepo, shortShareStore });
   registerIntelligenceRoutes(app, cfg, authenticate, weatherService);
-  registerAdminRoutes(app, authenticate, profileRepo, adminRepo, geminiAdapter);
+  registerAdminRoutes(app, authenticate, profileRepo, adminRepo, geminiAdapter, cfg);
   registerNotificationRoutes(
     app,
     authenticate,

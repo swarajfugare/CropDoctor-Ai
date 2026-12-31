@@ -5,12 +5,15 @@ import { AdminShell } from "@/components/AdminShell";
 import { useToast } from "@/components/ToastProvider";
 import {
   API_BASE_URL,
+  AdminAppRelease,
   AiDiagnosticsResult,
   LanguageCode,
   fetchAdminMe,
   fetchAiDiagnostics,
+  getAdminAppRelease,
   updateAdminMe,
   updateAdminPassword,
+  uploadAdminAppRelease,
 } from "@/lib/adminApi";
 import { invalidateAdminQueries } from "@/lib/adminQueryCache";
 import { useAdminQuery } from "@/lib/useAdminQuery";
@@ -36,6 +39,23 @@ export default function SettingsPage() {
 
   const [diag, setDiag] = useState<AiDiagnosticsResult | null>(null);
   const [checkingDiag, setCheckingDiag] = useState(false);
+
+  const [appRelease, setAppRelease] = useState<AdminAppRelease | null>(null);
+  const [apkFile, setApkFile] = useState<File | null>(null);
+  const [apkVersionName, setApkVersionName] = useState("0.9.1");
+  const [apkVersionCode, setApkVersionCode] = useState("2");
+  const [apkNotes, setApkNotes] = useState("");
+  const [uploadingApk, setUploadingApk] = useState(false);
+
+  useEffect(() => {
+    void getAdminAppRelease()
+      .then((res) => {
+        setAppRelease(res);
+        if (res.version_name) setApkVersionName(res.version_name);
+        if (typeof res.version_code === "number") setApkVersionCode(String(res.version_code + 1));
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (me && !hydratedRef.current) {
@@ -101,6 +121,39 @@ export default function SettingsPage() {
       notify(err instanceof Error ? err.message : "Diagnostics failed.", "error");
     } finally {
       setCheckingDiag(false);
+    }
+  }
+
+  async function handleApkUpload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!apkFile) {
+      notify("Please select a .apk file first.", "error");
+      return;
+    }
+    if (!apkFile.name.toLowerCase().endsWith(".apk")) {
+      notify("Only .apk files are supported.", "error");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("version_name", apkVersionName.trim() || "1.0.0");
+    fd.append("version_code", apkVersionCode.trim() || "1");
+    if (apkNotes.trim()) fd.append("release_notes", apkNotes.trim());
+    fd.append("file", apkFile);
+
+    setUploadingApk(true);
+    try {
+      const updated = await uploadAdminAppRelease(fd);
+      setAppRelease(updated);
+      setApkFile(null);
+      setApkNotes("");
+      if (typeof updated.version_code === "number") {
+        setApkVersionCode(String(updated.version_code + 1));
+      }
+      notify(`APK v${updated.version_name} uploaded & published to website!`, "success");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "APK upload failed.", "error");
+    } finally {
+      setUploadingApk(false);
     }
   }
 
@@ -210,6 +263,94 @@ export default function SettingsPage() {
               <button type="submit" className="btn" disabled={savingPassword}>
                 {savingPassword ? "Updating…" : "Update Password"}
               </button>
+            </form>
+          </div>
+
+          <div className="card">
+            <h2 style={{ marginTop: 0, fontSize: "1.1rem" }}>Android App Release (Website APK)</h2>
+            <p className="muted" style={{ marginBottom: 12 }}>
+              Upload a signed <code>.apk</code> file here. The public website Download button will immediately serve this APK.
+            </p>
+            {appRelease?.available ? (
+              <div className="card" style={{ background: "#f7faf7", marginBottom: 14, padding: 12, fontSize: "0.86rem" }}>
+                <div>
+                  <strong>Active Release:</strong> v{appRelease.version_name} (Build {appRelease.version_code}) ·{" "}
+                  {appRelease.size_bytes ? `${(appRelease.size_bytes / (1024 * 1024)).toFixed(2)} MB` : "—"}
+                </div>
+                <div className="muted" style={{ marginTop: 4, wordBreak: "break-all" }}>
+                  File: <code>{appRelease.download_filename}</code>
+                  {appRelease.sha256 ? ` · SHA-256: ${appRelease.sha256.slice(0, 16)}…` : ""}
+                </div>
+                {appRelease.released_at && (
+                  <div className="muted" style={{ marginTop: 2 }}>
+                    Published: {new Date(appRelease.released_at).toLocaleString()}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="muted" style={{ marginBottom: 12 }}>No APK currently uploaded.</p>
+            )}
+            <form onSubmit={handleApkUpload} style={{ display: "grid", gap: 10 }}>
+              <div>
+                <label className="muted" htmlFor="apk-file">Signed APK File (.apk) *</label>
+                <input
+                  id="apk-file"
+                  type="file"
+                  accept=".apk,application/vnd.android.package-archive"
+                  className="input"
+                  onChange={(e) => setApkFile(e.target.files?.[0] ?? null)}
+                  required
+                />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div>
+                  <label className="muted" htmlFor="apk-ver-name">Version Name *</label>
+                  <input
+                    id="apk-ver-name"
+                    className="input"
+                    value={apkVersionName}
+                    onChange={(e) => setApkVersionName(e.target.value)}
+                    placeholder="e.g. 0.9.1"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="muted" htmlFor="apk-ver-code">Version Code *</label>
+                  <input
+                    id="apk-ver-code"
+                    type="number"
+                    min={1}
+                    className="input"
+                    value={apkVersionCode}
+                    onChange={(e) => setApkVersionCode(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="muted" htmlFor="apk-notes">Release Notes (Optional)</label>
+                <input
+                  id="apk-notes"
+                  className="input"
+                  value={apkNotes}
+                  onChange={(e) => setApkNotes(e.target.value)}
+                  placeholder="What's new in this APK release"
+                />
+              </div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <button type="submit" className="btn" disabled={uploadingApk}>
+                  {uploadingApk ? "Uploading APK…" : "Upload & Publish APK"}
+                </button>
+                {appRelease?.available && (
+                  <a
+                    href="/download/cropdoctor-ai-latest.apk"
+                    download={appRelease.download_filename || "cropdoctor-ai-latest.apk"}
+                    className="btn-outline btn-sm"
+                  >
+                    Test Download
+                  </a>
+                )}
+              </div>
             </form>
           </div>
 

@@ -1,5 +1,6 @@
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { NodeApiConfig } from "../config/env.js";
 import { AuthenticatedUser, ensureSuperAdmin } from "../middleware/auth.js";
 import { AdminRepository } from "../repositories/adminRepo.js";
 import { ProfileRepository } from "../repositories/profileRepo.js";
@@ -25,6 +26,11 @@ import {
   uuidSchema,
 } from "../schemas/api.js";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
+import {
+  MAX_APK_UPLOAD_BYTES,
+  readAppReleaseMetadata,
+  saveUploadedApk,
+} from "../utils/appReleaseStorage.js";
 
 function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -57,6 +63,7 @@ export function registerAdminRoutes(
   profileRepo: ProfileRepository,
   adminRepo: AdminRepository,
   geminiAdapter?: GeminiCropAdapter,
+  cfg?: NodeApiConfig,
 ): void {
   async function requireSuperAdmin(
     authHeader: string | undefined,
@@ -726,5 +733,64 @@ export function registerAdminRoutes(
       .header("Content-Type", "text/csv; charset=utf-8")
       .header("Content-Disposition", 'attachment; filename="cropdoctor-scans.csv"')
       .send(csv);
+  });
+
+  app.get("/api/v1/admin/app-release", async (request) => {
+    await requireSuperAdmin(request.headers.authorization);
+    if (!cfg) {
+      return { available: false };
+    }
+    const meta = readAppReleaseMetadata(cfg, 0);
+    return meta ?? { available: false };
+  });
+
+  app.post("/api/v1/admin/app-release/upload", async (request, reply) => {
+    const { user } = await requireSuperAdmin(request.headers.authorization);
+    if (!cfg) {
+      throw new ValidationError("Server configuration unavailable for APK storage.");
+    }
+    if (!request.isMultipart()) {
+      throw new ValidationError("Expected multipart/form-data request.");
+    }
+
+    const part = await request.file({
+      limits: { fileSize: MAX_APK_UPLOAD_BYTES, files: 1 },
+    });
+    if (!part) {
+      throw new ValidationError("APK file field is required.");
+    }
+
+    const buffer = await part.toBuffer();
+    const fields = part.fields as Record<string, { value?: unknown } | undefined>;
+    const rawVersionName =
+      typeof fields.version_name?.value === "string" ? fields.version_name.value : "1.0.0";
+    const rawVersionCode =
+      typeof fields.version_code?.value === "string"
+        ? Number.parseInt(fields.version_code.value, 10)
+        : 1;
+    const rawNotes =
+      typeof fields.release_notes?.value === "string" ? fields.release_notes.value : null;
+
+    const saved = saveUploadedApk(cfg, {
+      buffer,
+      originalFilename: part.filename,
+      versionName: rawVersionName,
+      versionCode: Number.isFinite(rawVersionCode) ? rawVersionCode : 1,
+      releaseNotes: rawNotes,
+      uploadedBy: user.email || user.userId,
+    });
+
+    request.log.info(
+      {
+        event: "admin_apk_uploaded",
+        admin_id: user.userId,
+        version_name: saved.version_name,
+        version_code: saved.version_code,
+        size_bytes: saved.size_bytes,
+      },
+      "Super Admin uploaded new Android release APK",
+    );
+
+    return reply.code(201).send(saved);
   });
 }

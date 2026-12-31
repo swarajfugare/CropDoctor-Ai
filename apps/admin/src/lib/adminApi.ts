@@ -1100,3 +1100,46 @@ export const sendAdminNotification = (payload: {
     "POST",
     payload,
   );
+
+export interface AdminAppRelease {
+  available: boolean;
+  application_id?: string;
+  version_name?: string;
+  version_code?: number;
+  min_sdk?: number;
+  target_sdk?: number;
+  filename?: string;
+  download_filename?: string;
+  download_url?: string;
+  size_bytes?: number;
+  sha256?: string;
+  released_at?: string;
+  release_notes?: string | null;
+  uploaded_by?: string | null;
+}
+
+export const getAdminAppRelease = () => adminGet<AdminAppRelease>("/admin/app-release");
+
+export async function uploadAdminAppRelease(formData: FormData): Promise<AdminAppRelease> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Not authenticated.");
+  const res = await fetch(`${API_BASE_URL}/admin/app-release/upload`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+  const text = await res.text();
+  let parsed: Record<string, unknown> = {};
+  try {
+    parsed = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    parsed = {};
+  }
+  if (!res.ok) {
+    const errObj = parsed.error as { message?: string } | undefined;
+    throw new Error(errObj?.message || `APK upload failed (${res.status}).`);
+  }
+  return parsed as unknown as AdminAppRelease;
+}

@@ -1,13 +1,15 @@
 {
   "application_id": "com.cropdoctor.ai",
-  "version_name": "0.9.0-rc1",
-  "version_code": 1,
+  "version_name": "1.2.3",
+  "version_code": 5,
   "min_sdk": 24,
   "target_sdk": 35,
   "filename": "cropdoctor-ai-latest.apk",
-  "download_filename": "cropdoctor-ai-v0.9.0-rc1.apk",
+  "download_filename": "cropdoctor-ai-v1.2.3.apk",
   "download_url": "/download/cropdoctor-ai-latest.apk",
-  "size_bytes": 3846727,
-  "sha256": "759ee091b7f6da21ac514a309f7bb62c304ba3d0804ca48e4614a31ec3ac978c",
-  "released_at": "2026-12-31T13:13:41.742Z"
+  "size_bytes": 10,
+  "sha256": "2ec76ba6d60586890aabb86a222c9c95b893b0842b69c79c518365bfebec8e14",
+  "released_at": "2026-12-31T13:26:52.992Z",
+  "release_notes": "Bug fixes",
+  "uploaded_by": "admin@example.com"
 }
