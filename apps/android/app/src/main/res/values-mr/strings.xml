@@ -328,4 +328,5 @@
     <string name="resend_otp_cta">OTP पुन्हा पाठवा</string>
     <string name="resend_otp_countdown">%1$d सेकंदांनंतर पुन्हा पाठवा</string>
     <string name="change_email_back">ईमेल बदला / साइनअपवर परत या</string>
+    <string name="complete_profile_cta">तुमचे शेतकरी प्रोफाइल पूर्ण करा</string>
 </resources>

@@ -162,15 +162,25 @@ fun ProfileScreen(
                         AppLanguage.fromCode(uiState.profile?.preferredLanguage ?: selectedLanguage.code).name,
                     )
                     Spacer(modifier = Modifier.height(14.dp))
+                    val needsCompletion = uiState.profile == null ||
+                        uiState.profile.phone.isNullOrBlank() ||
+                        uiState.profile.district.isNullOrBlank() ||
+                        uiState.profile.state.isNullOrBlank()
                     Button(
                         onClick = { showEditDialog = true },
-                        enabled = uiState.profile != null,
+                        enabled = !uiState.isSaving,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                     ) {
                         Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.edit_profile))
+                        Text(
+                            if (needsCompletion) {
+                                stringResource(R.string.complete_profile_cta)
+                            } else {
+                                stringResource(R.string.edit_profile)
+                            },
+                        )
                     }
                 }
             }
@@ -302,9 +312,20 @@ fun ProfileScreen(
         }
     }
 
-    if (showEditDialog && uiState.profile != null) {
+    if (showEditDialog) {
+        val editableProfile = uiState.profile ?: FarmerProfile(
+            id = "",
+            fullName = "",
+            email = emailFallback,
+            phone = null,
+            preferredLanguage = selectedLanguage.code,
+            role = "farmer",
+            district = null,
+            state = null,
+            isActive = true,
+        )
         EditProfileDialog(
-            profile = uiState.profile,
+            profile = editableProfile,
             isSaving = uiState.isSaving,
             onDismiss = { showEditDialog = false },
             onSave = { name, phone, lang, district, state ->

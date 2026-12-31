@@ -34,34 +34,37 @@ class RemoteProfileRepository(
         val loader: suspend () -> ApiResult<FarmerProfile> = {
             try {
                 val me = api.getAuthMe()
-                if (!me.profileExists) {
-                    ApiResult.Error(
-                        message = "Farmer profile not initialized on server yet. Ask admin or complete setup.",
-                        statusCode = 404,
+                val dto = if (!me.profileExists) {
+                    api.updateProfile(
+                        ProfileUpdateRequest(
+                            fullName = me.fullName?.takeIf { it.isNotBlank() } ?: "Farmer",
+                            phone = me.phone,
+                            preferredLanguage = me.preferredLanguage,
+                        ),
                     )
                 } else {
-                    val dto = api.getProfile()
-                    val profile = FarmerProfile(
-                        id = dto.id,
-                        fullName = dto.fullName,
-                        email = me.email,
-                        phone = dto.phone,
-                        preferredLanguage = dto.preferredLanguage,
-                        role = dto.role,
-                        district = dto.district,
-                        state = dto.state,
-                        isActive = dto.isActive,
-                    )
-                    if (uid != "anonymous" && uid != "default") {
-                        cachedProfileDao?.upsert(
-                            CachedProfileEntity(
-                                userId = uid,
-                                payloadJson = gson.toJson(profile),
-                            ),
-                        )
-                    }
-                    ApiResult.Success(profile)
+                    api.getProfile()
                 }
+                val profile = FarmerProfile(
+                    id = dto.id,
+                    fullName = dto.fullName,
+                    email = me.email,
+                    phone = dto.phone,
+                    preferredLanguage = dto.preferredLanguage,
+                    role = dto.role,
+                    district = dto.district,
+                    state = dto.state,
+                    isActive = dto.isActive,
+                )
+                if (uid != "anonymous" && uid != "default") {
+                    cachedProfileDao?.upsert(
+                        CachedProfileEntity(
+                            userId = uid,
+                            payloadJson = gson.toJson(profile),
+                        ),
+                    )
+                }
+                ApiResult.Success(profile)
             } catch (t: Throwable) {
                 val err = ErrorParser.fromThrowable(t)
                 val roomCached = if (!err.isUnauthorized && uid != "anonymous" && uid != "default") {

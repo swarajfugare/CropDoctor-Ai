@@ -83,6 +83,15 @@ interface CropDoctorApi {
     @GET("auth/me")
     suspend fun getAuthMe(): AuthMeDto
 
+    @GET("auth/me")
+    suspend fun getAuthMeWithToken(@Header("Authorization") bearerToken: String): AuthMeDto
+
+    @POST("auth/android/send-otp")
+    suspend fun sendAndroidOtp(@Body body: AndroidSendOtpRequest): Response<Unit>
+
+    @POST("auth/android/verify-otp")
+    suspend fun verifyAndroidOtp(@Body body: AndroidVerifyOtpRequest): AndroidVerifyOtpResponse
+
     @GET("profile")
     suspend fun getProfile(): ProfileDto
 

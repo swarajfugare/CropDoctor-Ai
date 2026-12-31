@@ -96,14 +96,12 @@ class AuthInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
         val token = tokenProvider()
-        val request = if (!token.isNullOrBlank()) {
-            original.newBuilder()
-                .header("Authorization", "Bearer $token")
-                .build()
-        } else {
-            original
+        val builder = original.newBuilder()
+            .header("X-CropDoctor-Client", "android")
+        if (!token.isNullOrBlank()) {
+            builder.header("Authorization", "Bearer $token")
         }
-        return chain.proceed(request)
+        return chain.proceed(builder.build())
     }
 }
 

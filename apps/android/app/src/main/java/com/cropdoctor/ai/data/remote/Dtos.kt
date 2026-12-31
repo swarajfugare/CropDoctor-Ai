@@ -67,7 +67,28 @@ data class AuthMeDto(
     @SerializedName("is_active") val isActive: Boolean = true,
     @SerializedName("preferred_language") val preferredLanguage: String = "en",
     @SerializedName("full_name") val fullName: String? = null,
+    val phone: String? = null,
+    val district: String? = null,
+    val state: String? = null,
+    @SerializedName("android_verified") val androidVerified: Boolean = false,
     @SerializedName("profile_exists") val profileExists: Boolean = false,
+)
+
+data class AndroidSendOtpRequest(
+    val email: String,
+)
+
+data class AndroidVerifyOtpRequest(
+    val email: String,
+    val otp: String,
+)
+
+data class AndroidVerifyOtpResponse(
+    @SerializedName("access_token") val accessToken: String? = null,
+    @SerializedName("refresh_token") val refreshToken: String? = null,
+    @SerializedName("expires_in") val expiresIn: Long = 3600L,
+    val user: SupabaseUserDto? = null,
+    @SerializedName("android_verified") val androidVerified: Boolean = false,
 )
 
 data class ProfileDto(

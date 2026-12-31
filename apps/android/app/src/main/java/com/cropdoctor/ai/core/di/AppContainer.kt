@@ -10,6 +10,8 @@ import com.cropdoctor.ai.core.network.ServerHealthChecker
 import com.cropdoctor.ai.core.network.TokenRefreshAuthenticator
 import com.cropdoctor.ai.data.local.CropDoctorDatabase
 import com.cropdoctor.ai.data.prefs.SessionPreferences
+import com.cropdoctor.ai.data.remote.AndroidSendOtpRequest
+import com.cropdoctor.ai.data.remote.AndroidVerifyOtpRequest
 import com.cropdoctor.ai.data.remote.CropDoctorApi
 import com.cropdoctor.ai.data.remote.ProfileUpdateRequest
 import com.cropdoctor.ai.data.remote.SupabaseAuthApi
@@ -178,6 +180,20 @@ class AppContainer(private val context: Context) {
                         state = null,
                     ),
                 )
+            },
+            checkAndroidVerified = { token ->
+                runCatching {
+                    cropDoctorApi.getAuthMeWithToken("Bearer $token").androidVerified
+                }.getOrElse { err ->
+                    if (err is java.io.IOException) throw err
+                    false
+                }
+            },
+            sendAndroidOtpCall = { email ->
+                cropDoctorApi.sendAndroidOtp(AndroidSendOtpRequest(email)).isSuccessful
+            },
+            verifyAndroidOtpCall = { email, otp ->
+                cropDoctorApi.verifyAndroidOtp(AndroidVerifyOtpRequest(email, otp))
             },
         )
     }

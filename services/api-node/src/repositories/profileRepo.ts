@@ -1,7 +1,7 @@
 import { NodeApiConfig } from "../config/env.js";
 import { ProfileUpdateInput } from "../schemas/api.js";
 import { AppError, NotFoundError, ServiceUnavailableError } from "../utils/errors.js";
-import { createUserSupabaseClient } from "./supabaseClient.js";
+import { createServiceStorageClient, createUserSupabaseClient } from "./supabaseClient.js";
 
 export interface ProfileRecord {
   id: string;
@@ -12,6 +12,9 @@ export interface ProfileRecord {
   district: string | null;
   state: string | null;
   is_active: boolean;
+  android_verified?: boolean;
+  android_verified_at?: string | null;
+  android_verification_method?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -22,6 +25,15 @@ export interface ProfileRepository {
     userId: string,
     accessToken: string,
     updates: ProfileUpdateInput & { full_name: string },
+  ): Promise<ProfileRecord>;
+  markAndroidVerified?(
+    userId: string,
+    meta?: {
+      full_name?: string | null;
+      phone?: string | null;
+      preferred_language?: string | null;
+      method?: string;
+    },
   ): Promise<ProfileRecord>;
   update(
     userId: string,
@@ -41,7 +53,7 @@ export class SupabaseProfileRepository implements ProfileRepository {
       const res = await sb
         .from("profiles")
         .select(
-          "id, full_name, phone, preferred_language, role, district, state, is_active, created_at, updated_at",
+          "id, full_name, phone, preferred_language, role, district, state, is_active, android_verified, android_verified_at, android_verification_method, created_at, updated_at",
         )
         .eq("id", userId)
         .maybeSingle();
@@ -95,7 +107,7 @@ export class SupabaseProfileRepository implements ProfileRepository {
         { onConflict: "id" },
       )
       .select(
-        "id, full_name, phone, preferred_language, role, district, state, is_active, created_at, updated_at",
+        "id, full_name, phone, preferred_language, role, district, state, is_active, android_verified, android_verified_at, android_verification_method, created_at, updated_at",
       )
       .single();
     if (error || !data) {
@@ -106,6 +118,81 @@ export class SupabaseProfileRepository implements ProfileRepository {
       );
     }
     return data as ProfileRecord;
+  }
+
+  async markAndroidVerified(
+    userId: string,
+    meta?: {
+      full_name?: string | null;
+      phone?: string | null;
+      preferred_language?: string | null;
+      method?: string;
+    },
+  ): Promise<ProfileRecord> {
+    const sb = createServiceStorageClient(this.cfg);
+    const now = new Date().toISOString();
+    const { data: existing } = await sb
+      .from("profiles")
+      .select(
+        "id, full_name, phone, preferred_language, role, district, state, is_active, android_verified, android_verified_at, android_verification_method, created_at, updated_at",
+      )
+      .eq("id", userId)
+      .maybeSingle();
+
+    const lang =
+      meta?.preferred_language && ["en", "hi", "mr"].includes(meta.preferred_language)
+        ? meta.preferred_language
+        : "mr";
+    const method = meta?.method ?? "email_otp";
+
+    if (existing) {
+      const existingRow = existing as ProfileRecord;
+      const patch: Record<string, unknown> = {
+        android_verified: true,
+        android_verified_at: existingRow.android_verified_at ?? now,
+        android_verification_method: existingRow.android_verification_method ?? method,
+      };
+      if (!existingRow.phone && meta?.phone) {
+        patch.phone = meta.phone;
+      }
+      if ((!existingRow.full_name || existingRow.full_name === "Farmer") && meta?.full_name) {
+        patch.full_name = meta.full_name.trim();
+      }
+      const { data: updated, error } = await sb
+        .from("profiles")
+        .update(patch)
+        .eq("id", userId)
+        .select(
+          "id, full_name, phone, preferred_language, role, district, state, is_active, android_verified, android_verified_at, android_verification_method, created_at, updated_at",
+        )
+        .single();
+      if (error || !updated) {
+        throw new AppError(500, "ANDROID_VERIFY_FAILED", "Failed to update Android verification.");
+      }
+      return updated as ProfileRecord;
+    }
+
+    const { data: inserted, error } = await sb
+      .from("profiles")
+      .insert({
+        id: userId,
+        full_name: meta?.full_name?.trim() || "Farmer",
+        phone: meta?.phone ?? null,
+        preferred_language: lang,
+        role: "farmer",
+        is_active: true,
+        android_verified: true,
+        android_verified_at: now,
+        android_verification_method: method,
+      })
+      .select(
+        "id, full_name, phone, preferred_language, role, district, state, is_active, android_verified, android_verified_at, android_verification_method, created_at, updated_at",
+      )
+      .single();
+    if (error || !inserted) {
+      throw new AppError(500, "ANDROID_VERIFY_FAILED", "Failed to initialize verified farmer profile.");
+    }
+    return inserted as ProfileRecord;
   }
 
   async update(

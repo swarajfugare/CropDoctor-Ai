@@ -233,8 +233,41 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     return verifier(token);
   };
 
+  // Enforce Android-specific OTP verification on protected farmer routes when called from Android.
+  const ANDROID_PROTECTED_PREFIXES = [
+    "/api/v1/farms",
+    "/api/v1/plots",
+    "/api/v1/crops",
+    "/api/v1/diary",
+    "/api/v1/expenses",
+    "/api/v1/follow-ups",
+    "/api/v1/scans",
+    "/api/v1/reports",
+    "/api/v1/intelligence",
+    "/api/v1/finance",
+    "/api/v1/calendar",
+    "/api/v1/notifications",
+  ];
+  app.addHook("preHandler", async (request) => {
+    const clientHeader = request.headers["x-cropdoctor-client"];
+    if (clientHeader !== "android") return;
+    const urlPath = request.url.split("?")[0] ?? "";
+    if (!ANDROID_PROTECTED_PREFIXES.some((p) => urlPath === p || urlPath.startsWith(`${p}/`))) {
+      return;
+    }
+    const user = await authenticate(request.headers.authorization);
+    const profile = await profileRepo.getById(user.userId, user.accessToken);
+    if (!profile || !profile.android_verified) {
+      throw new AppError(
+        403,
+        "ANDROID_OTP_REQUIRED",
+        "Android email OTP verification is required before accessing this resource.",
+      );
+    }
+  });
+
   registerHealthRoutes(app, cfg);
-  registerAuthRoutes(app, authenticate, profileRepo);
+  registerAuthRoutes(app, cfg, authenticate, profileRepo);
   registerProfileRoutes(app, authenticate, profileRepo);
   registerFarmRoutes(app, authenticate, farmRepo);
   registerPlotRoutes(app, authenticate, plotRepo, farmRepo);

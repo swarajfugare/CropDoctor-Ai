@@ -341,4 +341,5 @@
     <string name="resend_otp_cta">Resend OTP</string>
     <string name="resend_otp_countdown">Resend OTP in %1$ds</string>
     <string name="change_email_back">Change email / Back to signup</string>
+    <string name="complete_profile_cta">Complete Your Farmer Profile</string>
 </resources>
