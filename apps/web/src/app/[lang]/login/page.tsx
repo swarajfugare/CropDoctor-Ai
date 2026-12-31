@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { isLocale, Locale } from "@/lib/i18n";
-import { loadWebSession, webLogin } from "@/lib/webAuth";
+import { clearWebSession, ensureFreshWebSession, webLogin } from "@/lib/webAuth";
 
 const COPY: Record<
   Locale,
@@ -76,9 +76,18 @@ export default function WebLoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (loadWebSession()) {
-      router.replace(`/${lang}/dashboard`);
-    }
+    let cancelled = false;
+    void (async () => {
+      const active = await ensureFreshWebSession();
+      if (!cancelled && active) {
+        router.replace(`/${lang}/dashboard`);
+      } else if (!cancelled) {
+        clearWebSession();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [lang, router]);
 
   async function onSubmit(e: FormEvent) {

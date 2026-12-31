@@ -60,6 +60,7 @@ export default function WebFarmerDashboardPage() {
         if (!cancelled) {
           const msg = err instanceof Error ? err.message : "Failed to load dashboard.";
           if (msg.toLowerCase().includes("session expired")) {
+            clearWebSession();
             router.replace(`/${lang}/login`);
             return;
           }
