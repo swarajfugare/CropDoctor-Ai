@@ -195,3 +195,112 @@ export function DonutChart({
     </div>
   );
 }
+
+export function LineTrendChart({
+  data,
+  emptyLabel = "No trend data recorded in this range.",
+  seriesLabel = "Scans",
+}: {
+  data: Array<{ date: string; count: number }>;
+  emptyLabel?: string;
+  seriesLabel?: string;
+}) {
+  if (!data || data.length === 0) {
+    return <p className="muted">{emptyLabel}</p>;
+  }
+
+  const ordered = [...data]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-14);
+
+  const width = 560;
+  const height = 200;
+  const padLeft = 36;
+  const padRight = 18;
+  const padTop = 18;
+  const padBottom = 30;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+  const maxVal = Math.max(1, ...ordered.map((d) => Number(d.count) || 0));
+
+  const points = ordered.map((d, idx) => {
+    const val = Number(d.count) || 0;
+    const x = ordered.length === 1 ? padLeft + plotW / 2 : padLeft + (idx / (ordered.length - 1)) * plotW;
+    const y = padTop + plotH - (val / maxVal) * plotH;
+    return { ...d, count: val, x, y };
+  });
+
+  const polylinePts = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const areaPath =
+    points.length > 1
+      ? `M ${points[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} ` +
+        points.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ") +
+        ` L ${points[points.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+      : "";
+
+  const ticks = [0, Math.round(maxVal / 2), maxVal];
+
+  return (
+    <div style={{ width: "100%", minHeight: 200, overflowX: "auto" }}>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        style={{ width: "100%", minWidth: 320, height: "auto", display: "block" }}
+        role="img"
+        aria-label={`${seriesLabel} trend chart`}
+      >
+        <defs>
+          <linearGradient id="cropLineAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#16a34a" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#16a34a" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        {ticks.map((tick, i) => {
+          const y = padTop + plotH - (tick / maxVal) * plotH;
+          return (
+            <g key={`tick-${i}`}>
+              <line x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke="#e6efe8" strokeWidth="1" />
+              <text x={padLeft - 6} y={y + 3} textAnchor="end" fontSize="10" fill="var(--muted)">
+                {tick}
+              </text>
+            </g>
+          );
+        })}
+
+        {points.length > 1 && (
+          <>
+            <path d={areaPath} fill="url(#cropLineAreaGrad)" />
+            <polyline
+              fill="none"
+              stroke="#14532d"
+              strokeWidth="2.75"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              points={polylinePts}
+            />
+          </>
+        )}
+
+        {points.map((p, idx) => {
+          const showLabel = points.length <= 7 || idx === 0 || idx === points.length - 1 || idx % 2 === 0;
+          return (
+            <g key={p.date}>
+              <title>{`${p.date} — ${seriesLabel}: ${p.count}`}</title>
+              <circle cx={p.x} cy={p.y} r="4.5" fill="#16a34a" stroke="#ffffff" strokeWidth="2" />
+              {showLabel && (
+                <text x={p.x} y={height - 8} textAnchor="middle" fontSize="9.5" fill="var(--muted)">
+                  {p.date.slice(5)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      {points.length === 1 && (
+        <p className="muted" style={{ margin: "6px 0 0", fontSize: "0.8rem" }}>
+          Single data point recorded ({points[0].date}: {points[0].count}). Additional days are needed to display a trend line.
+        </p>
+      )}
+    </div>
+  );
+}

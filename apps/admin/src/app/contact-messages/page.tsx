@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
+import { invalidateAdminQueries } from "@/lib/adminQueryCache";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 import {
   AdminContactMessage,
   ContactMessageStatus,
@@ -16,11 +18,7 @@ const PAGE_SIZE = 20;
 
 export default function ContactMessagesPage() {
   const { notify: showToast } = useToast();
-  const [items, setItems] = useState<AdminContactMessage[]>([]);
-  const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -33,30 +31,31 @@ export default function ContactMessagesPage() {
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminContactMessage | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await listAdminContactMessages({
+  const queryKey = `admin:contact-messages:${q}:${statusFilter}:${readFilter}:${dateFrom}:${offset}`;
+  const messagesQuery = useAdminQuery(
+    queryKey,
+    () =>
+      listAdminContactMessages({
         q: q || undefined,
         status: statusFilter || undefined,
         is_read: readFilter || undefined,
         date_from: dateFrom ? `${dateFrom}T00:00:00.000Z` : undefined,
         limit: PAGE_SIZE,
         offset,
-      });
-      setItems(res.items);
-      setTotal(res.total);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load contact messages.");
-    } finally {
-      setLoading(false);
-    }
-  }, [dateFrom, offset, q, readFilter, statusFilter]);
+      }),
+    { staleTimeMs: 30_000, gcTimeMs: 10 * 60_000 },
+  );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const items = messagesQuery.data?.items ?? [];
+  const total = messagesQuery.data?.total ?? 0;
+  const loading = messagesQuery.isLoading;
+  const error = messagesQuery.error;
+
+  const load = async () => {
+    invalidateAdminQueries("admin:contact-messages");
+    invalidateAdminQueries("admin:unread-contacts-count");
+    await messagesQuery.refetch(true);
+  };
 
   async function openDetail(msg: AdminContactMessage) {
     setSelected(msg);
@@ -66,7 +65,7 @@ export default function ContactMessagesPage() {
       try {
         const updated = await updateAdminContactMessage(msg.id, { is_read: true });
         setSelected(updated);
-        setItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        await load();
       } catch {
         // non-blocking
       }
@@ -82,7 +81,7 @@ export default function ContactMessagesPage() {
         admin_notes: editNotes.trim() || null,
       });
       setSelected(updated);
-      setItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      await load();
       showToast("Contact message updated.", "success");
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Update failed.", "error");
@@ -95,7 +94,7 @@ export default function ContactMessagesPage() {
     try {
       const updated = await updateAdminContactMessage(msg.id, { is_read: !msg.is_read });
       if (selected?.id === msg.id) setSelected(updated);
-      setItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      await load();
       showToast(updated.is_read ? "Marked as read." : "Marked as unread.", "success");
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Update failed.", "error");

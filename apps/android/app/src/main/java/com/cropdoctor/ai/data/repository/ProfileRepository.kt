@@ -3,9 +3,12 @@ package com.cropdoctor.ai.data.repository
 import com.cropdoctor.ai.core.cache.UserScopedCache
 import com.cropdoctor.ai.core.network.ApiResult
 import com.cropdoctor.ai.core.network.ErrorParser
+import com.cropdoctor.ai.data.local.CachedProfileDao
+import com.cropdoctor.ai.data.local.CachedProfileEntity
 import com.cropdoctor.ai.data.remote.CropDoctorApi
 import com.cropdoctor.ai.data.remote.ProfileUpdateRequest
 import com.cropdoctor.ai.domain.model.FarmerProfile
+import com.google.gson.Gson
 
 interface ProfileRepository {
     suspend fun getProfile(): ApiResult<FarmerProfile>
@@ -22,8 +25,12 @@ class RemoteProfileRepository(
     private val api: CropDoctorApi,
     private val cache: UserScopedCache? = null,
     private val userIdProvider: () -> String = { "default" },
+    private val cachedProfileDao: CachedProfileDao? = null,
 ) : ProfileRepository {
+    private val gson = Gson()
+
     override suspend fun getProfile(): ApiResult<FarmerProfile> {
+        val uid = userIdProvider()
         val loader: suspend () -> ApiResult<FarmerProfile> = {
             try {
                 val me = api.getAuthMe()
@@ -34,29 +41,44 @@ class RemoteProfileRepository(
                     )
                 } else {
                     val dto = api.getProfile()
-                    ApiResult.Success(
-                        FarmerProfile(
-                            id = dto.id,
-                            fullName = dto.fullName,
-                            email = me.email,
-                            phone = dto.phone,
-                            preferredLanguage = dto.preferredLanguage,
-                            role = dto.role,
-                            district = dto.district,
-                            state = dto.state,
-                            isActive = dto.isActive,
-                        ),
+                    val profile = FarmerProfile(
+                        id = dto.id,
+                        fullName = dto.fullName,
+                        email = me.email,
+                        phone = dto.phone,
+                        preferredLanguage = dto.preferredLanguage,
+                        role = dto.role,
+                        district = dto.district,
+                        state = dto.state,
+                        isActive = dto.isActive,
                     )
+                    if (uid != "anonymous" && uid != "default") {
+                        cachedProfileDao?.upsert(
+                            CachedProfileEntity(
+                                userId = uid,
+                                payloadJson = gson.toJson(profile),
+                            ),
+                        )
+                    }
+                    ApiResult.Success(profile)
                 }
             } catch (t: Throwable) {
-                ErrorParser.fromThrowable(t)
+                val err = ErrorParser.fromThrowable(t)
+                val roomCached = if (!err.isUnauthorized && uid != "anonymous" && uid != "default") {
+                    cachedProfileDao?.getByUserId(uid)?.let {
+                        runCatching { gson.fromJson(it.payloadJson, FarmerProfile::class.java) }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+                if (roomCached != null) ApiResult.Success(roomCached) else err
             }
         }
         val activeCache = cache ?: return loader()
         return activeCache.getOrFetch(
-            userId = userIdProvider(),
+            userId = uid,
             key = "profile",
-            ttlMs = 5 * 60_000L,
+            ttlMs = 24 * 60 * 60_000L,
             allowStaleOnError = true,
             fetcher = loader,
         )

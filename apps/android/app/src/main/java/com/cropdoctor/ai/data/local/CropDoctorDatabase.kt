@@ -115,6 +115,39 @@ data class SyncQueueEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
 )
 
+@Entity(tableName = "cached_profiles")
+data class CachedProfileEntity(
+    @PrimaryKey val userId: String,
+    val payloadJson: String,
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "cached_scans")
+data class CachedScanEntity(
+    @PrimaryKey val id: String,
+    val ownerId: String,
+    val farmId: String,
+    val payloadJson: String,
+    val createdAt: String,
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "cached_advisories")
+data class CachedAdvisoryEntity(
+    @PrimaryKey val id: String,
+    val language: String,
+    val payloadJson: String,
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "cache_metadata")
+data class CacheMetadataEntity(
+    @PrimaryKey val cacheKey: String,
+    val ownerId: String,
+    val lastFetchedMs: Long,
+    val ttlMs: Long,
+)
+
 @Dao
 interface FarmDao {
     @Query("SELECT * FROM farms WHERE ownerId = :ownerId ORDER BY updatedAtMillis DESC")
@@ -253,6 +286,57 @@ interface SyncQueueDao {
     suspend fun remove(localRecordId: String)
 }
 
+@Dao
+interface CachedProfileDao {
+    @Query("SELECT * FROM cached_profiles WHERE userId = :userId LIMIT 1")
+    suspend fun getByUserId(userId: String): CachedProfileEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: CachedProfileEntity)
+
+    @Query("DELETE FROM cached_profiles WHERE userId = :userId")
+    suspend fun deleteByUserId(userId: String)
+}
+
+@Dao
+interface CachedScanDao {
+    @Query("SELECT * FROM cached_scans WHERE ownerId = :ownerId ORDER BY createdAt DESC")
+    suspend fun getByOwner(ownerId: String): List<CachedScanEntity>
+
+    @Query("SELECT * FROM cached_scans WHERE id = :scanId AND ownerId = :ownerId LIMIT 1")
+    suspend fun getById(scanId: String, ownerId: String): CachedScanEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<CachedScanEntity>)
+
+    @Query("DELETE FROM cached_scans WHERE ownerId = :ownerId")
+    suspend fun deleteByOwner(ownerId: String)
+}
+
+@Dao
+interface CachedAdvisoryDao {
+    @Query("SELECT * FROM cached_advisories WHERE language = :language ORDER BY updatedAtMillis DESC")
+    suspend fun getByLanguage(language: String): List<CachedAdvisoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<CachedAdvisoryEntity>)
+
+    @Query("DELETE FROM cached_advisories WHERE language = :language")
+    suspend fun deleteByLanguage(language: String)
+}
+
+@Dao
+interface CacheMetadataDao {
+    @Query("SELECT * FROM cache_metadata WHERE cacheKey = :cacheKey LIMIT 1")
+    suspend fun get(cacheKey: String): CacheMetadataEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: CacheMetadataEntity)
+
+    @Query("DELETE FROM cache_metadata WHERE ownerId = :ownerId")
+    suspend fun deleteByOwner(ownerId: String)
+}
+
 @Database(
     entities = [
         FarmEntity::class,
@@ -262,8 +346,12 @@ interface SyncQueueDao {
         ExpenseEntity::class,
         FollowUpEntity::class,
         SyncQueueEntity::class,
+        CachedProfileEntity::class,
+        CachedScanEntity::class,
+        CachedAdvisoryEntity::class,
+        CacheMetadataEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class CropDoctorDatabase : RoomDatabase() {
@@ -274,6 +362,10 @@ abstract class CropDoctorDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
     abstract fun followUpDao(): FollowUpDao
     abstract fun syncQueueDao(): SyncQueueDao
+    abstract fun cachedProfileDao(): CachedProfileDao
+    abstract fun cachedScanDao(): CachedScanDao
+    abstract fun cachedAdvisoryDao(): CachedAdvisoryDao
+    abstract fun cacheMetadataDao(): CacheMetadataDao
 
     companion object {
         /** Non-destructive migration preserving all existing farms, plots, crops, and sync_queue rows. */
@@ -330,6 +422,53 @@ abstract class CropDoctorDatabase : RoomDatabase() {
                         `syncStatus` TEXT NOT NULL,
                         `lastSyncError` TEXT,
                         `updatedAtMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        /** Non-destructive migration adding persistent device cache for profiles, scans, advisories, and TTL metadata. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_profiles` (
+                        `userId` TEXT NOT NULL PRIMARY KEY,
+                        `payloadJson` TEXT NOT NULL,
+                        `updatedAtMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_scans` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `ownerId` TEXT NOT NULL,
+                        `farmId` TEXT NOT NULL,
+                        `payloadJson` TEXT NOT NULL,
+                        `createdAt` TEXT NOT NULL,
+                        `updatedAtMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_advisories` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `language` TEXT NOT NULL,
+                        `payloadJson` TEXT NOT NULL,
+                        `updatedAtMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cache_metadata` (
+                        `cacheKey` TEXT NOT NULL PRIMARY KEY,
+                        `ownerId` TEXT NOT NULL,
+                        `lastFetchedMs` INTEGER NOT NULL,
+                        `ttlMs` INTEGER NOT NULL
                     )
                     """.trimIndent(),
                 )

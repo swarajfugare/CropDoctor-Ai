@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { AdminShell } from "@/components/AdminShell";
 import { SkeletonGridCards } from "@/components/AdminSkeletons";
-import { DailyBarChart, DonutChart, HorizontalDistribution } from "@/components/SvgCharts";
+import { DailyBarChart, DonutChart, HorizontalDistribution, LineTrendChart } from "@/components/SvgCharts";
 import { useToast } from "@/components/ToastProvider";
 import { useAdminQuery } from "@/lib/useAdminQuery";
 import {
@@ -255,6 +255,10 @@ export default function AnalyticsPage() {
       {/* CHARTS */}
       {data && (
         <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))", marginTop: 0 }}>
+          <div className="card">
+            <h3 style={{ marginBottom: 12 }}>Scan Activity Trend</h3>
+            <LineTrendChart data={data.scans_by_day} seriesLabel="Scans" />
+          </div>
           <div className="card">
             <h3 style={{ marginBottom: 12 }}>Scans by Day</h3>
             <DailyBarChart data={data.scans_by_day} />

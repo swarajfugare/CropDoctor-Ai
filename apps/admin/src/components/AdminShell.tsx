@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { listAdminContactMessages } from "@/lib/adminApi";
 import { ADMIN_DASHBOARD_ROUTE, buildLoginRedirectUrl } from "@/lib/adminRoutes";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 
 interface NavGroup {
   label: string;
@@ -114,7 +115,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { admin, checking, signOut } = useAdminAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [unreadMessages, setUnreadMessages] = useState<number>(0);
+
+  const unreadContactsQuery = useAdminQuery(
+    admin ? "admin:unread-contacts-count" : null,
+    () => listAdminContactMessages({ is_read: "false", limit: 1 }),
+    { staleTimeMs: 30_000, gcTimeMs: 10 * 60_000 },
+  );
+  const unreadMessages = unreadContactsQuery.data?.total ?? 0;
 
   useEffect(() => {
     try {
@@ -135,13 +142,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
-
-  useEffect(() => {
-    if (!admin) return;
-    listAdminContactMessages({ is_read: "false", limit: 1 })
-      .then((res) => setUnreadMessages(res.total))
-      .catch(() => {});
-  }, [admin, pathname]);
 
   function toggleCollapse() {
     setCollapsed((prev) => {

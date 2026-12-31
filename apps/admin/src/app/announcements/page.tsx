@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
+import { invalidateAdminQueries } from "@/lib/adminQueryCache";
+import { useAdminQuery } from "@/lib/useAdminQuery";
 import {
   AdminAnnouncement,
   createAdminAnnouncement,
@@ -14,9 +16,6 @@ import {
 
 export default function AnnouncementsPage() {
   const { notify: showToast } = useToast();
-  const [items, setItems] = useState<AdminAnnouncement[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [lang, setLang] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [q, setQ] = useState("");
@@ -31,27 +30,27 @@ export default function AnnouncementsPage() {
   const [priority, setPriority] = useState<"low" | "normal" | "high" | "urgent">("normal");
   const [formStatus, setFormStatus] = useState<"draft" | "published">("published");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await listAdminAnnouncements({
+  const queryKey = `admin:announcements:${lang}:${statusFilter}:${q}`;
+  const announcementsQuery = useAdminQuery(
+    queryKey,
+    () =>
+      listAdminAnnouncements({
         language: lang || undefined,
         status: statusFilter || undefined,
         q: q || undefined,
         limit: 50,
-      });
-      setItems(res.items);
-      setTotal(res.total);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "Failed to load announcements.", "error");
-    } finally {
-      setLoading(false);
-    }
-  }, [lang, q, showToast, statusFilter]);
+      }),
+    { staleTimeMs: 120_000, gcTimeMs: 20 * 60_000 },
+  );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const items = announcementsQuery.data?.items ?? [];
+  const total = announcementsQuery.data?.total ?? 0;
+  const loading = announcementsQuery.isLoading;
+
+  const load = async () => {
+    invalidateAdminQueries("admin:announcements");
+    await announcementsQuery.refetch(true);
+  };
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();

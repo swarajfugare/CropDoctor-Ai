@@ -45,13 +45,16 @@ class AppContainer(private val context: Context) {
         context,
         CropDoctorDatabase::class.java,
         "cropdoctor_local.db",
-    ).addMigrations(CropDoctorDatabase.MIGRATION_1_2).build()
+    ).addMigrations(CropDoctorDatabase.MIGRATION_1_2, CropDoctorDatabase.MIGRATION_2_3).build()
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
     }
 
+    private val sharedConnectionPool = okhttp3.ConnectionPool(5, 5, TimeUnit.MINUTES)
+
     private val supabaseClient = OkHttpClient.Builder()
+        .connectionPool(sharedConnectionPool)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
@@ -107,6 +110,7 @@ class AppContainer(private val context: Context) {
     }
 
     private val backendClient = OkHttpClient.Builder()
+        .connectionPool(sharedConnectionPool)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(45, TimeUnit.SECONDS)
@@ -138,7 +142,17 @@ class AppContainer(private val context: Context) {
         SupabaseAuthRepository(
             authApi = supabaseAuthApi,
             prefs = sessionPreferences,
-            onSessionCleared = { kotlinx.coroutines.runBlocking { userCache.clearAll() } },
+            onSessionCleared = {
+                val uid = sessionPreferences.getSession()?.userId
+                kotlinx.coroutines.runBlocking {
+                    userCache.clearAll()
+                    if (!uid.isNullOrBlank()) {
+                        database.cachedProfileDao().deleteByUserId(uid)
+                        database.cachedScanDao().deleteByOwner(uid)
+                        database.cacheMetadataDao().deleteByOwner(uid)
+                    }
+                }
+            },
         )
     }
 
@@ -147,6 +161,7 @@ class AppContainer(private val context: Context) {
             api = cropDoctorApi,
             cache = userCache,
             userIdProvider = { sessionPreferences.getSession()?.userId ?: "anonymous" },
+            cachedProfileDao = database.cachedProfileDao(),
         )
     }
 
@@ -165,6 +180,8 @@ class AppContainer(private val context: Context) {
             context = context,
             api = cropDoctorApi,
             syncQueueDao = database.syncQueueDao(),
+            cachedScanDao = database.cachedScanDao(),
+            userIdProvider = { sessionPreferences.getSession()?.userId ?: "anonymous" },
         )
     }
 
