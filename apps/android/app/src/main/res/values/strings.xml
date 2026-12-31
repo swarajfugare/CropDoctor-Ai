@@ -265,4 +265,18 @@
     <string name="dashboard_view_details">View details</string>
     <string name="dashboard_add_crop">Add Crop</string>
     <string name="dashboard_calendar">Calendar</string>
+    <string name="scanner_subtitle">AI-assisted leaf disease screening</string>
+    <string name="scanner_guide_title">Scanning Guide</string>
+    <string name="scanner_tip_frame">Place one affected leaf inside the scanning frame.</string>
+    <string name="scanner_tip_light">Use bright natural lighting and avoid harsh shadows.</string>
+    <string name="scanner_tip_focus">Hold steady so the leaf stays sharp and in focus.</string>
+    <string name="scanner_switch_camera">Switch Camera</string>
+    <string name="scanner_camera_unavailable">Camera unavailable on this device. You can still choose a photo from your gallery.</string>
+    <string name="scanner_permission_denied_title">Camera Access Required</string>
+    <string name="scanner_permission_open_settings">Open App Settings</string>
+    <string name="scanner_grant_camera">Grant Camera Access</string>
+    <string name="scanner_analyzing_subtitle">AI is inspecting leaf patterns and preparing your screening report. Please wait…</string>
+    <string name="scanner_notes_label">Notes (optional)</string>
+    <string name="scanner_ready_title">Ready to Scan</string>
+    <string name="scanner_ready_subtitle">Capture a live leaf photo or pick one from your gallery.</string>
 </resources>

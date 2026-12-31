@@ -252,4 +252,18 @@
     <string name="dashboard_view_details">विवरण देखें</string>
     <string name="dashboard_add_crop">फसल जोड़ें</string>
     <string name="dashboard_calendar">कैलेंडर</string>
+    <string name="scanner_subtitle">AI-सहायता प्राप्त पत्ती रोग जांच</string>
+    <string name="scanner_guide_title">स्कैनिंग गाइड</string>
+    <string name="scanner_tip_frame">स्कैनिंग फ्रेम के अंदर एक प्रभावित पत्ती रखें।</string>
+    <string name="scanner_tip_light">प्राकृतिक उजाले का उपयोग करें और तेज परछाई से बचें।</string>
+    <string name="scanner_tip_focus">कैमरा स्थिर रखें ताकि पत्ती स्पष्ट और फोकस में रहे।</string>
+    <string name="scanner_switch_camera">कैमरा बदलें</string>
+    <string name="scanner_camera_unavailable">इस डिवाइस पर कैमरा उपलब्ध नहीं है। आप गैलरी से फोटो चुन सकते हैं।</string>
+    <string name="scanner_permission_denied_title">कैमरा अनुमति आवश्यक है</string>
+    <string name="scanner_permission_open_settings">ऐप सेटिंग्स खोलें</string>
+    <string name="scanner_grant_camera">कैमरा अनुमति दें</string>
+    <string name="scanner_analyzing_subtitle">AI पत्ती के पैटर्न की जांच कर रहा है और आपकी रिपोर्ट तैयार कर रहा है। कृपया प्रतीक्षा करें…</string>
+    <string name="scanner_notes_label">टिप्पणियाँ (वैकल्पिक)</string>
+    <string name="scanner_ready_title">स्कैन के लिए तैयार</string>
+    <string name="scanner_ready_subtitle">पत्ती की लाइव फोटो लें या अपनी गैलरी से चुनें।</string>
 </resources>

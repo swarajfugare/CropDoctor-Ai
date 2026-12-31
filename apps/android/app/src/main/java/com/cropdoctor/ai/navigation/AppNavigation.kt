@@ -305,6 +305,7 @@ fun CropDoctorNavRoot(container: AppContainer) {
                         onAnalyze = { farmId, plotId, cropId, notes, lang, online ->
                             scanViewModel.analyzeSelectedImage(farmId, plotId, cropId, notes, lang, online)
                         },
+                        onBack = { navController.popBackStack() },
                         onOpenReport = { report ->
                             scanViewModel.selectScan(report)
                             navController.navigate("scan_detail")

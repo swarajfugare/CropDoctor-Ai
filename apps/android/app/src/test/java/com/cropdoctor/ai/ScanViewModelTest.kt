@@ -1,9 +1,11 @@
-package com.cropdoctor.ai.scanner
+package com.cropdoctor.ai
 
 import android.net.Uri
 import com.cropdoctor.ai.core.network.ApiResult
 import com.cropdoctor.ai.data.repository.ScanRepository
 import com.cropdoctor.ai.domain.model.ScanReport
+import com.cropdoctor.ai.scanner.ScanUiState
+import com.cropdoctor.ai.scanner.ScanViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -13,6 +15,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -32,10 +37,90 @@ class ScanViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private class FakeScanRepository : ScanRepository {
-        val reports = mutableListOf<ScanReport>()
+    @Test
+    fun `analyzeSelectedImage without image sets helpful error message`() = runTest {
+        val repo = FakeScanRepository()
+        val vm = ScanViewModel(repo, onUnauthorized = {})
+
+        vm.analyzeSelectedImage("farm-1", null, null, null, "en", isOnline = true)
+
+        assertFalse(vm.uiState.value.isAnalyzing)
+        assertNotNull(vm.uiState.value.errorMessage)
+        assertEquals(0, repo.analyzeCalls)
+    }
+
+    @Test
+    fun `loadScans and submitFeedback update state and prevent duplicate feedback`() = runTest {
+        val report = ScanReport(
+            id = "scan-1",
+            farmId = "farm-1",
+            plotId = null,
+            cropId = null,
+            cropName = "Tomato",
+            predictedIssue = "Early_Blight",
+            confidence = 0.82,
+            isLowConfidence = false,
+            modelReady = true,
+            modelVersion = "gemini-3.5-flash-lite",
+            reviewStatus = "screened",
+            limitations = "AI screening only",
+            farmerNotes = null,
+            signedImageUrl = null,
+            quality = null,
+            advisory = null,
+            createdAt = "2026-12-31",
+        )
+        val repo = FakeScanRepository(scans = listOf(report))
+        val vm = ScanViewModel(repo, onUnauthorized = {})
+
+        vm.loadScans(language = "mr")
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.scans.size)
+        assertFalse(vm.uiState.value.isLoadingHistory)
+
+        vm.selectScan(report)
+        assertEquals("scan-1", vm.uiState.value.selectedScan?.id)
+
+        vm.submitFeedback("scan-1", "helpful")
+        advanceUntilIdle()
+        assertTrue("scan-1" in vm.uiState.value.feedbackSubmittedForScanIds)
+        assertEquals(1, repo.feedbackCalls)
+
+        // Duplicate feedback submission is prevented
+        vm.submitFeedback("scan-1", "helpful")
+        advanceUntilIdle()
+        assertEquals(1, repo.feedbackCalls)
+    }
+
+    @Test
+    fun `loadScans error sets errorMessage without crashing`() = runTest {
+        val repo = FakeScanRepository(listError = ApiResult.Error("Network unavailable"))
+        val vm = ScanViewModel(repo, onUnauthorized = {})
+
+        vm.loadScans()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isLoadingHistory)
+        assertEquals("Network unavailable", vm.uiState.value.errorMessage)
+        assertNull(vm.uiState.value.latestResult)
+    }
+
+    @Test
+    fun `scan ui state default values are clean`() {
+        val state = ScanUiState()
+        assertFalse(state.isAnalyzing)
+        assertFalse(state.isLoadingHistory)
+        assertNull(state.selectedImageUri)
+        assertNull(state.latestResult)
+        assertTrue(state.scans.isEmpty())
+    }
+
+    private class FakeScanRepository(
+        private val scans: List<ScanReport> = emptyList(),
+        private val listError: ApiResult.Error? = null,
+    ) : ScanRepository {
+        var analyzeCalls = 0
         var feedbackCalls = 0
-        var failUnauthorized = false
 
         override suspend fun analyzeScan(
             imageUri: Uri,
@@ -46,28 +131,8 @@ class ScanViewModelTest {
             language: String,
             isOnline: Boolean,
         ): ApiResult<ScanReport> {
-            if (failUnauthorized) return ApiResult.Error("Unauthorized", 401, isUnauthorized = true)
-            val r = ScanReport(
-                id = "scan-${reports.size + 1}",
-                farmId = farmId,
-                plotId = plotId,
-                cropId = cropId,
-                cropName = "Tomato",
-                predictedIssue = "Early_Blight",
-                confidence = 0.84,
-                isLowConfidence = false,
-                modelReady = true,
-                modelVersion = "gemini-2.5-flash",
-                reviewStatus = "pending_review",
-                limitations = "AI guidance only.",
-                farmerNotes = farmerNotes,
-                signedImageUrl = null,
-                quality = null,
-                advisory = null,
-                createdAt = "2026-12-30T10:00:00Z",
-            )
-            reports.add(r)
-            return ApiResult.Success(r)
+            analyzeCalls++
+            return ApiResult.Error("Not invoked in unit test")
         }
 
         override suspend fun queueOfflineScan(
@@ -84,70 +149,18 @@ class ScanViewModelTest {
             plotId: String?,
             cropId: String?,
             language: String,
-        ): ApiResult<List<ScanReport>> =
-            ApiResult.Success(reports.filter { farmId == null || it.farmId == farmId })
+        ): ApiResult<List<ScanReport>> = listError ?: ApiResult.Success(scans)
 
         override suspend fun getScan(scanId: String, language: String): ApiResult<ScanReport> =
-            reports.firstOrNull { it.id == scanId }?.let { ApiResult.Success(it) }
-                ?: ApiResult.Error("Not found", 404)
+            ApiResult.Error("Not found")
 
         override suspend fun submitFeedback(
             scanId: String,
             feedbackType: String,
-            comments: String?,
+            comment: String?,
         ): ApiResult<Unit> {
             feedbackCalls++
             return ApiResult.Success(Unit)
         }
-    }
-
-    @Test
-    fun scanHistoryAndFeedbackDeduplicationWork() = runTest {
-        val repo = FakeScanRepository()
-        var unauthorized = false
-        val vm = ScanViewModel(repo, onUnauthorized = { unauthorized = true })
-
-        // Missing image validation
-        vm.analyzeSelectedImage("farm-1", "plot-1", "crop-1", null, "en", true)
-        assertEquals("Please capture or choose a leaf photo first.", vm.uiState.value.errorMessage)
-
-        // Seed scan history and load
-        repo.reports.add(
-            ScanReport(
-                id = "scan-1",
-                farmId = "farm-1",
-                plotId = "plot-1",
-                cropId = "crop-1",
-                cropName = "Tomato",
-                predictedIssue = "Early_Blight",
-                confidence = 0.84,
-                isLowConfidence = false,
-                modelReady = true,
-                modelVersion = "gemini-2.5-flash",
-                reviewStatus = "pending_review",
-                limitations = "AI guidance only.",
-                farmerNotes = "spots",
-                signedImageUrl = null,
-                quality = null,
-                advisory = null,
-                createdAt = "2026-12-30T10:00:00Z",
-            ),
-        )
-        vm.loadScans(farmId = "farm-1", language = "mr")
-        advanceUntilIdle()
-        assertEquals(1, vm.uiState.value.scans.size)
-        assertEquals("plot-1", vm.uiState.value.scans.first().plotId)
-        assertEquals("crop-1", vm.uiState.value.scans.first().cropId)
-
-        // Feedback deduplication
-        val scan = vm.uiState.value.scans.first()
-        vm.selectScan(scan)
-        vm.submitFeedback(scan.id, "helpful")
-        advanceUntilIdle()
-        vm.submitFeedback(scan.id, "helpful")
-        advanceUntilIdle()
-        assertEquals(1, repo.feedbackCalls)
-        assertTrue(scan.id in vm.uiState.value.feedbackSubmittedForScanIds)
-        assertEquals(false, unauthorized)
     }
 }

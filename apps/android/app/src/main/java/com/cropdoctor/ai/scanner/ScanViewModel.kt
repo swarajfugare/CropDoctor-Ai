@@ -49,6 +49,7 @@ class ScanViewModel(
         language: String,
         isOnline: Boolean,
     ) {
+        if (_uiState.value.isAnalyzing) return
         val uri = _uiState.value.selectedImageUri
         if (uri == null) {
             _uiState.update { it.copy(errorMessage = "Please capture or choose a leaf photo first.") }

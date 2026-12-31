@@ -252,4 +252,18 @@
     <string name="dashboard_view_details">तपशील पहा</string>
     <string name="dashboard_add_crop">पीक जोडा</string>
     <string name="dashboard_calendar">दिनदर्शिका</string>
+    <string name="scanner_subtitle">AI-आधारित पान रोग तपासणी</string>
+    <string name="scanner_guide_title">स्कॅनिंग मार्गदर्शक</string>
+    <string name="scanner_tip_frame">स्कॅनिंग फ्रेममध्ये एक प्रभावित पान ठेवा.</string>
+    <string name="scanner_tip_light">नैसर्गिक प्रकाशात फोटो घ्या आणि गडद सावली टाळा.</string>
+    <string name="scanner_tip_focus">पान स्पष्ट आणि फोकसमध्ये राहण्यासाठी फोन स्थिर धरा.</string>
+    <string name="scanner_switch_camera">कॅमेरा बदला</string>
+    <string name="scanner_camera_unavailable">या डिव्हाइसवर कॅमेरा उपलब्ध नाही. तुम्ही गॅलरीतून फोटो निवडू शकता.</string>
+    <string name="scanner_permission_denied_title">कॅमेरा परवानगी आवश्यक आहे</string>
+    <string name="scanner_permission_open_settings">अॅप सेटिंग्ज उघडा</string>
+    <string name="scanner_grant_camera">कॅमेरा परवानगी द्या</string>
+    <string name="scanner_analyzing_subtitle">AI पानावरील लक्षणांची तपासणी करून अहवाल तयार करत आहे. कृपया प्रतीक्षा करा…</string>
+    <string name="scanner_notes_label">नोंदी (ऐच्छिक)</string>
+    <string name="scanner_ready_title">स्कॅनसाठी सज्ज</string>
+    <string name="scanner_ready_subtitle">पानाचा थेट फोटो काढा किंवा गॅलरीमधून निवडा.</string>
 </resources>
