@@ -13,6 +13,75 @@ export interface GeminiScreeningResult {
   abstain_reason: string | null;
 }
 
+export interface GeminiDiagnosticResult {
+  configured: boolean;
+  model: string;
+  timeout_ms: number;
+  reachable: boolean;
+  status_code: number | null;
+  error_code: string | null;
+  latency_ms: number | null;
+}
+
+export function classifyGeminiError(err: unknown): {
+  code: string;
+  message: string;
+  statusCode: number | null;
+} {
+  const errObj = err as { status?: number; statusCode?: number; name?: string; message?: string; code?: string };
+  const status = typeof errObj?.status === "number" ? errObj.status : typeof errObj?.statusCode === "number" ? errObj.statusCode : null;
+  const name = (errObj?.name ?? "").toLowerCase();
+  const msg = (errObj?.message ?? String(err)).toLowerCase();
+
+  if (name === "aborterror" || msg.includes("abort") || msg.includes("timeout") || errObj?.code === "ETIMEDOUT") {
+    return {
+      code: "GEMINI_TIMEOUT",
+      message: "AI screening request timed out. Please try again.",
+      statusCode: 504,
+    };
+  }
+  if (status === 429 || msg.includes("resource_exhausted") || msg.includes("quota") || msg.includes("rate limit")) {
+    return {
+      code: "GEMINI_RATE_LIMITED",
+      message: "AI screening quota is temporarily reached. Please try again shortly.",
+      statusCode: 429,
+    };
+  }
+  if (status === 401 || status === 403 || msg.includes("api_key_invalid") || msg.includes("permission_denied") || msg.includes("api key")) {
+    return {
+      code: "GEMINI_AUTH_ERROR",
+      message: "AI screening service credentials are invalid or restricted.",
+      statusCode: status,
+    };
+  }
+  if (status === 404 || msg.includes("not found") || msg.includes("is not supported")) {
+    return {
+      code: "GEMINI_MODEL_UNAVAILABLE",
+      message: "Configured AI screening model is unavailable.",
+      statusCode: status,
+    };
+  }
+  if (status === 400 || msg.includes("invalid_argument")) {
+    return {
+      code: "GEMINI_BAD_REQUEST",
+      message: "AI screening could not process this image format or request.",
+      statusCode: 400,
+    };
+  }
+  if (msg.includes("fetch failed") || msg.includes("enotfound") || msg.includes("econnrefused") || msg.includes("network")) {
+    return {
+      code: "GEMINI_NETWORK_ERROR",
+      message: "AI screening service is unreachable from the API server.",
+      statusCode: null,
+    };
+  }
+  return {
+    code: "GEMINI_UNAVAILABLE",
+    message: "AI screening service is temporarily unavailable.",
+    statusCode: status,
+  };
+}
+
 export interface GeminiVisionClient {
   generateScreeningJson(params: {
     model: string;
@@ -21,6 +90,7 @@ export interface GeminiVisionClient {
     prompt: string;
     timeoutMs: number;
   }): Promise<string>;
+  probeHealth?(params: { model: string; timeoutMs: number }): Promise<void>;
 }
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -77,6 +147,20 @@ export class DefaultGeminiVisionClient implements GeminiVisionClient {
       clearTimeout(timer);
     }
   }
+
+  async probeHealth(params: { model: string; timeoutMs: number }): Promise<void> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.min(params.timeoutMs, 8000));
+    try {
+      await this.ai.models.generateContent({
+        model: params.model,
+        contents: "Reply with OK.",
+        config: { abortSignal: controller.signal },
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 }
 
 /**
@@ -96,6 +180,58 @@ export class GeminiCropAdapter {
 
   get isConfigured(): boolean {
     return this.client !== null;
+  }
+
+  async diagnose(): Promise<GeminiDiagnosticResult> {
+    if (!this.client) {
+      return {
+        configured: false,
+        model: this.cfg.geminiModel,
+        timeout_ms: this.cfg.geminiTimeoutMs,
+        reachable: false,
+        status_code: null,
+        error_code: "GEMINI_NOT_CONFIGURED",
+        latency_ms: null,
+      };
+    }
+    const start = Date.now();
+    if (!this.client.probeHealth) {
+      return {
+        configured: true,
+        model: this.cfg.geminiModel,
+        timeout_ms: this.cfg.geminiTimeoutMs,
+        reachable: true,
+        status_code: 200,
+        error_code: null,
+        latency_ms: Date.now() - start,
+      };
+    }
+    try {
+      await this.client.probeHealth({
+        model: this.cfg.geminiModel,
+        timeoutMs: this.cfg.geminiTimeoutMs,
+      });
+      return {
+        configured: true,
+        model: this.cfg.geminiModel,
+        timeout_ms: this.cfg.geminiTimeoutMs,
+        reachable: true,
+        status_code: 200,
+        error_code: null,
+        latency_ms: Date.now() - start,
+      };
+    } catch (err) {
+      const classified = classifyGeminiError(err);
+      return {
+        configured: true,
+        model: this.cfg.geminiModel,
+        timeout_ms: this.cfg.geminiTimeoutMs,
+        reachable: false,
+        status_code: classified.statusCode,
+        error_code: classified.code,
+        latency_ms: Date.now() - start,
+      };
+    }
   }
 
   async analyzeLeafImage(params: {
@@ -125,6 +261,7 @@ export class GeminiCropAdapter {
       .filter(Boolean)
       .join(" ");
 
+    const startedAt = Date.now();
     let rawJson: string;
     try {
       rawJson = await this.client.generateScreeningJson({
@@ -135,12 +272,19 @@ export class GeminiCropAdapter {
         timeoutMs: this.cfg.geminiTimeoutMs,
       });
     } catch (err) {
+      const classified = classifyGeminiError(err);
       const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-      console.error("Gemini screening call failed:", detail.slice(0, 300));
-      throw new ServiceUnavailableError(
-        "GEMINI_UNAVAILABLE",
-        "AI screening service is temporarily unavailable.",
+      console.error(
+        JSON.stringify({
+          event: "gemini_screening_failed",
+          model: this.cfg.geminiModel,
+          error_code: classified.code,
+          provider_status: classified.statusCode,
+          duration_ms: Date.now() - startedAt,
+          detail: detail.slice(0, 300),
+        }),
       );
+      throw new ServiceUnavailableError(classified.code, classified.message);
     }
 
     let parsed: {

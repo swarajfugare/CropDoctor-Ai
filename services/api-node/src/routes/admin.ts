@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AuthenticatedUser, ensureSuperAdmin } from "../middleware/auth.js";
 import { AdminRepository } from "../repositories/adminRepo.js";
 import { ProfileRepository } from "../repositories/profileRepo.js";
+import { GeminiCropAdapter } from "../services/geminiAdapter.js";
 import {
   advisoryCreateSchema,
   advisoryStatusEnum,
@@ -29,6 +30,7 @@ export function registerAdminRoutes(
   authenticate: (authHeader: string | undefined) => Promise<AuthenticatedUser>,
   profileRepo: ProfileRepository,
   adminRepo: AdminRepository,
+  geminiAdapter?: GeminiCropAdapter,
 ): void {
   async function requireSuperAdmin(
     authHeader: string | undefined,
@@ -88,6 +90,22 @@ export function registerAdminRoutes(
   app.get("/api/v1/admin/overview", async (request) => {
     const { user } = await requireSuperAdmin(request.headers.authorization);
     return adminRepo.getOverview(user.accessToken);
+  });
+
+  app.get("/api/v1/admin/ai-diagnostics", async (request) => {
+    await requireSuperAdmin(request.headers.authorization, request.log);
+    if (!geminiAdapter) {
+      return {
+        configured: false,
+        model: null,
+        timeout_ms: null,
+        reachable: false,
+        status_code: null,
+        error_code: "GEMINI_NOT_CONFIGURED",
+        latency_ms: null,
+      };
+    }
+    return geminiAdapter.diagnose();
   });
 
   app.get<{ Querystring: { limit?: string } }>("/api/v1/admin/audit-logs", async (request) => {

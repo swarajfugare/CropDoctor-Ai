@@ -214,7 +214,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   });
   registerAdvisoryRoutes(app, advisoryRepo);
   registerPublicRoutes(app, cfg, publicRepo, emailService);
-  registerAdminRoutes(app, authenticate, profileRepo, adminRepo);
+  registerAdminRoutes(app, authenticate, profileRepo, adminRepo, geminiAdapter);
 
   const nextHandler = deps.nextHandler;
   if (nextHandler) {

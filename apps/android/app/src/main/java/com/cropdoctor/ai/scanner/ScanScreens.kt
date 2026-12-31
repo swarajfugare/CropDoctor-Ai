@@ -171,7 +171,12 @@ fun ScanScreen(
             ErrorBanner(stringResource(R.string.camera_permission_needed))
         }
         if (uiState.errorMessage != null) {
-            ErrorBanner(uiState.errorMessage)
+            ErrorBanner(
+                message = uiState.errorMessage,
+                onRetry = if (!uiState.isAnalyzing && uiState.selectedImageUri != null && selectedFarmId.isNotBlank()) {
+                    { onAnalyze(selectedFarmId, selectedPlotId, selectedCropId, farmerNotes, languageCode, isOnline) }
+                } else null,
+            )
         }
         if (uiState.infoMessage != null) {
             SuccessBanner(uiState.infoMessage)

@@ -90,4 +90,29 @@ describe("GeminiCropAdapter Foundation", () => {
       }),
     ).rejects.toThrow("maximum upload limit");
   });
+
+  it("classifies Gemini quota, auth, model, and timeout errors accurately", async () => {
+    const cases: Array<{ err: unknown; expectedMsg: string; expectedCode: string }> = [
+      { err: Object.assign(new Error("Quota exceeded"), { status: 429 }), expectedMsg: "quota", expectedCode: "GEMINI_RATE_LIMITED" },
+      { err: Object.assign(new Error("API_KEY_INVALID"), { status: 403 }), expectedMsg: "credentials", expectedCode: "GEMINI_AUTH_ERROR" },
+      { err: Object.assign(new Error("Model not found"), { status: 404 }), expectedMsg: "model", expectedCode: "GEMINI_MODEL_UNAVAILABLE" },
+      { err: Object.assign(new Error("Aborted"), { name: "AbortError" }), expectedMsg: "timed out", expectedCode: "GEMINI_TIMEOUT" },
+    ];
+    for (const c of cases) {
+      const adapter = new GeminiCropAdapter(makeCfg(), {
+        async generateScreeningJson() {
+          throw c.err;
+        },
+        async probeHealth() {
+          throw c.err;
+        },
+      });
+      await expect(
+        adapter.analyzeLeafImage({ imageBytes: Buffer.from("valid"), mimeType: "image/jpeg" }),
+      ).rejects.toThrow(c.expectedMsg);
+      const diag = await adapter.diagnose();
+      expect(diag.reachable).toBe(false);
+      expect(diag.error_code).toBe(c.expectedCode);
+    }
+  });
 });
