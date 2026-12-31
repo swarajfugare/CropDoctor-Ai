@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <title>CropDoctor AI — सुपर अ‍ॅडमिन वापरकर्ता मार्गदर्शिका</title>
+  <style>
+@page {
+  size: A4 portrait;
+  margin: 21mm 16mm 20mm 16mm;
+  @top-left {
+    content: "CropDoctor AI — अधिकृत मराठी मार्गदर्शिका";
+    font-family: "ITF Devanagari Marathi", "Kohinoor Devanagari", sans-serif;
+    font-size: 8.5pt;
+    color: #4b6350;
+    border-bottom: 1px solid #dce7de;
+    padding-bottom: 4pt;
+    margin-bottom: 8pt;
+  }
+  @top-right {
+    content: "https://farmer.refixer.in";
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 8.5pt;
+    color: #166534;
+    border-bottom: 1px solid #dce7de;
+    padding-bottom: 4pt;
+    margin-bottom: 8pt;
+  }
+  @bottom-left {
+    content: "© CropDoctor AI · Digital Farm Health Record";
+    font-family: -apple-system, BlinkMacSystemFont, "ITF Devanagari Marathi", sans-serif;
+    font-size: 8pt;
+    color: #64748b;
+    border-top: 1px solid #dce7de;
+    padding-top: 4pt;
+  }
+  @bottom-right {
+    content: "पान " counter(page) " / " counter(pages);
+    font-family: "ITF Devanagari Marathi", "Kohinoor Devanagari", sans-serif;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #14532d;
+    border-top: 1px solid #dce7de;
+    padding-top: 4pt;
+  }
+}
+
+@page :first {
+  margin: 0;
+  @top-left { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "ITF Devanagari Marathi", "Kohinoor Devanagari", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 10.6pt;
+  line-height: 1.65;
+  color: #111827;
+  background: #ffffff;
+}
+
+.cover {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 22mm 20mm;
+  background: linear-gradient(160deg, #0c361d 0%, #14532d 52%, #166534 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-after: always;
+}
+
+.cover-badge {
+  display: inline-block;
+  background: rgba(132, 204, 22, 0.22);
+  border: 1px solid rgba(132, 204, 22, 0.55);
+  color: #ecfccb;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 9.5pt;
+  font-weight: 700;
+}
+
+.cover h1 {
+  font-size: 28pt;
+  line-height: 1.25;
+  margin: 14px 0 10px;
+  color: #ffffff;
+}
+
+.cover-sub {
+  font-size: 13pt;
+  color: #dcfce7;
+  max-width: 92%;
+  line-height: 1.55;
+}
+
+.cover-hero {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 18px;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.cover-hero img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.cover-meta {
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  padding-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5pt;
+  color: #bbf7d0;
+}
+
+.chapter {
+  page-break-before: always;
+}
+
+.chapter-banner {
+  background: linear-gradient(135deg, #14532d 0%, #166534 100%);
+  color: #ffffff;
+  padding: 14px 18px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+
+.chapter-num {
+  font-size: 9pt;
+  font-weight: 700;
+  color: #bef264;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.chapter-banner h2 {
+  margin: 4px 0 2px;
+  font-size: 18pt;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.chapter-banner p {
+  margin: 0;
+  font-size: 9.8pt;
+  color: #dcfce7;
+}
+
+h3 {
+  font-size: 12.5pt;
+  color: #14532d;
+  margin: 14px 0 6px;
+  border-left: 4px solid #16a34a;
+  padding-left: 10px;
+}
+
+p { margin: 0 0 9px; }
+
+ul, ol {
+  margin: 4px 0 10px;
+  padding-left: 20px;
+}
+
+li { margin-bottom: 4px; }
+
+.card {
+  background: #f7faf7;
+  border: 1px solid #dce7de;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  break-inside: avoid;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+.tip {
+  background: #f0fdf4;
+  border-left: 4px solid #16a34a;
+  border-radius: 8px;
+  padding: 10px 13px;
+  margin: 10px 0;
+  break-inside: avoid;
+}
+
+.warn {
+  background: #fffbeb;
+  border-left: 4px solid #d97706;
+  border-radius: 8px;
+  padding: 10px 13px;
+  margin: 10px 0;
+  break-inside: avoid;
+}
+
+.danger {
+  background: #fef2f2;
+  border-left: 4px solid #dc2626;
+  border-radius: 8px;
+  padding: 10px 13px;
+  margin: 10px 0;
+  break-inside: avoid;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 9.5pt;
+  break-inside: avoid;
+}
+
+th, td {
+  border: 1px solid #dce7de;
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: #eaf5ec;
+  color: #14532d;
+  font-weight: 700;
+}
+
+.figure {
+  background: #ffffff;
+  border: 1px solid #dce7de;
+  border-radius: 12px;
+  padding: 10px;
+  margin: 10px 0;
+  text-align: center;
+  break-inside: avoid;
+}
+
+.figure img.phone-shot {
+  max-height: 310px;
+  width: auto;
+  border-radius: 12px;
+  border: 2px solid #14532d;
+}
+
+.figure img.wide-shot {
+  width: 100%;
+  max-height: 255px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+}
+
+.caption {
+  font-size: 8.8pt;
+  color: #4b6350;
+  margin-top: 6px;
+}
+
+.step-badge {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  text-align: center;
+  border-radius: 50%;
+  background: #14532d;
+  color: #ffffff;
+  font-size: 8.5pt;
+  font-weight: 700;
+  margin-right: 6px;
+}
+
+.toc-item {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px dotted #cbd5e1;
+  padding: 5px 0;
+  font-size: 10pt;
+}
+
+.page-break {
+  page-break-before: always;
+}
+</style>
+</head>
+<body>
+  <div class="cover">
+    <div>
+      <img src="file:///Users/swarajfugare/Downloads/CropDoctor-Ai/docs/branding/dark/cropdoctor-logo-dark-512w.png" style="height:56px;" alt="CropDoctor AI Logo" />
+      <div style="margin-top:26px;">
+        <span class="cover-badge">अधिकृत Super Admin प्रशिक्षण पुस्तिका</span>
+        <h1>CropDoctor AI<br/>सुपर अ‍ॅडमिन वापरकर्ता मार्गदर्शिका</h1>
+        <p class="cover-sub">CropDoctor AI प्लॅटफॉर्म संचालन, Analytics, शेतकरी व पीक व्यवस्थापन, AI स्कॅन पुनरावलोकन, घोषणा, Push Notifications, APK प्रकाशन आणि Settings Control Center साठी संपूर्ण मराठी हस्तपुस्तिका.</p>
+      </div>
+    </div>
+
+    <div class="cover-hero">
+      <div>
+        <div style="font-size:11pt; font-weight:700; color:#bef264; margin-bottom:6px;">हस्तपुस्तिकेतील प्रमुख विभाग:</div>
+        <ul style="margin:0; padding-left:18px; font-size:9.8pt; color:#ecfdf5;">
+          <li>Admin सुरक्षा, Dashboard व Analytics</li>
+          <li>Farmers, Farms, Plots व Crops निरीक्षण</li>
+          <li>AI Scan Review व AI Provider Monitoring</li>
+          <li>Diseases, Advisories, Blogs व Announcements</li>
+          <li>Settings Control Center व Audit Logs</li>
+          <li>Troubleshooting व Daily/Weekly/Monthly Checklists</li>
+        </ul>
+      </div>
+      <img src="file:///Users/swarajfugare/Downloads/CropDoctor-Ai/apps/web/public/images/advisory-landscape-3d.webp" alt="CropDoctor AI Admin" />
+    </div>
+
+    <div class="cover-meta">
+      <span>Admin URL: https://farmer.refixer.in/login</span>
+      <span>भाषा: मराठी (Devanagari)</span>
+      <span>आवृत्ती: 2026.12</span>
+    </div>
+  </div>
+
+  <section class="chapter">
+    <div class="chapter-banner">
+      <div class="chapter-num">अनुक्रमणिका (Table of Contents)</div>
+      <h2>सुपर अ‍ॅडमिन मार्गदर्शिका — २१ प्रकरणे</h2>
+      <p>प्रत्येक मॉड्यूलचे अचूक, सुरक्षित व व्यावहारिक मार्गदर्शन</p>
+    </div>
+    <div class="toc-item"><span><strong>प्रकरण १:</strong> CropDoctor AI Admin Panel परिचय</span><span>संपूर्ण इकोसिस्टम आणि Super Admin ची जबाबदारी…</span></div><div class="toc-item"><span><strong>प्रकरण २:</strong> Admin Login आणि Security</span><span>Admin Panel मध्ये सुरक्षित प्रवेश आणि खाते सं…</span></div><div class="toc-item"><span><strong>प्रकरण ३:</strong> Dashboard Overview</span><span>KPI कार्ड्स, अलीकडील आलेख आणि डेटा वाचन…</span></div><div class="toc-item"><span><strong>प्रकरण ४:</strong> Analytics and Reports</span><span>सखोल आलेख, तारीख फिल्टर आणि CSV Export…</span></div><div class="toc-item"><span><strong>प्रकरण ५:</strong> Farmer Management</span><span>शेतकरी यादी, तपशील तपासणी आणि खाते नियंत्रण…</span></div><div class="toc-item"><span><strong>प्रकरण ६:</strong> Farm Management</span><span>शेतांची यादी, मालकी आणि तपशील तपासणी…</span></div><div class="toc-item"><span><strong>प्रकरण ७:</strong> Plot Management</span><span>प्लॉट यादी, शेत जोडणी आणि क्षेत्रफळ तपासणी…</span></div><div class="toc-item"><span><strong>प्रकरण ८:</strong> Crop Management</span><span>पिकांची अवस्था, पेरणी दिनांक आणि स्थिती पुनरा…</span></div><div class="toc-item"><span><strong>प्रकरण ९:</strong> AI Scan Management and Review</span><span>स्कॅन प्रतिमा तपासणी, Review Status आणि अंतर्…</span></div><div class="toc-item"><span><strong>प्रकरण १०:</strong> AI Monitoring</span><span>AI Provider Health, Latency आणि Low-Confidenc…</span></div><div class="toc-item"><span><strong>प्रकरण ११:</strong> Disease Knowledge Management</span><span>रोग ज्ञान नोंदी जोडणे, भाषांतर आणि प्रकाशन…</span></div><div class="toc-item"><span><strong>प्रकरण १२:</strong> Advisory Management</span><span>कृषी सल्ले तयार करणे, तपासणी आणि प्रकाशन…</span></div><div class="toc-item"><span><strong>प्रकरण १३:</strong> Blog and Website Content Management</span><span>लेख तयार करणे, SEO शीर्षक आणि प्रकाशन…</span></div><div class="toc-item"><span><strong>प्रकरण १४:</strong> Announcement Management (घोषणा व्यवस्थापन)</span><span>घोषणा तयार करणे, शेड्युल करणे, प्रकाशन आणि Pu…</span></div><div class="toc-item"><span><strong>प्रकरण १५:</strong> Notification Management</span><span>Push Notification पाठवणे आणि डिलिव्हरी अहवाल…</span></div><div class="toc-item"><span><strong>प्रकरण १६:</strong> Settings and Platform Control Center</span><span>संपूर्ण प्लॅटफॉर्म नियंत्रणे, APK Upload, सुर…</span></div><div class="toc-item"><span><strong>प्रकरण १७:</strong> Audit Logs</span><span>Admin कृती आणि Settings बदलांची नोंद तपासणे…</span></div><div class="toc-item"><span><strong>प्रकरण १८:</strong> System Health and Maintenance</span><span>आरोग्य तपासणी आणि सुरक्षित Maintenance Mode…</span></div><div class="toc-item"><span><strong>प्रकरण १९:</strong> Security Best Practices</span><span>Super Admin साठी अनिवार्य सुरक्षा नियम…</span></div><div class="toc-item"><span><strong>प्रकरण २०:</strong> Troubleshooting (अडचणी व उपाय)</span><span>सामान्य Admin व प्लॅटफॉर्म त्रुटींचे निवारण…</span></div><div class="toc-item"><span><strong>प्रकरण २१:</strong> Daily, Weekly आणि Monthly Admin Checklist</span><span>नियमित प्लॅटफॉर्म व्यवस्थापनाची कार्यसूची…</span></div>
+  </section>
+
+  
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १</div>
+            <h2>CropDoctor AI Admin Panel परिचय</h2>
+            <p>संपूर्ण इकोसिस्टम आणि Super Admin ची जबाबदारी</p>
+          </div>
+          
+        <h3>CropDoctor AI इकोसिस्टम</h3>
+        <p><strong>CropDoctor AI</strong> मध्ये चार प्रमुख घटक एकत्र काम करतात: (१) शेतकरी Android अ‍ॅप (<code>com.cropdoctor.ai</code>), (२) बहुभाषिक सार्वजनिक वेबसाइट (<code>https://farmer.refixer.in</code>), (३) Fastify Node.js API आणि AI सर्व्हिस, आणि (४) <strong>Super Admin Command Center</strong> (<code>apps/admin</code>).</p>
+        <div class="card">
+          <strong>Super Admin ची प्रमुख भूमिका:</strong>
+          <ul>
+            <li>शेतकरी, शेत, प्लॉट, पिके आणि AI स्कॅन अहवालांचे निरीक्षण करणे.</li>
+            <li>रोग ज्ञान संग्रह (Disease Knowledge), कृषी सल्ला (Advisories), ब्लॉग आणि प्लॅटफॉर्म घोषणा प्रकाशित करणे.</li>
+            <li>Push Notifications व Contact Messages व्यवस्थापित करणे.</li>
+            <li>Platform Settings Control Center मधून सुरक्षित नियंत्रण व Audit Logs तपासणे.</li>
+          </ul>
+        </div>
+        <div class="page-break"></div>
+        <h3>तांत्रिक रचना व डेटा प्रवाह (System Architecture)</h3>
+        <table>
+          <tr><th>घटक</th><th>भूमिका</th></tr>
+          <tr><td>Android App + Website</td><td>शेतकरी नोंदी, AI स्कॅन, घोषणा व APK डाउनलोड.</td></tr>
+          <tr><td>Super Admin Panel (Next.js)</td><td>डॅशबोर्ड, विश्लेषण, पुनरावलोकन, प्रकाशन आणि प्लॅटफॉर्म सेटिंग्ज.</td></tr>
+          <tr><td>Fastify 5 API (Node.js)</td><td>JWT + Super Admin पडताळणी, दर नियंत्रण (Rate Limiting) व Gemini AI एकत्रीकरण.</td></tr>
+          <tr><td>Supabase PostgreSQL + RLS</td><td>सर्व १४+ टेबल्सवर Row-Level Security व सुरक्षित डेटा साठवणूक.</td></tr>
+        </table>
+        <div class="page-break"></div>
+        <h3>Admin जबाबदारी व डेटा गोपनीयता</h3>
+        <p>Super Admin ला सर्व प्लॅटफॉर्म नोंदी पाहण्याचे अधिकार असल्यामुळे शेतकऱ्यांची वैयक्तिक माहिती, मोबाईल क्रमांक आणि ईमेल कधीही अनावश्यक Export किंवा शेअर करू नयेत.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण २</div>
+            <h2>Admin Login आणि Security</h2>
+            <p>Admin Panel मध्ये सुरक्षित प्रवेश आणि खाते संरक्षण</p>
+          </div>
+          
+        <h3>Admin Login प्रक्रिया</h3>
+        <ol>
+          <li><span class="step-badge">१</span>ब्राउझरमध्ये <strong>https://farmer.refixer.in/login</strong> उघडा.</li>
+          <li><span class="step-badge">२</span>तुमचा अधिकृत Super Admin <strong>Email</strong> आणि <strong>Password</strong> टाका.</li>
+          <li><span class="step-badge">३</span>सर्व्हर <code>GET /api/v1/admin/me</code> द्वारे <code>role = 'super_admin'</code> आणि <code>is_active = true</code> तपासतो; सामान्य शेतकरी खात्यांना प्रवेश नाकारला जातो (HTTP 403).</li>
+        </ol>
+        <div class="figure">
+          <img class="wide-shot" src="file:///Users/swarajfugare/Downloads/CropDoctor-Ai/docs/manuals/assets/admin/admin_login.png" alt="Admin Login" />
+          <div class="caption">चित्र २.१: Super Admin Login पान (https://farmer.refixer.in/login)</div>
+        </div>
+        <div class="danger">
+          <strong>सुरक्षा चेतावणी:</strong> कधीही Service-Role Keys, Gemini API Keys किंवा Admin पासवर्ड स्क्रीनशॉट, चॅट किंवा दस्तऐवजांमध्ये उघड करू नका. काम पूर्ण झाल्यावर नेहमी Logout करा.
+        </div>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण ३</div>
+            <h2>Dashboard Overview</h2>
+            <p>KPI कार्ड्स, अलीकडील आलेख आणि डेटा वाचन</p>
+          </div>
+          
+        <h3>मुख्य Dashboard घटक</h3>
+        <ul>
+          <li><strong>KPI Cards:</strong> Total Farmers, Total Farms, Total Plots, Total Crops, Total Scans, Pending Scan Reviews, Published Diseases, Approved Advisories.</li>
+          <li><strong>Recent Scan Activity (Daily):</strong> मागील १४ दिवसांतील दैनंदिन स्कॅन आलेख.</li>
+          <li><strong>Farmer Registrations (Daily):</strong> दैनंदिन नवीन शेतकरी नोंदणी आलेख.</li>
+          <li><strong>Scan Review Distribution:</strong> <code>unreviewed</code>, <code>pending_review</code>, <code>reviewed</code>, <code>flagged</code> यांचे विभाजन.</li>
+          <li><strong>AI Health Check:</strong> Gemini AI सर्व्हिस ऑनलाइन आहे का हे तपासण्याचे बटण.</li>
+        </ul>
+        <div class="page-break"></div>
+        <h3>डेटा चुकीचा वाचला जाऊ नये म्हणून काळजी</h3>
+        <p>काही दिवसांत शून्य (0) स्कॅन असल्यास ते सिस्टीम बिघाडाचे लक्षण नसून त्या दिवशी वापरकर्त्यांनी स्कॅन न केल्याचे दर्शवते. प्रत्येक कार्ड थेट Supabase PostgreSQL मधून वास्तविक आकडे दाखवते.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण ४</div>
+            <h2>Analytics and Reports</h2>
+            <p>सखोल आलेख, तारीख फिल्टर आणि CSV Export</p>
+          </div>
+          
+        <h3>Analytics विभागातील मुख्य आलेख (<code>/analytics</code>)</h3>
+        <table>
+          <tr><th>आलेख / घटक</th><th>अर्थ व वापर</th></tr>
+          <tr><td>Scan Activity Trend &amp; Scans by Day</td><td>निवडलेल्या कालावधीतील स्कॅन वाढ किंवा घट समजून घेणे.</td></tr>
+          <tr><td>Farmer Registration Trend</td><td>नवीन शेतकरी जोडण्याचा वेग मोजणे.</td></tr>
+          <tr><td>Review Status &amp; AI Confidence Donut</td><td>High (80%+), Medium (60–79%), Low (&lt;60%) विश्वास पातळीचे प्रमाण पाहणे.</td></tr>
+          <tr><td>Monthly Expenses (INR)</td><td>महिनानिहाय नोंदवलेला एकूण शेती खर्च.</td></tr>
+          <tr><td>Top Predicted Issues &amp; Top Crops</td><td>सर्वाधिक तपासलेले रोग आणि पिके.</td></tr>
+        </table>
+        <div class="tip">
+          <strong>CSV Exports:</strong> Farmers, Farms आणि Scans डेटा CSV स्वरूपात डाउनलोड करता येतो; प्रत्येक Export ची नोंद <code>admin_audit_log</code> मध्ये जतन होते.
+        </div>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण ५</div>
+            <h2>Farmer Management</h2>
+            <p>शेतकरी यादी, तपशील तपासणी आणि खाते नियंत्रण</p>
+          </div>
+          
+        <h3>Farmers विभाग (<code>/farmers</code> आणि <code>/farmers/[id]</code>)</h3>
+        <p>येथे नोंदणीकृत शेतकऱ्यांची यादी, शोध (Search), भाषा/जिल्हा फिल्टर आणि वैयक्तिक तपशील पान उपलब्ध आहे.</p>
+        <ul>
+          <li>शेतकऱ्याचे प्रोफाइल, नोंदवलेली शेते (Farms), प्लॉट्स, पिके आणि स्कॅन इतिहास पाहता येतो.</li>
+          <li><strong>Account Activation / Suspension:</strong> संशयास्पद किंवा नियमभंग करणाऱ्या खात्यांवर Super Admin कारवाई करू शकतो.</li>
+        </ul>
+        <div class="warn">
+          <strong>ताकीद:</strong> कोणत्याही शेतकऱ्याचे खाते Suspend करण्यापूर्वी कारण तपासा; अन्यथा संबंधित शेतकऱ्याचा अ‍ॅप प्रवेश तात्काळ बंद होतो.
+        </div>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण ६</div>
+            <h2>Farm Management</h2>
+            <p>शेतांची यादी, मालकी आणि तपशील तपासणी</p>
+          </div>
+          
+        <h3>Farms विभाग (<code>/farms</code> आणि <code>/farms/[id]</code>)</h3>
+        <p>सर्व शेतकऱ्यांनी नोंदवलेली शेते, गाव/जिल्हा/राज्य, एकूण क्षेत्रफळ आणि संबंधित प्लॉट्स येथे पाहता येतात. नाव किंवा राज्यानुसार शोध व फिल्टर उपलब्ध आहेत.</p>
+        <div class="page-break"></div>
+        <h3>शेत तपासणी (Inspection SOP)</h3>
+        <ul>
+          <li>शेतकऱ्याने भरलेले क्षेत्रफळ व एकक (<code>acre</code> / <code>hectare</code> / <code>guntha</code>) योग्य आहे का ते पहा.</li>
+          <li>कोणत्याही शेतावर क्लिक करून त्यातील सर्व प्लॉट्स व पिके पाहता येतात.</li>
+        </ul>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण ७</div>
+            <h2>Plot Management</h2>
+            <p>प्लॉट यादी, शेत जोडणी आणि क्षेत्रफळ तपासणी</p>
+          </div>
+          
+        <h3>Plots विभाग (<code>/plots</code>)</h3>
+        <p>प्रत्येक शेतातील नोंदवलेले प्लॉट्स, त्यांचे नाव, क्षेत्रफळ आणि संबंधित शेतकरी येथे तपासता येतात.</p>
+        <div class="page-break"></div>
+        <h3>प्लॉट व शेत संबंध पडताळणी</h3>
+        <p>प्रत्येक प्लॉट एका वैध शेताशी (<code>farm_id</code>) जोडलेला असतो. प्लॉट क्षेत्रफळ व शेतकरी मालकी तपासून अहवाल अचूकता राखता येते.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण ८</div>
+            <h2>Crop Management</h2>
+            <p>पिकांची अवस्था, पेरणी दिनांक आणि स्थिती पुनरावलोकन</p>
+          </div>
+          
+        <h3>Crops विभाग (<code>/crops</code>)</h3>
+        <p>शेतकऱ्यांनी जोडलेली सर्व पिके, जात, पेरणी दिनांक, सध्याचा Growth Stage आणि Status (<code>active</code> / <code>harvested</code>) येथे तपासता येतात.</p>
+        <div class="page-break"></div>
+        <h3>पीक डेटा पुनरावलोकन</h3>
+        <p>सक्रिय पिकांची संख्या व काढणी झालेल्या पिकांची स्थिती Analytics मधील <em>Top Registered Crops</em> आणि <em>Farm Lifecycle</em> आकडेवारीशी जोडलेली असते.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण ९</div>
+            <h2>AI Scan Management and Review</h2>
+            <p>स्कॅन प्रतिमा तपासणी, Review Status आणि अंतर्गत नोंदी</p>
+          </div>
+          
+        <h3>Scan Reports विभाग (<code>/scans</code> आणि <code>/scans/[id]</code>)</h3>
+        <ol>
+          <li><span class="step-badge">१</span>यादीतून कोणताही स्कॅन उघडून अपलोड केलेला पानाचा फोटो तपासा.</li>
+          <li><span class="step-badge">२</span><strong>Predicted Issue</strong>, <strong>Confidence Score</strong>, <strong>Low-Confidence Flag</strong> आणि वापरकर्त्याचा अभिप्राय (Feedback) वाचा.</li>
+          <li><span class="step-badge">३</span><strong>Review Status</strong> (<code>pending_review</code>, <code>reviewed</code>, <code>flagged</code>) निवडा आणि <strong>Admin Notes</strong> जोडा.</li>
+        </ol>
+        <div class="page-break"></div>
+        <h3>संशयास्पद किंवा अस्पष्ट स्कॅन कसे ओळखावेत?</h3>
+        <ul>
+          <li>धुरकट फोटो, पानाऐवजी इतर वस्तू किंवा खूप कमी Confidence असलेले स्कॅन <code>flagged</code> किंवा <code>pending_review</code> मध्ये ठेवा.</li>
+          <li><strong>महत्त्वाचे:</strong> Admin पॅनेल AI मॉडेलचा मूळ अंदाज बदलत नाही; ते केवळ पुनरावलोकन स्थिती व तज्ज्ञ टीप नोंदवते.</li>
+        </ul>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १०</div>
+            <h2>AI Monitoring</h2>
+            <p>AI Provider Health, Latency आणि Low-Confidence दर</p>
+          </div>
+          
+        <h3>AI Inference Monitoring</h3>
+        <p><code>/analytics</code> व <code>/settings</code> मध्ये Gemini AI सेवा स्थिती दिसते: <strong>Scans (24h / 7d)</strong>, <strong>Low-Confidence Rate (%)</strong>, <strong>Active Model</strong>, <strong>Reachable</strong> स्थिती आणि <strong>Latency (ms)</strong>.</p>
+        <div class="page-break"></div>
+        <h3>AI Outage तपासणी SOP</h3>
+        <div class="danger">
+          <strong>Outage ओळखणे:</strong> जर Provider Status <em>Offline</em> दाखवत असेल किंवा Scan त्रुटी वाढल्या असतील, तर तात्काळ Settings → AI मधून निदान तपासा आणि सर्व्हरवरील <code>GEMINI_API_KEY</code> वैधता पडताळा.
+        </div>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण ११</div>
+            <h2>Disease Knowledge Management</h2>
+            <p>रोग ज्ञान नोंदी जोडणे, भाषांतर आणि प्रकाशन</p>
+          </div>
+          
+        <h3>Disease Knowledge (<code>/diseases</code>)</h3>
+        <p>शेतकऱ्यांच्या वेबसाइट व अ‍ॅपसाठी प्रमाणित रोग माहिती येथे तयार केली जाते:</p>
+        <ul>
+          <li>पीक नाव, रोगाचे नाव, लक्षणे (Symptoms), प्रतिबंध (Prevention) आणि सविस्तर सल्ला.</li>
+          <li><strong>मराठी, हिन्दी, English</strong> भाषांसाठी स्वतंत्र नोंदी व प्रकाशन नियंत्रण.</li>
+        </ul>
+        <div class="page-break"></div>
+        <h3>प्रकाशन गुणवत्ता नियम</h3>
+        <p>प्रत्येक रोग माहिती प्रकाशित करण्यापूर्वी पिकाचे नाव, लक्षणे आणि प्रतिबंधात्मक उपाय कृषीदृष्ट्या अचूक असल्याची खात्री करा.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १२</div>
+            <h2>Advisory Management</h2>
+            <p>कृषी सल्ले तयार करणे, तपासणी आणि प्रकाशन</p>
+          </div>
+          
+        <h3>Advisories विभाग (<code>/advisories</code>)</h3>
+        <p>पिकांनुसार रोग-संबंधित सुरक्षित मार्गदर्शन, प्रतिबंध व सुरक्षा सूचना (Safety Notes) येथे लिहून प्रकाशित करता येतात. केवळ तज्ज्ञांनी तपासलेले सल्लेच <em>Approved / Published</em> करा.</p>
+        <div class="page-break"></div>
+        <h3>जुने सल्ले अद्ययावत ठेवणे</h3>
+        <p>हंगामानुसार (खरीप / रब्बी) जुने सल्ले तपासून कालबाह्य माहिती सुधारणे आवश्यक आहे.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १३</div>
+            <h2>Blog and Website Content Management</h2>
+            <p>लेख तयार करणे, SEO शीर्षक आणि प्रकाशन</p>
+          </div>
+          
+        <h3>Blogs विभाग (<code>/content</code>)</h3>
+        <p>सार्वजनिक वेबसाइटवरील लेख (Blogs) येथे लिहिले जातात. Title, Slug, Summary, Body, Cover Image, Language, SEO Title आणि Meta Description भरून Draft किंवा Published स्थितीत सेव्ह करा.</p>
+        <div class="page-break"></div>
+        <h3>SEO व बहुभाषिक प्रकाशन</h3>
+        <p>मराठी, हिन्दी आणि इंग्रजी वाचकांसाठी स्वतंत्र Slug व Meta Description ठेवल्यास वेबसाइटवरील शोध (SEO) कामगिरी सुधारते.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १४</div>
+            <h2>Announcement Management (घोषणा व्यवस्थापन)</h2>
+            <p>घोषणा तयार करणे, शेड्युल करणे, प्रकाशन आणि Push Notification</p>
+          </div>
+          
+        <h3>Announcement Workflow (<code>/announcements</code>)</h3>
+        <ol>
+          <li><span class="step-badge">१</span><strong>+ New Announcement</strong> बटणावर क्लिक करा.</li>
+          <li><span class="step-badge">२</span><strong>Title</strong> भरा (URL <strong>Slug</strong> आपोआप तयार होतो किंवा हवा तसा बदलता येतो).</li>
+          <li><span class="step-badge">३</span><strong>Short Description</strong>, <strong>Full Description</strong>, <strong>Category</strong>, <strong>Language</strong> (mr/hi/en) आणि <strong>Priority</strong> निवडा.</li>
+          <li><span class="step-badge">४</span>आवश्यक असल्यास <strong>Start Date / End Date</strong> (Schedule) आणि <strong>Featured Image / CTA URL</strong> भरा.</li>
+          <li><span class="step-badge">५</span><strong>Status</strong> मध्ये <em>Draft</em> किंवा <em>Published</em> निवडा. प्रकाशित करताना हवे असल्यास <em>"Also send Android Push Notification (FCM)"</em> चेक करा.</li>
+        </ol>
+        <div class="page-break"></div>
+        <h3>स्थितीमधील अचूक फरक समजून घ्या</h3>
+        <table>
+          <tr><th>स्थिती</th><th>अर्थ</th></tr>
+          <tr><td><strong>Draft / Archived</strong></td><td>फक्त Admin ला दिसते; वेबसाइट किंवा Android अ‍ॅपवर दिसत नाही.</td></tr>
+          <tr><td><strong>Published</strong></td><td>वेबसाइट आणि Android Farmer Dashboard वर (सक्रिय तारखेनुसार) लगेच दिसते.</td></tr>
+          <tr><td><strong>Push Queued / Delivered / Failed</strong></td><td>FCM कडून मिळालेली वास्तविक डिलिव्हरी आकडेवारी — घोषणा Published होणे आणि FCM Push पोहोचणे या दोन वेगळ्या क्रिया आहेत.</td></tr>
+        </table>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १५</div>
+            <h2>Notification Management</h2>
+            <p>Push Notification पाठवणे आणि डिलिव्हरी अहवाल</p>
+          </div>
+          
+        <h3>Push Notifications (<code>/notifications</code>)</h3>
+        <p>येथे Title, Body, Category (<code>advisories</code>, <code>scan_updates</code>, <code>weather_alerts</code>, <code>announcements</code>), Language, Target Audience (All / Language / District / Crop) आणि Deep Link निवडून नोटिफिकेशन पाठवता येते. खालील तक्त्यात <code>delivered_count</code> आणि <code>failed_count</code> प्रत्यक्ष स्थितीनुसार दिसतात.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १६</div>
+            <h2>Settings and Platform Control Center</h2>
+            <p>संपूर्ण प्लॅटफॉर्म नियंत्रणे, APK Upload, सुरक्षा आणि Runtime Enforcement</p>
+          </div>
+          
+        <h3>Settings Control Center (<code>/settings</code>)</h3>
+        <p>नवीन <strong>Platform Settings Control Center</strong> मध्ये वरच्या बाजूला <strong>Search</strong>, <strong>Store Badge</strong> (<code>Supabase DB</code> / <code>Local Persistence</code>), <strong>Discard</strong>, <strong>Reset Category</strong> आणि <strong>Save Changes</strong> नियंत्रणे आहेत. डाव्या मेनूमध्ये खालील विभाग आहेत:</p>
+        <table>
+          <tr><th>विभाग</th><th>मुख्य नियंत्रणे व प्रत्यक्ष परिणाम</th></tr>
+          <tr><td>General &amp; Platform</td><td>प्लॅटफॉर्म नाव, सपोर्ट ईमेल, डीफॉल्ट भाषा, नोंदणी चालू/बंद, Maintenance Mode.</td></tr>
+          <tr><td>Website</td><td>SEO शीर्षक/वर्णन, ज्ञान संग्रह/घोषणा/APK डाउनलोड दृश्यमानता, सोशल दुवे.</td></tr>
+          <tr><td>Android App &amp; APK</td><td>किमान आवृत्ती, Force Update, feature flags आणि <strong>नवीन APK थेट Upload करून वेबसाइटवर प्रकाशित करणे</strong>.</td></tr>
+          <tr><td>Farmers &amp; Limits</td><td>नोंदणी परवानगी (<code>403</code>), <strong>Max Farms per Farmer</strong> (<code>POST /farms</code> वर लागू), दैनंदिन स्कॅन मर्यादा.</td></tr>
+          <tr><td>Auth &amp; Security</td><td>Session timeout, login rate limit, किमान पासवर्ड लांबी, login failure निरीक्षण.</td></tr>
+          <tr><td>Notifications &amp; AI</td><td>FCM स्थिती, <strong>AI Scanning Enabled</strong> (<code>503</code>), Confidence Threshold, प्रतिमा मर्यादा.</td></tr>
+          <tr><td>Content, Localization &amp; Email</td><td>भाषा नियंत्रण, प्रकाशन नियम, SMTP स्थिती व <strong>Send Test Email</strong> चाचणी.</td></tr>
+          <tr><td>Analytics, Integrations &amp; DB</td><td>आलेख डीफॉल्ट, Open-Meteo/FCM/Gemini toggles, live DB/Storage संख्या.</td></tr>
+          <tr><td>Maintenance, History &amp; Backup</td><td>Confirmation सह Maintenance Mode, Settings History तपासणी आणि JSON Snapshot Export.</td></tr>
+        </table>
+        <div class="page-break"></div>
+        <h3>नवीन Android APK Upload करून वेबसाइटवर कसे प्रकाशित करावे?</h3>
+        <ol>
+          <li><span class="step-badge">१</span><strong>Settings → Android App &amp; APK</strong> उघडा.</li>
+          <li><span class="step-badge">२</span><strong>Signed APK File (.apk)</strong> निवडा (फक्त वैध स्वाक्षरी केलेले <code>.apk</code> स्वीकारावे).</li>
+          <li><span class="step-badge">३</span><strong>Version Name</strong> (उदा. <code>0.9.1</code>) आणि <strong>Version Code</strong> (उदा. <code>2</code>) भरा.</li>
+          <li><span class="step-badge">४</span><strong>Upload &amp; Publish APK</strong> दाबा — वेबसाइटवरील Download बटण लगेच नवीन APK देऊ लागेल.</li>
+        </ol>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १७</div>
+            <h2>Audit Logs</h2>
+            <p>Admin कृती आणि Settings बदलांची नोंद तपासणे</p>
+          </div>
+          
+        <h3>Activity Logs (<code>/audit-logs</code>) आणि Settings History</h3>
+        <p>Admin ने केलेले प्रत्येक महत्त्वाचे बदल (शेतकरी/स्कॅन अपडेट, रोग/सल्ला हटवणे, CSV Export, Settings अपडेट/रीसेट) तारीख, Admin ID व तपशीलासह नोंदवले जातात. Settings → Audit &amp; Settings History मध्ये मागील आणि नवीन मूल्य (<code>previous_value → new_value</code>) फिल्टर करून पाहता येते.</p>
+        <div class="page-break"></div>
+        <h3>Audit Log तपासण्याचे महत्त्व</h3>
+        <p>कोणता बदल कोणी आणि केव्हा केला याचा अचूक पुरावा राहतो. कोणतेही पासवर्ड, टोकन किंवा API Key कधीही Audit Log मध्ये नोंदवले जात नाहीत.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १८</div>
+            <h2>System Health and Maintenance</h2>
+            <p>आरोग्य तपासणी आणि सुरक्षित Maintenance Mode</p>
+          </div>
+          
+        <h3>Maintenance Mode वापरताना काळजी</h3>
+        <p>Settings → Maintenance मध्ये <strong>Maintenance Mode</strong> किंवा <strong>API Maintenance Mode</strong> चालू करण्यापूर्वी Confirmation Dialog येतो. हे चालू केल्यावर सामान्य शेतकरी Write विनंत्या (POST/PUT/DELETE) <code>HTTP 503</code> संदेशासह थांबतात, परंतु Super Admin ला <code>/api/v1/admin/*</code> द्वारे संपूर्ण प्रवेश सुरू राहतो.</p>
+        <div class="page-break"></div>
+        <h3>Database व Storage आरोग्य तपासणी</h3>
+        <p>Settings → Database &amp; Storage मध्ये PostgreSQL कनेक्टिव्हिटी, एकूण शेतकरी, शेते, पिके, स्कॅन्स आणि Storage Bucket नाव थेट तपासता येते.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण १९</div>
+            <h2>Security Best Practices</h2>
+            <p>Super Admin साठी अनिवार्य सुरक्षा नियम</p>
+          </div>
+          
+        <ul>
+          <li>Admin पासवर्ड मजबूत ठेवा व कधीही कोणाशी शेअर करू नका.</li>
+          <li><code>SUPABASE_SERVICE_ROLE_KEY</code>, <code>GEMINI_API_KEY</code>, <code>SMTP_PASSWORD</code> किंवा Firebase JSON केवळ सर्व्हर Environment Variables मध्ये ठेवा.</li>
+          <li>सार्वजनिक किंवा सामायिक संगणकावर Admin Panel वापरल्यास काम झाल्यावर Logout करा.</li>
+          <li>Audit Logs आणि Settings History आठवड्यातून किमान एकदा तपासा.</li>
+        </ul>
+        <div class="page-break"></div>
+        <h3>शेतकरी डेटा गोपनीयता तत्त्वे</h3>
+        <p>Least-Privilege तत्त्व पाळा; शेतकऱ्यांचे वैयक्तिक संपर्क तपशील अनावश्यक Export करू नका आणि Admin खात्यावर संशयास्पद प्रवेश आढळल्यास त्वरित पासवर्ड बदला.</p>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण २०</div>
+            <h2>Troubleshooting (अडचणी व उपाय)</h2>
+            <p>सामान्य Admin व प्लॅटफॉर्म त्रुटींचे निवारण</p>
+          </div>
+          
+        <table>
+          <tr><th>समस्या</th><th>तपासणी व उपाय</th></tr>
+          <tr><td>Admin Login होत नाही</td><td>संबंधित ईमेलला Supabase <code>profiles</code> मध्ये <code>role = 'super_admin'</code> आणि <code>is_active = true</code> आहे का ते तपासा.</td></tr>
+          <tr><td>Website वर APK "Coming Soon" दाखवते</td><td>Settings → Android App &amp; APK मध्ये जाऊन वैध <code>.apk</code> अपलोड करा किंवा सर्व्हरवरील <code>public/downloads</code> तपासा.</td></tr>
+          <tr><td>Announcement Android मध्ये दिसत नाही</td><td>Status <code>published</code> आहे का, भाषा (mr/hi/en) जुळते का आणि Start/End तारीख वैध आहे का ते तपासा.</td></tr>
+          <tr><td>AI Service Unavailable (503)</td><td>Settings → AI मध्ये AI Scanning चालू आहे का आणि <code>GEMINI_API_KEY</code> वैध आहे का ते तपासा.</td></tr>
+          <tr><td>Settings Save होत नाहीत</td><td>Admin सत्र वैध आहे का तपासा; तसेच XSS/HTML किंवा मर्यादेबाहेरील चुकीची संख्या तर टाकली नाही ना ते पहा.</td></tr>
+        </table>
+        
+        </section>
+        
+        <section class="chapter">
+          <div class="chapter-banner">
+            <div class="chapter-num">प्रकरण २१</div>
+            <h2>Daily, Weekly आणि Monthly Admin Checklist</h2>
+            <p>नियमित प्लॅटफॉर्म व्यवस्थापनाची कार्यसूची</p>
+          </div>
+          
+        <div class="card">
+          <strong>दररोज (Daily):</strong>
+          <ul>
+            <li>Dashboard KPIs आणि 24h स्कॅन आकडेवारी तपासणे.</li>
+            <li>Pending Scan Reviews आणि नवीन Contact Messages पाहणे.</li>
+            <li>AI Diagnostics व वेबसाइट Health (<code>/api/v1/health</code>) तपासणे.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <strong>साप्ताहिक (Weekly):</strong>
+          <ul>
+            <li>Low-Confidence स्कॅन दर व Analytics मधील ट्रेंड्स पाहणे.</li>
+            <li>जुने कृषी सल्ले आणि रोग माहिती अद्ययावत करणे.</li>
+            <li>Push Notification मधील Failed नोंदी तपासणे.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <strong>मासिक (Monthly):</strong>
+          <ul>
+            <li>Audit Logs आणि Settings History चे पूर्ण पुनरावलोकन करणे.</li>
+            <li>Settings JSON Snapshot Export करणे व Supabase Backup स्थिती तपासणे.</li>
+            <li>Android APK आवृत्ती व स्टोरेज वापर तपासणे.</li>
+          </ul>
+        </div>
+        <div class="page-break"></div>
+        <h3>त्वरित संदर्भ (Admin Quick Reference)</h3>
+        <table>
+          <tr><th>कार्य</th><th>नेव्हिगेशन मार्ग</th></tr>
+          <tr><td>नवीन APK प्रकाशित करणे</td><td>Settings → Android App &amp; APK → Upload &amp; Publish APK</td></tr>
+          <tr><td>घोषणा प्रकाशित करणे</td><td>Announcements → + New Announcement → Publish</td></tr>
+          <tr><td>स्कॅन पुनरावलोकन</td><td>Scan Reports → स्कॅन निवडा → Review Status अपडेट करा</td></tr>
+          <tr><td>Maintenance Mode</td><td>Settings → Maintenance → Save Changes (Confirm करा)</td></tr>
+        </table>
+        
+        </section>
+        
+</body>
+</html>
