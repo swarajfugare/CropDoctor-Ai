@@ -4,8 +4,10 @@ import com.cropdoctor.ai.authentication.AuthViewModel
 import com.cropdoctor.ai.core.network.ApiResult
 import com.cropdoctor.ai.core.util.Validators
 import com.cropdoctor.ai.data.prefs.SessionPreferences
+import com.cropdoctor.ai.data.remote.SupabaseTokenResponse
 import com.cropdoctor.ai.data.repository.AuthRepository
 import com.cropdoctor.ai.domain.model.UserSession
+import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -144,5 +146,32 @@ class AuthOtpValidationTest {
         advanceUntilIdle()
         assertNotNull(vm.uiState.value.session)
         assertNull(vm.uiState.value.confirmationPendingEmail)
+    }
+
+    @Test
+    fun supabaseDuplicateSignupJsonDeserializesEmptyIdentities() {
+        val dupJson = """
+            {
+              "id": "f1a4b266-5e4b-5567-990f-4be0560d4e8d",
+              "aud": "authenticated",
+              "email": "demo.farmer02@example.test",
+              "identities": []
+            }
+        """.trimIndent()
+        val parsed = Gson().fromJson(dupJson, SupabaseTokenResponse::class.java)
+        assertNotNull(parsed.identities)
+        assertTrue(parsed.identities!!.isEmpty())
+        assertNull(parsed.accessToken)
+
+        val newJson = """
+            {
+              "id": "new-user-uuid",
+              "email": "fresh@example.test",
+              "identities": [{"id": "id-1", "provider": "email"}]
+            }
+        """.trimIndent()
+        val newParsed = Gson().fromJson(newJson, SupabaseTokenResponse::class.java)
+        assertNotNull(newParsed.identities)
+        assertFalse(newParsed.identities!!.isEmpty())
     }
 }

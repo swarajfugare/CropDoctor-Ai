@@ -148,6 +148,10 @@ fun CropDoctorNavRoot(container: AppContainer) {
                         authViewModel.clearMessages()
                         navController.popBackStack()
                     },
+                    onNavigateForgotPassword = {
+                        authViewModel.clearMessages()
+                        navController.navigate(AuthRoute.ForgotPassword.route)
+                    },
                 )
             }
             composable(AuthRoute.ForgotPassword.route) {

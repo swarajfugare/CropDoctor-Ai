@@ -248,6 +248,7 @@ fun RegisterScreen(
     uiState: AuthUiState,
     onRegister: (String, String, String, String, String) -> Unit,
     onNavigateLogin: () -> Unit,
+    onNavigateForgotPassword: () -> Unit = {},
 ) {
     var fullName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
@@ -333,6 +334,28 @@ fun RegisterScreen(
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
+        if (uiState.errorMessage?.contains("already exist", ignoreCase = true) == true) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onNavigateLogin,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(stringResource(R.string.login))
+                }
+                OutlinedButton(
+                    onClick = onNavigateForgotPassword,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(stringResource(R.string.forgot_password))
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.have_account), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = onNavigateLogin) {
