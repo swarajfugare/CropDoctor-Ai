@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NodeApiConfig } from "../config/env.js";
-import { ServiceUnavailableError } from "../utils/errors.js";
+import { ServiceUnavailableError, throwSupabaseDbError } from "../utils/errors.js";
 
 export interface PublicDiseaseItem {
   id: string;
@@ -107,7 +107,7 @@ export class SupabasePublicRepository implements PublicRepository {
     const { data, count, error } = await q
       .order("updated_at", { ascending: false })
       .range(filters.offset, filters.offset + filters.limit - 1);
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("disease_knowledge", "select", error);
 
     return {
       total: count ?? 0,
@@ -125,7 +125,7 @@ export class SupabasePublicRepository implements PublicRepository {
       .eq("id", diseaseId)
       .eq("is_published", true)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("disease_knowledge", "select", error);
     return (data as PublicDiseaseItem | null) ?? null;
   }
 
@@ -150,7 +150,7 @@ export class SupabasePublicRepository implements PublicRepository {
     const { data, count, error } = await q
       .order("published_at", { ascending: false })
       .range(filters.offset, filters.offset + filters.limit - 1);
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("blog_posts", "select", error);
 
     return {
       total: count ?? 0,
@@ -172,7 +172,7 @@ export class SupabasePublicRepository implements PublicRepository {
       .eq("language", language)
       .eq("status", "published")
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwSupabaseDbError("blog_posts", "select", error);
     return (data as PublicBlogItem | null) ?? null;
   }
 }
