@@ -46,6 +46,7 @@ data class SupabaseIdentityDto(
 data class SupabaseUserDto(
     val id: String,
     val email: String? = null,
+    @SerializedName("email_confirmed_at") val emailConfirmedAt: String? = null,
     @SerializedName("identities") val identities: List<SupabaseIdentityDto>? = null,
 )
 

@@ -61,8 +61,27 @@ class SupabaseAuthRepository(
     override suspend fun restoreSession(): UserSession? {
         val current = prefs.getSession() ?: return null
         if (!current.isExpired()) {
-            _session.value = current
-            return current
+            // Confirm authoritative email verification status when network is reachable.
+            return try {
+                val user = authApi.getUser(
+                    apiKey = supabaseAnonKey,
+                    bearerToken = "Bearer ${current.accessToken}",
+                )
+                if (user.emailConfirmedAt.isNullOrBlank()) {
+                    handleSessionExpired()
+                    null
+                } else {
+                    _session.value = current
+                    current
+                }
+            } catch (_: java.io.IOException) {
+                // Offline: previously verified session remains usable offline.
+                _session.value = current
+                current
+            } catch (_: Throwable) {
+                handleSessionExpired()
+                null
+            }
         }
         if (!isConfigured()) {
             handleSessionExpired()
@@ -74,7 +93,8 @@ class SupabaseAuthRepository(
                 body = SupabaseRefreshRequest(current.refreshToken),
             )
             val newSession = refreshed.toSession(fallbackEmail = current.email)
-            if (newSession != null) {
+            val isVerified = !refreshed.user?.emailConfirmedAt.isNullOrBlank()
+            if (newSession != null && isVerified) {
                 prefs.saveSession(newSession)
                 _session.value = newSession
                 newSession
@@ -104,6 +124,14 @@ class SupabaseAuthRepository(
             )
             val userSession = resp.toSession(fallbackEmail = cleanEmail)
                 ?: return ApiResult.Error("Authentication response missing session tokens.")
+            // Never allow an unverified account into the app even if tokens were returned.
+            val confirmedAt = resp.user?.emailConfirmedAt
+                ?: runCatching {
+                    authApi.getUser(supabaseAnonKey, "Bearer ${userSession.accessToken}").emailConfirmedAt
+                }.getOrNull()
+            if (confirmedAt.isNullOrBlank()) {
+                return ApiResult.Error("Your email is not verified yet.")
+            }
             prefs.saveSession(userSession)
             _session.value = userSession
             ApiResult.Success(userSession)
@@ -189,6 +217,13 @@ class SupabaseAuthRepository(
             )
             val userSession = resp.toSession(fallbackEmail = cleanEmail)
                 ?: return ApiResult.Error("Verification succeeded but session tokens were missing. Please log in.")
+            val confirmedAt = resp.user?.emailConfirmedAt
+                ?: runCatching {
+                    authApi.getUser(supabaseAnonKey, "Bearer ${userSession.accessToken}").emailConfirmedAt
+                }.getOrNull()
+            if (confirmedAt.isNullOrBlank()) {
+                return ApiResult.Error("Your email is not verified yet.")
+            }
             prefs.saveSession(userSession)
             _session.value = userSession
 

@@ -30,14 +30,13 @@ class AuthViewModel(
 ) : ViewModel() {
 
     private val initialSession = authRepository.session.value
-    private val needsImmediateRefresh = initialSession != null && initialSession.isExpired()
     private val initialPendingEmail = if (initialSession == null) authRepository.getPendingSignup()?.email else null
     private var countdownJob: Job? = null
 
     private val _uiState = MutableStateFlow(
         AuthUiState(
-            isCheckingSession = needsImmediateRefresh,
-            session = initialSession,
+            isCheckingSession = initialSession != null,
+            session = null,
             confirmationPendingEmail = initialPendingEmail,
             isConfigured = authRepository.isConfigured(),
         ),
@@ -47,10 +46,12 @@ class AuthViewModel(
     init {
         viewModelScope.launch {
             authRepository.session.collect { sess ->
-                _uiState.update { it.copy(session = sess) }
+                _uiState.update { state ->
+                    if (state.isCheckingSession) state else state.copy(session = sess)
+                }
             }
         }
-        if (needsImmediateRefresh) {
+        if (initialSession != null) {
             viewModelScope.launch {
                 val restored = authRepository.restoreSession()
                 _uiState.update { it.copy(isCheckingSession = false, session = restored) }
@@ -84,7 +85,8 @@ class AuthViewModel(
                 }
                 is ApiResult.Error -> {
                     val notConfirmed = res.message.contains("not confirmed", ignoreCase = true) ||
-                        res.message.contains("email_not_confirmed", ignoreCase = true)
+                        res.message.contains("email_not_confirmed", ignoreCase = true) ||
+                        res.message.contains("not verified", ignoreCase = true)
                     _uiState.update {
                         it.copy(
                             isLoading = false,

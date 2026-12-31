@@ -61,6 +61,12 @@ interface SupabaseAuthApi {
         @Body body: SupabaseUpdatePasswordRequest,
     ): SupabaseUserDto
 
+    @GET("auth/v1/user")
+    suspend fun getUser(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearerToken: String,
+    ): SupabaseUserDto
+
     @POST("auth/v1/logout")
     suspend fun logout(
         @Header("apikey") apiKey: String,
