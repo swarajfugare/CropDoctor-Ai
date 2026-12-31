@@ -1,7 +1,10 @@
 package com.cropdoctor.ai.authentication
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -386,25 +390,61 @@ fun VerifyEmailOtpScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(18.dp))
-        OutlinedTextField(
+        BasicTextField(
             value = otp,
             onValueChange = { raw ->
-                val digits = raw.filter { it.isDigit() }.take(8)
+                val digits = raw.filter { it.isDigit() }.take(6)
                 otp = digits
             },
-            label = { Text(stringResource(R.string.otp_code_label)) },
-            placeholder = { Text("123456") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
-            shape = RoundedCornerShape(14.dp),
+            decorationBox = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { runCatching { focusRequester.requestFocus() } },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                ) {
+                    repeat(6) { index ->
+                        val ch = otp.getOrNull(index)?.toString() ?: ""
+                        val isFocused = index == otp.length.coerceAtMost(5)
+                        val borderColor = when {
+                            uiState.errorMessage != null -> MaterialTheme.colorScheme.error
+                            isFocused -> GreenPrimary
+                            ch.isNotEmpty() -> GreenAccent
+                            else -> Color(0xFFD1D5DB)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(SurfaceWhite)
+                                .border(
+                                    width = if (isFocused) 2.dp else 1.dp,
+                                    color = borderColor,
+                                    shape = RoundedCornerShape(12.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = ch,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFF111827),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            },
         )
         Spacer(modifier = Modifier.height(20.dp))
         Button(
             onClick = { onVerifyOtp(otp) },
-            enabled = !uiState.isLoading && otp.length >= 6,
+            enabled = !uiState.isLoading && otp.length == 6,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
         ) {

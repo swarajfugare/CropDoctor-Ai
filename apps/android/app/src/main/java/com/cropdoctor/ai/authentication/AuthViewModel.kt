@@ -63,7 +63,9 @@ class AuthViewModel(
     }
 
     fun signIn(email: String, password: String) {
-        if (!Validators.isValidEmail(email)) {
+        if (_uiState.value.isLoading) return
+        val cleanEmail = Validators.normalizeEmail(email)
+        if (!Validators.isValidEmail(cleanEmail)) {
             _uiState.update { it.copy(errorMessage = "Enter a valid email address.") }
             return
         }
@@ -73,7 +75,7 @@ class AuthViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
-            when (val res = authRepository.signIn(email, password)) {
+            when (val res = authRepository.signIn(cleanEmail, password)) {
                 is ApiResult.Success -> {
                     authRepository.clearPendingSignup()
                     _uiState.update {
@@ -82,11 +84,11 @@ class AuthViewModel(
                 }
                 is ApiResult.Error -> {
                     val notConfirmed = res.message.contains("not confirmed", ignoreCase = true) ||
-                        res.message.contains("confirm", ignoreCase = true)
+                        res.message.contains("email_not_confirmed", ignoreCase = true)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            confirmationPendingEmail = if (notConfirmed) email.trim() else it.confirmationPendingEmail,
+                            confirmationPendingEmail = if (notConfirmed) cleanEmail else it.confirmationPendingEmail,
                             errorMessage = res.message,
                         )
                     }
@@ -113,11 +115,13 @@ class AuthViewModel(
         confirmPassword: String,
         preferredLanguage: String = "mr",
     ) {
+        if (_uiState.value.isLoading) return
+        val cleanEmail = Validators.normalizeEmail(email)
         if (fullName.trim().isEmpty()) {
             _uiState.update { it.copy(errorMessage = "Full name is required.") }
             return
         }
-        if (!Validators.isValidEmail(email)) {
+        if (!Validators.isValidEmail(cleanEmail)) {
             _uiState.update { it.copy(errorMessage = "Enter a valid email address.") }
             return
         }
@@ -138,7 +142,7 @@ class AuthViewModel(
             when (
                 val res = authRepository.register(
                     fullName = fullName,
-                    email = email,
+                    email = cleanEmail,
                     phone = mobileNumber,
                     password = password,
                     preferredLanguage = preferredLanguage,
@@ -153,8 +157,8 @@ class AuthViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                confirmationPendingEmail = email.trim(),
-                                infoMessage = "Verification code sent to ${email.trim()}.",
+                                confirmationPendingEmail = cleanEmail,
+                                infoMessage = "6-digit verification code sent to $cleanEmail.",
                             )
                         }
                         startResendCountdown(60)
@@ -168,17 +172,20 @@ class AuthViewModel(
     }
 
     fun verifySignupOtp(email: String, otp: String) {
-        if (!Validators.isValidEmail(email)) {
+        if (_uiState.value.isLoading) return
+        val cleanEmail = Validators.normalizeEmail(email)
+        val cleanOtp = otp.trim()
+        if (!Validators.isValidEmail(cleanEmail)) {
             _uiState.update { it.copy(errorMessage = "Enter a valid email address.") }
             return
         }
-        if (!Validators.isValidOtp(otp)) {
-            _uiState.update { it.copy(errorMessage = "Enter the 6-digit verification code sent to your email.") }
+        if (!Validators.isValidOtp(cleanOtp)) {
+            _uiState.update { it.copy(errorMessage = "Enter the exact 6-digit verification code sent to your email.") }
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
-            when (val res = authRepository.verifySignupOtp(email, otp)) {
+            when (val res = authRepository.verifySignupOtp(cleanEmail, cleanOtp)) {
                 is ApiResult.Success -> {
                     countdownJob?.cancel()
                     _uiState.update {
@@ -212,14 +219,15 @@ class AuthViewModel(
     }
 
     fun resendConfirmation(email: String) {
-        if (_uiState.value.resendCountdownSeconds > 0) return
-        if (!Validators.isValidEmail(email)) {
+        if (_uiState.value.isLoading || _uiState.value.resendCountdownSeconds > 0) return
+        val cleanEmail = Validators.normalizeEmail(email)
+        if (!Validators.isValidEmail(cleanEmail)) {
             _uiState.update { it.copy(errorMessage = "Enter a valid email address.") }
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
-            when (val res = authRepository.resendConfirmation(email)) {
+            when (val res = authRepository.resendConfirmation(cleanEmail)) {
                 is ApiResult.Success -> {
                     _uiState.update {
                         it.copy(

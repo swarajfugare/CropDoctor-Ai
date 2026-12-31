@@ -4,9 +4,16 @@ object Validators {
     private val EMAIL_REGEX = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
     private val DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
-    fun isValidEmail(value: String): Boolean = EMAIL_REGEX.matches(value.trim())
+    fun normalizeEmail(value: String): String = value.trim().lowercase()
 
-    fun isValidPassword(value: String): Boolean = value.length >= 6
+    fun isValidEmail(value: String): Boolean = EMAIL_REGEX.matches(normalizeEmail(value))
+
+    fun isValidPassword(value: String): Boolean = value.isNotBlank() && value.length in 6..128
+
+    fun isValidOtp(raw: String): Boolean {
+        val trimmed = raw.trim()
+        return trimmed.length == 6 && trimmed.all { it.isDigit() }
+    }
 
     fun normalizeMobileNumber(raw: String): String? {
         val cleaned = raw.trim().replace(Regex("[\\s\\-().]"), "")
@@ -34,11 +41,6 @@ object Validators {
     }
 
     fun isValidMobileNumber(raw: String): Boolean = normalizeMobileNumber(raw) != null
-
-    fun isValidOtp(raw: String): Boolean {
-        val trimmed = raw.trim()
-        return trimmed.length in 6..8 && trimmed.all { it.isDigit() }
-    }
 
     fun isValidNonNegativeDecimal(value: String): Boolean {
         val trimmed = value.trim().replace(',', '.')

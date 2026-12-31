@@ -13,6 +13,9 @@ import com.cropdoctor.ai.data.prefs.SessionPreferences
 import com.cropdoctor.ai.data.remote.CropDoctorApi
 import com.cropdoctor.ai.data.remote.ProfileUpdateRequest
 import com.cropdoctor.ai.data.remote.SupabaseAuthApi
+import com.cropdoctor.ai.domain.model.DeviceTokenDeactivateRequest
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.tasks.await
 import com.cropdoctor.ai.data.repository.AuthRepository
 import com.cropdoctor.ai.data.repository.FarmRepository
 import com.cropdoctor.ai.data.repository.OfflineFirstFarmRepository
@@ -151,6 +154,17 @@ class AppContainer(private val context: Context) {
                         database.cachedProfileDao().deleteByUserId(uid)
                         database.cachedScanDao().deleteByOwner(uid)
                         database.cacheMetadataDao().deleteByOwner(uid)
+                    }
+                    database.diaryDao().clearSynced()
+                    database.expenseDao().clearSynced()
+                    database.followUpDao().clearSynced()
+                }
+            },
+            onBeforeLogout = {
+                val fcmToken = runCatching { FirebaseMessaging.getInstance().token.await() }.getOrNull()
+                if (!fcmToken.isNullOrBlank()) {
+                    runCatching {
+                        cropDoctorApi.deactivateDeviceToken(DeviceTokenDeactivateRequest(fcmToken))
                     }
                 }
             },

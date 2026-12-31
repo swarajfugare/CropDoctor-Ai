@@ -49,6 +49,7 @@ class SupabaseAuthRepository(
     private val supabaseAnonKey: String = BuildConfig.SUPABASE_ANON_KEY,
     private val onSessionCleared: () -> Unit = {},
     private val onCompleteProfile: suspend (fullName: String, phone: String, language: String) -> Unit = { _, _, _ -> },
+    private val onBeforeLogout: suspend () -> Unit = {},
 ) : AuthRepository {
 
     private val _session = MutableStateFlow(prefs.getSession())
@@ -95,12 +96,13 @@ class SupabaseAuthRepository(
         if (!isConfigured()) {
             return ApiResult.Error("Supabase Auth is not configured in local.properties.")
         }
+        val cleanEmail = Validators.normalizeEmail(email)
         return try {
             val resp = authApi.signInWithPassword(
                 apiKey = supabaseAnonKey,
-                body = SupabaseSignInRequest(email.trim(), password),
+                body = SupabaseSignInRequest(cleanEmail, password),
             )
-            val userSession = resp.toSession(fallbackEmail = email.trim())
+            val userSession = resp.toSession(fallbackEmail = cleanEmail)
                 ?: return ApiResult.Error("Authentication response missing session tokens.")
             prefs.saveSession(userSession)
             _session.value = userSession
@@ -122,7 +124,7 @@ class SupabaseAuthRepository(
         }
         val normalizedPhone = Validators.normalizeMobileNumber(phone)
             ?: return ApiResult.Error("Enter a valid 10-digit mobile number.")
-        val cleanEmail = email.trim()
+        val cleanEmail = Validators.normalizeEmail(email)
         val cleanName = fullName.trim()
         val cleanLang = if (preferredLanguage in setOf("en", "hi", "mr")) preferredLanguage else "mr"
 
@@ -139,6 +141,14 @@ class SupabaseAuthRepository(
                     ),
                 ),
             )
+            // Supabase returns an empty identities array (at top-level or inside user)
+            // when an account already exists for this email (anti-enumeration behavior).
+            val identities = resp.identities ?: resp.user?.identities
+            if (identities != null && identities.isEmpty()) {
+                return ApiResult.Error(
+                    "An account may already exist for this email. Please sign in or recover your account.",
+                )
+            }
             val createdSession = resp.toSession(fallbackEmail = cleanEmail)
             if (createdSession != null) {
                 prefs.saveSession(createdSession)
@@ -166,7 +176,7 @@ class SupabaseAuthRepository(
         if (!isConfigured()) {
             return ApiResult.Error("Supabase Auth is not configured in local.properties.")
         }
-        val cleanEmail = email.trim()
+        val cleanEmail = Validators.normalizeEmail(email)
         val cleanOtp = otp.trim()
         return try {
             val resp = authApi.verifyOtp(
@@ -251,10 +261,12 @@ class SupabaseAuthRepository(
     override suspend fun logout() {
         val current = _session.value
         if (current != null && isConfigured()) {
+            runCatching { onBeforeLogout() }
             runCatching {
                 authApi.logout(supabaseAnonKey, "Bearer ${current.accessToken}")
             }
         }
+        prefs.clearPendingSignup()
         prefs.clearSession()
         onSessionCleared()
         _session.value = null

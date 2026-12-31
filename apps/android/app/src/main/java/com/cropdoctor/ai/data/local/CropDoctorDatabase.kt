@@ -233,6 +233,9 @@ interface DiaryDao {
 
     @Query("DELETE FROM local_diary WHERE localId = :localId OR serverId = :localId")
     suspend fun deleteById(localId: String)
+
+    @Query("DELETE FROM local_diary WHERE syncStatus = 'SYNCED'")
+    suspend fun clearSynced()
 }
 
 @Dao
@@ -248,6 +251,9 @@ interface ExpenseDao {
 
     @Query("DELETE FROM local_expenses WHERE localId = :localId OR serverId = :localId")
     suspend fun deleteById(localId: String)
+
+    @Query("DELETE FROM local_expenses WHERE syncStatus = 'SYNCED'")
+    suspend fun clearSynced()
 }
 
 @Dao
@@ -263,6 +269,9 @@ interface FollowUpDao {
 
     @Query("DELETE FROM local_follow_ups WHERE localId = :localId OR serverId = :localId")
     suspend fun deleteById(localId: String)
+
+    @Query("DELETE FROM local_follow_ups WHERE syncStatus = 'SYNCED'")
+    suspend fun clearSynced()
 }
 
 @Dao

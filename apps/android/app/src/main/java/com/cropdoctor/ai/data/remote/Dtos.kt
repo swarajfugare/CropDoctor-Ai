@@ -41,6 +41,7 @@ data class SupabaseUpdatePasswordRequest(
 data class SupabaseUserDto(
     val id: String,
     val email: String? = null,
+    val identities: List<Map<String, Any?>>? = null,
 )
 
 data class SupabaseTokenResponse(
@@ -48,6 +49,7 @@ data class SupabaseTokenResponse(
     @SerializedName("refresh_token") val refreshToken: String? = null,
     @SerializedName("expires_in") val expiresIn: Long = 3600L,
     val user: SupabaseUserDto? = null,
+    val identities: List<Map<String, Any?>>? = null,
 )
 
 // --- FastAPI Backend DTOs ---

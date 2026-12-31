@@ -106,11 +106,13 @@ class AuthOtpValidationTest {
     }
 
     @Test
-    fun otpValidationAcceptsSixToEightDigitsOnly() {
+    fun otpValidationAcceptsExactlySixDigitsOnly() {
         assertTrue(Validators.isValidOtp("123456"))
-        assertTrue(Validators.isValidOtp("12345678"))
         assertFalse(Validators.isValidOtp("12345"))
+        assertFalse(Validators.isValidOtp("1234567"))
+        assertFalse(Validators.isValidOtp("12345678"))
         assertFalse(Validators.isValidOtp("12ab56"))
+        assertEquals("ramesh@example.com", Validators.normalizeEmail("  Ramesh@Example.COM "))
     }
 
     @Test
