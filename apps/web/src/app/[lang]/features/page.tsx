@@ -33,31 +33,57 @@ export default async function FeaturesPage({ params }: { params: Promise<{ lang:
   return (
     <section className="section">
       <div className="container">
-        <h1>{t.sections.featuresTitle}</h1>
-        <p className="muted" style={{ maxWidth: 740, marginBottom: 20 }}>
-          {t.hero.subtitle}
-        </p>
+        <div className="split-grid" style={{ marginBottom: 44 }}>
+          <div>
+            <span className="eyebrow">{t.hero.eyebrow}</span>
+            <h1 style={{ fontSize: "clamp(1.85rem, 3.6vw, 2.75rem)", margin: "0 0 14px" }}>
+              {t.sections.featuresTitle}
+            </h1>
+            <p className="muted" style={{ fontSize: "1.05rem", marginBottom: 22 }}>
+              {t.hero.subtitle}
+            </p>
+            <div className="cta-row">
+              <Link className="btn" href={`/${lang}/download`}>
+                {t.hero.ctaDownload}
+              </Link>
+              <Link className="btn-outline" href={`/${lang}/diseases`}>
+                {t.hero.ctaDiseases}
+              </Link>
+            </div>
+          </div>
+          <div className="visual-frame">
+            <img
+              src="/images/scanner-leaf-3d.webp"
+              alt={t.sections.featuresTitle}
+              width={900}
+              height={900}
+            />
+          </div>
+        </div>
 
         <div className="grid">
-          {t.features.map((f) => (
-            <div className="card" key={f.title}>
-              <h3>{f.title}</h3>
-              <p>{f.body}</p>
+          {t.features.map((f, idx) => (
+            <div className="card card-interactive" key={f.title}>
+              <span className="pill" style={{ marginBottom: 10 }}>0{idx + 1}</span>
+              <h3 style={{ marginTop: 0 }}>{f.title}</h3>
+              <p className="muted" style={{ marginBottom: 0 }}>{f.body}</p>
             </div>
           ))}
         </div>
 
-        <div className="notice" style={{ marginTop: 24 }}>
-          <strong>{t.hero.disclaimerTitle}</strong> {t.hero.disclaimerBody}
-        </div>
-
-        <div className="cta-row" style={{ marginTop: 24 }}>
-          <Link className="btn" href={`/${lang}/download`}>
-            {t.hero.ctaDownload}
-          </Link>
-          <Link className="btn-outline" href={`/${lang}/contact`}>
-            {t.nav.contact}
-          </Link>
+        <div className="split-grid" style={{ marginTop: 44 }}>
+          <div className="visual-frame">
+            <img
+              src="/images/farm-records-3d.webp"
+              alt="Digital farm and plot records"
+              width={900}
+              height={900}
+              loading="lazy"
+            />
+          </div>
+          <div className="notice">
+            <strong>{t.hero.disclaimerTitle}</strong> {t.hero.disclaimerBody}
+          </div>
         </div>
       </div>
     </section>

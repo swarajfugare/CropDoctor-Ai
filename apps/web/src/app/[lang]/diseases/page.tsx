@@ -48,8 +48,21 @@ export default async function DiseasesPage({
   return (
     <section className="section">
       <div className="container">
-        <h1>{t.title}</h1>
-        <p className="muted">{t.subtitle}</p>
+        <div className="split-grid" style={{ marginBottom: 28 }}>
+          <div>
+            <h1 style={{ fontSize: "clamp(1.8rem, 3.4vw, 2.55rem)", margin: "0 0 10px" }}>{t.title}</h1>
+            <p className="muted" style={{ margin: 0 }}>{t.subtitle}</p>
+          </div>
+          <div className="visual-frame" style={{ maxHeight: 230 }}>
+            <img
+              src="/images/disease-botanical-3d.webp"
+              alt={t.title}
+              width={900}
+              height={675}
+              style={{ objectFit: "cover", height: "100%", width: "100%" }}
+            />
+          </div>
+        </div>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
           <Link
@@ -105,7 +118,7 @@ export default async function DiseasesPage({
         ) : (
           <div className="grid">
             {data.items.map((item) => (
-              <article className="card" key={item.id}>
+              <article className="card card-interactive" key={item.id}>
                 <span className="pill" style={{ marginBottom: 8 }}>
                   {item.crop_name}
                 </span>

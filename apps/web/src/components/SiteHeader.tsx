@@ -2,11 +2,31 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { DICTIONARIES, Locale, LOCALES } from "@/lib/i18n";
 
 export function SiteHeader({ locale }: { locale: Locale }) {
   const t = DICTIONARIES[locale];
   const pathname = usePathname() ?? `/${locale}`;
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const platformLabel =
+    locale === "mr" ? "व्यासपीठ" : locale === "hi" ? "प्लेटफ़ॉर्म" : "Platform";
+
+  const navItems = [
+    { href: `/${locale}`, label: t.nav.home, exact: true },
+    { href: `/${locale}/features`, label: platformLabel, exact: false },
+    { href: `/${locale}/diseases`, label: t.nav.diseases, exact: false },
+    { href: `/${locale}/blog`, label: t.nav.blog, exact: false },
+    { href: `/${locale}/advisories`, label: t.nav.advisories, exact: false },
+    { href: `/${locale}/about`, label: t.nav.about, exact: false },
+    { href: `/${locale}/contact`, label: t.nav.contact, exact: false },
+  ];
+
+  function isActive(href: string, exact: boolean): boolean {
+    if (exact) return pathname === href || pathname === `${href}/`;
+    return pathname === href || pathname.startsWith(`${href}/`);
+  }
 
   function switchHref(target: Locale): string {
     const parts = pathname.split("/");
@@ -18,40 +38,89 @@ export function SiteHeader({ locale }: { locale: Locale }) {
   }
 
   return (
-    <header className="header">
+    <header className="site-header">
       <div className="container header-inner">
-        <Link className="brand" href={`/${locale}`}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect width="24" height="24" rx="7" fill="currentColor" />
-            <path d="M17 7C11.5 7 7.5 10.5 7.5 16.5C13.5 16.5 17 12.5 17 7Z" fill="#84cc16" />
-            <path d="M7.5 16.5L13 11" stroke="#14532d" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-          <span>CropDoctor AI</span>
+        <Link className="brand" href={`/${locale}`} onClick={() => setMobileOpen(false)}>
+          <img
+            src="/brand/logo-primary.png"
+            alt="CropDoctor AI"
+            className="brand-logo"
+            width={160}
+            height={36}
+          />
         </Link>
 
-        <nav className="nav" aria-label="Main navigation">
-          <Link href={`/${locale}`}>{t.nav.home}</Link>
-          <Link href={`/${locale}/features`}>{t.sections.featuresTitle.split(" ")[0]}</Link>
-          <Link href={`/${locale}/diseases`}>{t.nav.diseases}</Link>
-          <Link href={`/${locale}/blog`}>{t.nav.blog}</Link>
-          <Link href={`/${locale}/advisories`}>{t.nav.advisories}</Link>
-          <Link href={`/${locale}/about`}>{t.nav.about}</Link>
-          <Link href={`/${locale}/contact`}>{t.nav.contact}</Link>
-          <Link href={`/${locale}/download`}>{t.nav.download}</Link>
-        </nav>
-
-        <div className="lang-switch" aria-label="Language switcher">
-          {LOCALES.map((code) => (
+        <nav className="desktop-nav" aria-label="Main navigation">
+          {navItems.map((item) => (
             <Link
-              key={code}
-              href={switchHref(code)}
-              className={code === locale ? "active" : undefined}
-              hrefLang={code}
+              key={item.href}
+              href={item.href}
+              className={`nav-link ${isActive(item.href, item.exact) ? "nav-link-active" : ""}`}
             >
-              {code === "mr" ? "मराठी" : code === "hi" ? "हिंदी" : "EN"}
+              {item.label}
             </Link>
           ))}
+        </nav>
+
+        <div className="header-actions">
+          <div className="lang-switch" aria-label="Language switcher">
+            {LOCALES.map((code) => (
+              <Link
+                key={code}
+                href={switchHref(code)}
+                className={code === locale ? "active" : undefined}
+                hrefLang={code}
+              >
+                {code === "mr" ? "मराठी" : code === "hi" ? "हिंदी" : "EN"}
+              </Link>
+            ))}
+          </div>
+
+          <Link className="btn btn-sm header-cta-desktop" href={`/${locale}/download`}>
+            {t.nav.download}
+          </Link>
+
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((prev) => !prev)}
+          >
+            {mobileOpen ? (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            )}
+          </button>
         </div>
+      </div>
+
+      <div className={`mobile-drawer ${mobileOpen ? "open" : ""}`}>
+        <nav className="mobile-nav-list" aria-label="Mobile navigation">
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={isActive(item.href, item.exact) ? "active" : undefined}
+              onClick={() => setMobileOpen(false)}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <Link
+          className="btn"
+          style={{ width: "100%" }}
+          href={`/${locale}/download`}
+          onClick={() => setMobileOpen(false)}
+        >
+          {t.nav.download}
+        </Link>
       </div>
     </header>
   );

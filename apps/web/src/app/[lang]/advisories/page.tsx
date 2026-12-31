@@ -34,8 +34,21 @@ export default async function AdvisoriesPage({ params }: { params: Promise<{ lan
   return (
     <section className="section">
       <div className="container">
-        <h1>{t.title}</h1>
-        <p className="muted">{t.subtitle}</p>
+        <div className="split-grid" style={{ marginBottom: 24 }}>
+          <div>
+            <h1 style={{ fontSize: "clamp(1.8rem, 3.4vw, 2.55rem)", margin: "0 0 10px" }}>{t.title}</h1>
+            <p className="muted" style={{ margin: 0 }}>{t.subtitle}</p>
+          </div>
+          <div className="visual-frame" style={{ maxHeight: 220 }}>
+            <img
+              src="/images/advisory-landscape-3d.webp"
+              alt={t.title}
+              width={1200}
+              height={675}
+              style={{ objectFit: "cover", height: "100%", width: "100%" }}
+            />
+          </div>
+        </div>
         <div className="notice" style={{ marginBottom: 20 }}>
           {t.safetyNote}
         </div>
@@ -46,7 +59,7 @@ export default async function AdvisoriesPage({ params }: { params: Promise<{ lan
         ) : (
           <div className="grid">
             {items.map((a) => (
-              <article className="card" key={a.id}>
+              <article className="card card-interactive" key={a.id}>
                 <span className="pill" style={{ marginBottom: 8 }}>
                   {a.crop_name} · {a.disease_name}
                 </span>
