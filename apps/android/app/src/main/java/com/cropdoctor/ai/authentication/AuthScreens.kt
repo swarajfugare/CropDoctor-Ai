@@ -1,5 +1,6 @@
 package com.cropdoctor.ai.authentication
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -68,12 +69,16 @@ fun SplashScreen() {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(88.dp)
+                    .size(92.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.16f)),
+                    .background(Color(0xFFF7FAF7)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Eco, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+                Image(
+                    painter = painterResource(id = R.drawable.cropdoctor_brand_symbol),
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp),
+                )
             }
             Spacer(modifier = Modifier.height(18.dp))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge, color = Color.White)
@@ -106,10 +111,14 @@ fun WelcomeScreen(
                 modifier = Modifier
                     .size(92.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Brush.linearGradient(listOf(GreenPrimary, GreenAccent))),
+                    .background(Color(0xFFF7FAF7)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Eco, contentDescription = null, tint = Color.White, modifier = Modifier.size(50.dp))
+                Image(
+                    painter = painterResource(id = R.drawable.cropdoctor_brand_symbol),
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp),
+                )
             }
             Spacer(modifier = Modifier.height(24.dp))
             Text(
@@ -391,10 +400,14 @@ private fun AuthFormContainer(
             modifier = Modifier
                 .size(64.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(listOf(GreenPrimary, GreenAccent))),
+                .background(Color(0xFFF7FAF7)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Eco, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
+            Image(
+                painter = painterResource(id = R.drawable.cropdoctor_brand_symbol),
+                contentDescription = null,
+                modifier = Modifier.size(44.dp),
+            )
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.headlineMedium)

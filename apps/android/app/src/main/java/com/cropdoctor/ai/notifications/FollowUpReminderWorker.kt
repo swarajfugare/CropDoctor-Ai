@@ -49,7 +49,7 @@ class FollowUpReminderWorker(
         }
 
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(com.cropdoctor.ai.R.drawable.ic_notification_logo)
             .setContentTitle(applicationContext.getString(R.string.followup_reminder_title))
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
