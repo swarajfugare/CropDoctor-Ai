@@ -54,6 +54,7 @@ import {
   createRateLimitKeyGenerator,
   shouldBypassApiRateLimit,
 } from "./services/rateLimitPolicy.js";
+import { ShortShareStore } from "./services/shareTokenService.js";
 import { StorageService, SupabaseStorageService } from "./services/storageService.js";
 import { OpenMeteoWeatherService, WeatherService } from "./services/weatherService.js";
 import { AppError, formatErrorEnvelope } from "./utils/errors.js";
@@ -228,6 +229,8 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   registerCropRoutes(app, authenticate, cropRepo, plotRepo);
   registerDiaryRoutes(app, authenticate, diaryRepo, farmRepo);
   registerExpenseRoutes(app, authenticate, expenseRepo, farmRepo);
+  const shortShareStore = new ShortShareStore();
+
   registerFollowUpRoutes(app, authenticate, followUpRepo, cropRepo);
   registerScanRoutes(app, cfg, authenticate, {
     scanRepo,
@@ -236,6 +239,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     cropRepo,
     storageService,
     geminiAdapter,
+    shortShareStore,
   });
   registerReportRoutes(app, authenticate, {
     reportsRepo,
@@ -244,7 +248,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     storageService,
   });
   registerAdvisoryRoutes(app, advisoryRepo);
-  registerPublicRoutes(app, cfg, publicRepo, emailService);
+  registerPublicRoutes(app, cfg, publicRepo, emailService, { scanRepo, shortShareStore });
   registerIntelligenceRoutes(app, cfg, authenticate, weatherService);
   registerAdminRoutes(app, authenticate, profileRepo, adminRepo, geminiAdapter);
 

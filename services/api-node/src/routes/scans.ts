@@ -24,7 +24,12 @@ import {
   GeminiCropAdapter,
   ScanChatMessage,
 } from "../services/geminiAdapter.js";
-import { createShareToken } from "../services/shareTokenService.js";
+import {
+  generateShortShareCode,
+  hashShortShareCode,
+  PublicSharedReportPayload,
+  ShortShareStore,
+} from "../services/shareTokenService.js";
 import { StorageService } from "../services/storageService.js";
 import {
   BadRequestError,
@@ -195,9 +200,10 @@ export function registerScanRoutes(
     cropRepo: CropRepository;
     storageService: StorageService;
     geminiAdapter: GeminiCropAdapter;
+    shortShareStore?: ShortShareStore;
   },
 ): void {
-  const { scanRepo, farmRepo, plotRepo, cropRepo, storageService, geminiAdapter } = deps;
+  const { scanRepo, farmRepo, plotRepo, cropRepo, storageService, geminiAdapter, shortShareStore } = deps;
 
   app.post("/api/v1/scans/analyze", async (request, reply) => {
     const user = await authenticate(request.headers.authorization);
@@ -671,26 +677,40 @@ export function registerScanRoutes(
       });
 
       const jti = crypto.randomUUID();
-      const { token, expiresAt } = createShareToken(
-        {
-          jti,
-          scan_date: scan.created_at,
-          crop_name: cropName,
-          confidence: typeof scan.confidence === "number" ? scan.confidence : null,
-          is_low_confidence: scan.is_low_confidence,
-          report,
-        },
-        cfg.supabaseJwtSecret,
-        30,
-      );
+      const ttlDays = 30;
+      const exp = Math.floor(Date.now() / 1000) + ttlDays * 24 * 60 * 60;
+      const expiresAt = new Date(exp * 1000).toISOString();
+      const shortCode = generateShortShareCode();
+      const shortCodeHash = hashShortShareCode(shortCode, cfg.supabaseJwtSecret);
+      const snapshot: PublicSharedReportPayload = {
+        v: 1,
+        jti,
+        exp,
+        scan_date: scan.created_at,
+        crop_name: cropName,
+        confidence: typeof scan.confidence === "number" ? scan.confidence : null,
+        is_low_confidence: scan.is_low_confidence,
+        report,
+      };
+
+      shortShareStore?.save({
+        scanId: scan.id,
+        codeHash: shortCodeHash,
+        jti,
+        active: true,
+        expiresAt,
+        payload: snapshot,
+      });
 
       const nextMeta = {
         ...meta,
         share_state: {
           jti,
+          short_code_hash: shortCodeHash,
           active: true,
           expires_at: expiresAt,
           created_at: new Date().toISOString(),
+          snapshot,
         },
       };
       if (scanRepo.updateInferenceMeta) {
@@ -699,8 +719,9 @@ export function registerScanRoutes(
 
       return {
         scan_id: scan.id,
-        share_url: `https://farmer.refixer.in/report/share/${token}`,
-        token,
+        share_url: `https://farmer.refixer.in/r/${shortCode}`,
+        short_code: shortCode,
+        token: shortCode,
         expires_at: expiresAt,
       };
     },
@@ -716,10 +737,18 @@ export function registerScanRoutes(
       if (!scan) throw new NotFoundError("Scan report");
 
       const meta = (scan.inference_meta ?? {}) as Record<string, unknown>;
+      const prevShareState =
+        meta.share_state && typeof meta.share_state === "object"
+          ? (meta.share_state as { jti?: string })
+          : null;
+      const prevJti = typeof prevShareState?.jti === "string" ? prevShareState.jti : null;
+      shortShareStore?.revokeByScanId(scan.id, prevJti);
+
       const nextMeta = {
         ...meta,
         share_state: {
           active: false,
+          revoked_jti: prevJti,
           revoked_at: new Date().toISOString(),
         },
       };

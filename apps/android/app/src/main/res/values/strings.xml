@@ -314,4 +314,21 @@
     <string name="error_timeout">The server is taking longer than expected. Please try again.</string>
     <string name="error_server_unavailable">Service is temporarily unavailable. Please try again.</string>
     <string name="error_no_internet_retry">No internet connection. Please check your network and try again.</string>
+    <string name="report_what_was_found">What Was Found</string>
+    <string name="report_first_action_title">What Should I Do First?</string>
+    <string name="report_expert_confirmation_needed">Expert confirmation is recommended before spraying.</string>
+    <string name="report_understand_problem_title">Understand the Problem</string>
+    <string name="report_how_to_treat_title">How to Treat It</string>
+    <string name="report_tap_to_view">Tap to expand details</string>
+    <string name="report_checklist_progress">%1$d of %2$d completed</string>
+    <string name="report_ask_ai_subtitle">Ask questions about this scan report</string>
+    <string name="report_feedback_thanks">Thank you! Your feedback has been recorded.</string>
+    <string name="report_share_preview_title">Share Crop Report</string>
+    <string name="report_share_now">Share Now</string>
+    <string name="report_share_link_label">Short Public Link</string>
+    <string name="report_share_preparing">Preparing shareable report card…</string>
+    <string name="report_share_failed">Could not create share link. Please check your connection and try again.</string>
+    <string name="report_share_heading">Crop Health Screening Report</string>
+    <string name="report_share_recommended_actions">Top Recommended Actions</string>
+    <string name="report_share_full_link_prefix">Full Report</string>
 </resources>

@@ -1,11 +1,11 @@
 package com.cropdoctor.ai.scanner
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,15 +30,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.MedicalServices
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +73,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.cropdoctor.ai.R
 import com.cropdoctor.ai.core.design.BackgroundSoft
@@ -85,7 +93,9 @@ import com.cropdoctor.ai.core.design.TextPrimary
 import com.cropdoctor.ai.core.design.TextSecondary
 import com.cropdoctor.ai.core.design.WarningAmber
 import com.cropdoctor.ai.domain.model.ScanReport
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScanReportDetailScreen(
     report: ScanReport,
@@ -105,6 +115,8 @@ fun ScanReportDetailScreen(
     onRevokeShare: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     LaunchedEffect(report.id, languageCode) {
         onEnsureLocalized(report.id, languageCode)
     }
@@ -137,10 +149,74 @@ fun ScanReportDetailScreen(
         else -> TextSecondary
     }
 
-    var expandExplanation by rememberSaveable { mutableStateOf(true) }
-    var expandTreatment by rememberSaveable { mutableStateOf(true) }
-    var expandTechnical by rememberSaveable { mutableStateOf(false) }
-    var chatInput by rememberSaveable { mutableStateOf("") }
+    // Progressive disclosure: Treatment is open by default; deep explanation starts collapsed.
+    var expandTreatment by rememberSaveable(report.id) { mutableStateOf(true) }
+    var expandExplanation by rememberSaveable(report.id) { mutableStateOf(false) }
+    var chatInput by rememberSaveable(report.id) { mutableStateOf("") }
+
+    var isPreparingShareCard by remember { mutableStateOf(false) }
+    var sharePreviewUri by remember { mutableStateOf<Uri?>(null) }
+    var sharePreviewUrl by remember { mutableStateOf<String?>(null) }
+    var shareLocalError by remember { mutableStateOf<String?>(null) }
+
+    fun initiateShare() {
+        if (isSharing || isPreparingShareCard) return
+        shareLocalError = null
+        isPreparingShareCard = true
+        onCreateShare { shareUrl ->
+            if (shareUrl.isNullOrBlank()) {
+                isPreparingShareCard = false
+                shareLocalError = context.getString(R.string.report_share_failed)
+                return@onCreateShare
+            }
+            scope.launch {
+                val imgUri = ScanShareImageGenerator.generateShareableImageUri(
+                    context = context,
+                    report = report,
+                    shareUrl = shareUrl,
+                )
+                isPreparingShareCard = false
+                sharePreviewUrl = shareUrl
+                sharePreviewUri = imgUri
+            }
+        }
+    }
+
+    if (sharePreviewUrl != null) {
+        ShareReportPreviewDialog(
+            imageUri = sharePreviewUri,
+            shareUrl = sharePreviewUrl!!,
+            isActive = report.shareInfo.active,
+            onDismiss = {
+                sharePreviewUrl = null
+                sharePreviewUri = null
+            },
+            onShareNow = {
+                val shareText = ScanShareImageGenerator.buildLocalizedShareText(
+                    context = context,
+                    report = report,
+                    shareUrl = sharePreviewUrl,
+                )
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    val img = sharePreviewUri
+                    if (img != null) {
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_STREAM, img)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } else {
+                        type = "text/plain"
+                    }
+                    putExtra(Intent.EXTRA_TEXT, shareText)
+                }
+                context.startActivity(Intent.createChooser(intent, null))
+            },
+            onRevoke = {
+                sharePreviewUrl = null
+                sharePreviewUri = null
+                onRevokeShare()
+            },
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -152,10 +228,10 @@ fun ScanReportDetailScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // SECTION A: PREMIUM REPORT HEADER
+        // HEADER
         PremiumTopHeader(
             title = stringResource(R.string.scan_detail_title),
-            subtitle = report.createdAt.take(10),
+            subtitle = listOfNotNull(report.cropName?.takeIf { it.isNotBlank() }, report.createdAt.take(10)).joinToString(" • "),
             onBack = onBack,
             trailing = {
                 Surface(
@@ -164,44 +240,11 @@ fun ScanReportDetailScreen(
                     border = BorderStroke(1.dp, OutlineSoft),
                 ) {
                     IconButton(
-                        enabled = !isSharing,
-                        onClick = {
-                            onCreateShare { shareUrl ->
-                                val imgUri = ScanShareImageGenerator.generateShareableImageUri(
-                                    context = context,
-                                    report = report,
-                                    shareUrl = shareUrl,
-                                )
-                                val shareText = buildString {
-                                    append("CropDoctor AI — ")
-                                    append(detail?.localizedTitle?.takeIf { it.isNotBlank() }
-                                        ?: report.predictedIssue.replace("_", " "))
-                                    report.cropName?.let { append(" ($it)") }
-                                    detail?.severityLevel?.let { append("\nSeverity: $it") }
-                                    detail?.summary?.takeIf { it.isNotBlank() }?.let { append("\n\n$it") }
-                                    detail?.immediateActions?.take(2)?.takeIf { it.isNotEmpty() }?.let { acts ->
-                                        append("\n\nActions:\n")
-                                        acts.forEach { append("• $it\n") }
-                                    }
-                                    append("\n${detail?.safetyDisclaimer ?: report.limitations}")
-                                    shareUrl?.let { append("\n\nFull Report: $it") }
-                                }
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    if (imgUri != null) {
-                                        type = "image/png"
-                                        putExtra(Intent.EXTRA_STREAM, imgUri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    } else {
-                                        type = "text/plain"
-                                    }
-                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                }
-                                context.startActivity(Intent.createChooser(intent, null))
-                            }
-                        },
+                        enabled = !isSharing && !isPreparingShareCard,
+                        onClick = ::initiateShare,
                         modifier = Modifier.size(40.dp),
                     ) {
-                        if (isSharing) {
+                        if (isSharing || isPreparingShareCard) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = GreenPrimary)
                         } else {
                             Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share_report), tint = GreenPrimary)
@@ -211,13 +254,23 @@ fun ScanReportDetailScreen(
             },
         )
 
-        if (isLoadingDetail) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)), color = GreenSecondary)
+        if (isLoadingDetail || isPreparingShareCard) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)), color = GreenSecondary)
+                if (isPreparingShareCard) {
+                    Text(
+                        text = stringResource(R.string.report_share_preparing),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
+                    )
+                }
+            }
         }
+        if (shareLocalError != null) ErrorBanner(shareLocalError!!)
         if (errorMessage != null) ErrorBanner(errorMessage)
         if (infoMessage != null) SuccessBanner(infoMessage)
 
-        // SECTION B: CROP IMAGE & DIAGNOSIS
+        // A. WHAT WAS FOUND?
         if (!report.signedImageUrl.isNullOrBlank()) {
             AsyncImage(
                 model = report.signedImageUrl,
@@ -225,14 +278,20 @@ fun ScanReportDetailScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
+                    .height(210.dp)
                     .clip(RoundedCornerShape(20.dp)),
             )
         }
 
-        // SECTION C: CLEAR DIAGNOSIS SUMMARY (No raw model IDs here!)
         PremiumSurfaceCard {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.report_what_was_found).uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GreenSecondary,
+                    fontWeight = FontWeight.Bold,
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -254,7 +313,6 @@ fun ScanReportDetailScreen(
                     Text(text = sci, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = TextSecondary)
                 }
 
-                @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -265,7 +323,7 @@ fun ScanReportDetailScreen(
                     detail?.category?.takeIf { it.isNotBlank() }?.let {
                         StatusBadgePill(text = it, fgColor = GreenSecondary, bgColor = GreenSecondary.copy(alpha = 0.12f))
                     }
-                    detail?.severityLevel?.takeIf { it.isNotBlank() }?.let { sev ->
+                    detail?.severityLevel?.takeIf { it.isNotBlank() && it != "unknown" }?.let { sev ->
                         StatusBadgePill(
                             text = "${stringResource(R.string.report_severity_label)}: $sev",
                             fgColor = severityColor,
@@ -305,87 +363,78 @@ fun ScanReportDetailScreen(
                         }
                     }
                 }
-            }
-        }
 
-        // FEEDBACK NEAR TOP (Requirement 8)
-        PremiumSurfaceCard {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.report_feedback_question), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                if (feedbackSubmitted) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.feedback_helpful), style = MaterialTheme.typography.bodyMedium, color = GreenPrimary)
-                    }
-                } else {
-                    @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                        listOf(
-                            "helpful" to R.string.feedback_helpful,
-                            "inaccurate" to R.string.feedback_inaccurate,
-                            "unclear" to R.string.feedback_unclear,
-                        ).forEach { (fbKey, labelRes) ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = LeafTint,
-                                border = BorderStroke(1.dp, OutlineSoft),
-                                modifier = Modifier.clickable { onFeedback(fbKey) },
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = GreenPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
-                            }
+                if (detail?.requiresExpertConfirmation == true || isUnknown) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = WarningAmber.copy(alpha = 0.10f),
+                        border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.35f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = stringResource(R.string.report_expert_confirmation_needed),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = TextPrimary,
+                            )
                         }
                     }
                 }
             }
         }
 
-        // SECTION 5: COMPLETE DISEASE EXPLANATION (Expandable)
-        if (detail != null) {
-            PremiumSurfaceCard(
-                modifier = Modifier.animateContentSize(),
-                onClick = { expandExplanation = !expandExplanation },
+        // B. WHAT SHOULD I DO FIRST?
+        val firstAction = detail?.immediateActions?.firstOrNull()?.takeIf { it.isNotBlank() }
+            ?: detail?.nextActionPlan?.immediate?.firstOrNull()?.takeIf { it.isNotBlank() }
+            ?: report.limitations.takeIf { it.isNotBlank() }
+
+        if (!firstAction.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = LeafTint,
+                border = BorderStroke(1.5.dp, GreenSecondary.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.report_disease_explanation_title), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
-                        Icon(if (expandExplanation) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = TextSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.TaskAlt, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(20.dp))
+                        Text(
+                            text = stringResource(R.string.report_first_action_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = GreenPrimary,
+                        )
                     }
-                    if (expandExplanation) {
-                        if (detail.problemOverview.isNotBlank()) {
-                            Text(detail.problemOverview, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                        }
-                        if (detail.severityReason.isNotBlank()) {
-                            Text("${stringResource(R.string.report_severity_label)}: ${detail.severityReason}", style = MaterialTheme.typography.bodyMedium, color = severityColor)
-                        }
-                        BulletSection(stringResource(R.string.symptoms_label), detail.symptoms)
-                        BulletSection(stringResource(R.string.report_causes_label), detail.possibleCauses)
-                        BulletSection(stringResource(R.string.report_impact_label), detail.cropImpact)
-                    }
+                    Text(
+                        text = firstAction,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextPrimary,
+                    )
                 }
             }
+        }
 
-            // SECTION 6: TREATMENT & MEDICINE RECOMMENDATIONS (Expandable)
+        if (detail != null) {
+            // C. HOW TO TREAT IT?
             PremiumSurfaceCard(
                 modifier = Modifier.animateContentSize(),
                 onClick = { expandTreatment = !expandTreatment },
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Rounded.MedicalServices, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.report_treatment_title), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.MedicalServices, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(20.dp))
+                            Text(stringResource(R.string.report_how_to_treat_title), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
                         }
                         Icon(if (expandTreatment) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = TextSecondary)
                     }
-                    if (expandTreatment) {
+                    if (!expandTreatment) {
+                        Text(stringResource(R.string.report_tap_to_view), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    } else {
                         BulletSection(stringResource(R.string.report_immediate_actions_title), detail.immediateActions)
                         if (detail.organicTreatments.isNotEmpty()) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -424,10 +473,66 @@ fun ScanReportDetailScreen(
                 }
             }
 
-            // SECTION 7: YOUR NEXT ACTION PLAN (Interactive Persisted Checklist)
+            // D. UNDERSTAND THE PROBLEM (Collapsed by default for simplicity)
+            PremiumSurfaceCard(
+                modifier = Modifier.animateContentSize(),
+                onClick = { expandExplanation = !expandExplanation },
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Info, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(20.dp))
+                            Text(stringResource(R.string.report_understand_problem_title), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
+                        }
+                        Icon(if (expandExplanation) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = TextSecondary)
+                    }
+                    if (!expandExplanation) {
+                        Text(stringResource(R.string.report_tap_to_view), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    } else {
+                        if (detail.problemOverview.isNotBlank()) {
+                            Text(detail.problemOverview, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                        }
+                        if (detail.severityReason.isNotBlank()) {
+                            Text("${stringResource(R.string.report_severity_label)}: ${detail.severityReason}", style = MaterialTheme.typography.bodyMedium, color = severityColor)
+                        }
+                        BulletSection(stringResource(R.string.symptoms_label), detail.symptoms)
+                        BulletSection(stringResource(R.string.report_causes_label), detail.possibleCauses)
+                        BulletSection(stringResource(R.string.report_impact_label), detail.cropImpact)
+                    }
+                }
+            }
+
+            // E. WHAT NEXT? (Interactive Action Plan Checklist)
+            val totalChecklistItems =
+                detail.nextActionPlan.immediate.size +
+                    detail.nextActionPlan.next3Days.size +
+                    detail.nextActionPlan.next7Days.size
+            val completedChecklistItems =
+                detail.nextActionPlan.immediate.indices.count { report.actionChecklist["imm_$it"] == true } +
+                    detail.nextActionPlan.next3Days.indices.count { report.actionChecklist["3d_$it"] == true } +
+                    detail.nextActionPlan.next7Days.indices.count { report.actionChecklist["7d_$it"] == true }
+
             PremiumSurfaceCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.report_action_plan_title), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.report_action_plan_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = GreenPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (totalChecklistItems > 0) {
+                            StatusBadgePill(
+                                text = stringResource(R.string.report_checklist_progress, completedChecklistItems, totalChecklistItems),
+                                fgColor = GreenPrimary,
+                                bgColor = LeafTint,
+                            )
+                        }
+                    }
                     ChecklistGroup(
                         title = stringResource(R.string.report_plan_immediate),
                         prefix = "imm",
@@ -460,15 +565,17 @@ fun ScanReportDetailScreen(
             }
         }
 
-        // SECTION 9: REPORT-SPECIFIC AI CHAT ("Ask AI About This Report")
+        // F. ASK AI ABOUT THIS REPORT
         PremiumSurfaceCard {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = GreenSecondary, modifier = Modifier.size(20.dp))
-                    Text(stringResource(R.string.report_ask_ai_title), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
+                    Column {
+                        Text(stringResource(R.string.report_ask_ai_title), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
+                        Text(stringResource(R.string.report_ask_ai_subtitle), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    }
                 }
 
-                @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -539,6 +646,57 @@ fun ScanReportDetailScreen(
             }
         }
 
+        // G. FEEDBACK (Non-intrusive, placed after guidance; collapses cleanly after submission)
+        PremiumSurfaceCard {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.report_feedback_question), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                if (feedbackSubmitted) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.report_feedback_thanks), style = MaterialTheme.typography.bodyMedium, color = GreenPrimary)
+                    }
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(
+                            "helpful" to R.string.feedback_helpful,
+                            "inaccurate" to R.string.feedback_inaccurate,
+                            "unclear" to R.string.feedback_unclear,
+                        ).forEach { (fbKey, labelRes) ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = LeafTint,
+                                border = BorderStroke(1.dp, OutlineSoft),
+                                modifier = Modifier.clickable { onFeedback(fbKey) },
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = GreenPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // H. SHARE REPORT & LINK CONTROLS
+        Button(
+            onClick = ::initiateShare,
+            enabled = !isSharing && !isPreparingShareCard,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
+        ) {
+            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.report_share_preview_title))
+        }
+
         if (report.shareInfo.active) {
             OutlinedButton(
                 onClick = onRevokeShare,
@@ -548,6 +706,109 @@ fun ScanReportDetailScreen(
                 Icon(Icons.Rounded.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp), tint = WarningAmber)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.report_revoke_share), color = WarningAmber)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareReportPreviewDialog(
+    imageUri: Uri?,
+    shareUrl: String,
+    isActive: Boolean,
+    onDismiss: () -> Unit,
+    onShareNow: () -> Unit,
+    onRevoke: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = SurfaceWhite,
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.report_share_preview_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GreenPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = null, tint = TextSecondary)
+                    }
+                }
+
+                if (imageUri != null) {
+                    AsyncImage(
+                        model = imageUri,
+                        contentDescription = stringResource(R.string.report_share_preview_title),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1080f / 1350f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(BackgroundSoft),
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = LeafTint,
+                    border = BorderStroke(1.dp, OutlineSoft),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.report_share_link_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary,
+                        )
+                        Text(
+                            text = shareUrl,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = GreenPrimary,
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onShareNow,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.report_share_now))
+                }
+
+                if (isActive) {
+                    OutlinedButton(
+                        onClick = onRevoke,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Icon(Icons.Rounded.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp), tint = WarningAmber)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.report_revoke_share), color = WarningAmber)
+                    }
+                }
             }
         }
     }

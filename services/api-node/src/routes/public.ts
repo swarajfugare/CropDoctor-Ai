@@ -2,6 +2,7 @@ import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { NodeApiConfig } from "../config/env.js";
 import { PublicRepository } from "../repositories/publicRepo.js";
+import { ScanRepository } from "../repositories/scanRepo.js";
 import {
   contactSubmitSchema,
   languageCodeEnum,
@@ -9,7 +10,13 @@ import {
   uuidSchema,
 } from "../schemas/api.js";
 import { EmailService } from "../services/emailService.js";
-import { verifyShareToken } from "../services/shareTokenService.js";
+import {
+  hashShortShareCode,
+  isShortShareCode,
+  PublicSharedReportPayload,
+  ShortShareStore,
+  verifyShareToken,
+} from "../services/shareTokenService.js";
 import { AppError, NotFoundError, ValidationError } from "../utils/errors.js";
 
 const diseaseQuerySchema = z.object({
@@ -32,6 +39,10 @@ export function registerPublicRoutes(
   cfg: NodeApiConfig,
   publicRepo: PublicRepository,
   emailService: EmailService,
+  shareDeps?: {
+    scanRepo?: ScanRepository;
+    shortShareStore?: ShortShareStore;
+  },
 ): void {
   // Single-process in-memory sliding window rate limiter for /public/contact.
   // Note: In multi-instance deployments, a shared store (e.g., Redis) is required.
@@ -99,11 +110,45 @@ export function registerPublicRoutes(
   app.get<{ Params: { token: string } }>(
     "/api/v1/public/shared-reports/:token",
     async (request, reply) => {
-      const payload = verifyShareToken(request.params.token, cfg.supabaseJwtSecret);
-      if (!payload) {
-        throw new NotFoundError("Shared report link is invalid or expired");
+      const rawToken = request.params.token;
+      let payload: PublicSharedReportPayload | null = null;
+
+      if (isShortShareCode(rawToken)) {
+        const codeHash = hashShortShareCode(rawToken, cfg.supabaseJwtSecret);
+        const memEntry = shareDeps?.shortShareStore?.getActiveByCodeHash(codeHash);
+        if (memEntry) {
+          payload = memEntry.payload;
+        } else if (shareDeps?.scanRepo?.findActiveShareByCodeHash) {
+          const dbShareState = await shareDeps.scanRepo.findActiveShareByCodeHash(codeHash);
+          if (
+            dbShareState &&
+            dbShareState.active === true &&
+            typeof dbShareState.expires_at === "string" &&
+            Date.parse(dbShareState.expires_at) > Date.now() &&
+            dbShareState.snapshot &&
+            typeof dbShareState.snapshot === "object"
+          ) {
+            payload = dbShareState.snapshot as PublicSharedReportPayload;
+          }
+        }
+      } else {
+        const verified = verifyShareToken(rawToken, cfg.supabaseJwtSecret);
+        if (verified) {
+          const revokedMem = shareDeps?.shortShareStore?.isJtiRevoked(verified.jti) ?? false;
+          const revokedDb =
+            !revokedMem && shareDeps?.scanRepo?.isShareJtiRevoked
+              ? await shareDeps.scanRepo.isShareJtiRevoked(verified.jti)
+              : false;
+          if (!revokedMem && !revokedDb) {
+            payload = verified;
+          }
+        }
       }
-      reply.header("Cache-Control", "public, max-age=300");
+
+      if (!payload) {
+        throw new NotFoundError("Shared report link is invalid, revoked, or has expired");
+      }
+      reply.header("Cache-Control", "public, max-age=60");
       return {
         scan_date: payload.scan_date,
         crop_name: payload.crop_name,

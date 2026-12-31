@@ -13,8 +13,80 @@ export interface PublicSharedReportPayload {
   report: DetailedReportContent;
 }
 
+export interface StoredShortShare {
+  scanId: string;
+  codeHash: string;
+  jti: string;
+  active: boolean;
+  expiresAt: string;
+  payload: PublicSharedReportPayload;
+}
+
+const SHORT_CODE_REGEX = /^[A-Za-z0-9_-]{8,32}$/;
+
 function signData(data: string, secret: string): string {
   return crypto.createHmac("sha256", secret).update(data).digest("base64url");
+}
+
+/**
+ * Generates a compact, URL-safe, cryptographically random identifier
+ * (9 random bytes = 72 bits of entropy -> 12 base64url characters).
+ */
+export function generateShortShareCode(): string {
+  return crypto.randomBytes(9).toString("base64url");
+}
+
+export function isShortShareCode(token: string): boolean {
+  return SHORT_CODE_REGEX.test(token);
+}
+
+export function hashShortShareCode(code: string, secret: string): string {
+  const key = secret || "cropdoctor-short-share-fallback";
+  return crypto.createHmac("sha256", key).update(code).digest("base64url");
+}
+
+export class ShortShareStore {
+  private readonly byCodeHash = new Map<string, StoredShortShare>();
+  private readonly codeHashByScanId = new Map<string, string>();
+  private readonly revokedJtis = new Set<string>();
+
+  save(entry: StoredShortShare): void {
+    const prevHash = this.codeHashByScanId.get(entry.scanId);
+    if (prevHash && prevHash !== entry.codeHash) {
+      this.byCodeHash.delete(prevHash);
+    }
+    this.byCodeHash.set(entry.codeHash, entry);
+    this.codeHashByScanId.set(entry.scanId, entry.codeHash);
+  }
+
+  getActiveByCodeHash(codeHash: string): StoredShortShare | null {
+    const entry = this.byCodeHash.get(codeHash);
+    if (!entry || !entry.active) return null;
+    if (Date.parse(entry.expiresAt) <= Date.now()) {
+      this.byCodeHash.delete(codeHash);
+      return null;
+    }
+    return entry;
+  }
+
+  revokeByScanId(scanId: string, revokedJti?: string | null): void {
+    const codeHash = this.codeHashByScanId.get(scanId);
+    if (codeHash) {
+      const existing = this.byCodeHash.get(codeHash);
+      if (existing) {
+        this.revokedJtis.add(existing.jti);
+        this.byCodeHash.delete(codeHash);
+      }
+      this.codeHashByScanId.delete(scanId);
+    }
+    if (revokedJti) {
+      this.revokedJtis.add(revokedJti);
+    }
+  }
+
+  isJtiRevoked(jti: string): boolean {
+    return this.revokedJtis.has(jti);
+  }
 }
 
 export function createShareToken(

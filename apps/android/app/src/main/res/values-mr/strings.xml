@@ -301,4 +301,21 @@
     <string name="error_timeout">सर्व्हरकडून प्रतिसाद मिळण्यास विलंब होत आहे. कृपया पुन्हा प्रयत्न करा.</string>
     <string name="error_server_unavailable">सध्या सेवा उपलब्ध नाही. कृपया पुन्हा प्रयत्न करा.</string>
     <string name="error_no_internet_retry">इंटरनेट उपलब्ध नाही. कृपया नेटवर्क तपासून पुन्हा प्रयत्न करा.</string>
+    <string name="report_what_was_found">काय आढळले</string>
+    <string name="report_first_action_title">सर्वात आधी काय करावे?</string>
+    <string name="report_expert_confirmation_needed">फवारणीपूर्वी कृषी तज्ज्ञांचा सल्ला घेणे आवश्यक आहे.</string>
+    <string name="report_understand_problem_title">समस्या समजून घ्या</string>
+    <string name="report_how_to_treat_title">उपचार कसे करावेत?</string>
+    <string name="report_tap_to_view">तपशील पाहण्यासाठी टॅप करा</string>
+    <string name="report_checklist_progress">%2$d पैकी %1$d पूर्ण</string>
+    <string name="report_ask_ai_subtitle">या तपासणी अहवालाबद्दल प्रश्न विचारा</string>
+    <string name="report_feedback_thanks">धन्यवाद! तुमची प्रतिक्रिया नोंदवली गेली आहे.</string>
+    <string name="report_share_preview_title">पीक अहवाल शेअर करा</string>
+    <string name="report_share_now">आता शेअर करा</string>
+    <string name="report_share_link_label">लहान अहवाल लिंक</string>
+    <string name="report_share_preparing">अहवाल कार्ड तयार होत आहे…</string>
+    <string name="report_share_failed">शेअर लिंक तयार होऊ शकला नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.</string>
+    <string name="report_share_heading">पीक आरोग्य तपासणी अहवाल</string>
+    <string name="report_share_recommended_actions">महत्त्वाचे उपाय</string>
+    <string name="report_share_full_link_prefix">संपूर्ण अहवाल</string>
 </resources>

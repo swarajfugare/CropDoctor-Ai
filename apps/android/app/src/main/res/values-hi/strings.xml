@@ -301,4 +301,21 @@
     <string name="error_timeout">सर्वर से उत्तर मिलने में समय लग रहा है। कृपया पुनः प्रयास करें।</string>
     <string name="error_server_unavailable">सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया पुनः प्रयास करें।</string>
     <string name="error_no_internet_retry">इंटरनेट उपलब्ध नहीं है। कृपया नेटवर्क जांचें और पुनः प्रयास करें।</string>
+    <string name="report_what_was_found">क्या पाया गया</string>
+    <string name="report_first_action_title">सबसे पहले क्या करें?</string>
+    <string name="report_expert_confirmation_needed">छिड़काव से पहले कृषि विशेषज्ञ की सलाह लें।</string>
+    <string name="report_understand_problem_title">समस्या को समझें</string>
+    <string name="report_how_to_treat_title">उपचार कैसे करें?</string>
+    <string name="report_tap_to_view">विवरण देखने के लिए टैप करें</string>
+    <string name="report_checklist_progress">%2$d में से %1$d पूर्ण</string>
+    <string name="report_ask_ai_subtitle">इस जांच रिपोर्ट के बारे में सवाल पूछें</string>
+    <string name="report_feedback_thanks">धन्यवाद! आपकी प्रतिक्रिया दर्ज हो गई है।</string>
+    <string name="report_share_preview_title">फसल रिपोर्ट साझा करें</string>
+    <string name="report_share_now">अभी साझा करें</string>
+    <string name="report_share_link_label">संक्षिप्त रिपोर्ट लिंक</string>
+    <string name="report_share_preparing">रिपोर्ट कार्ड तैयार हो रहा है…</string>
+    <string name="report_share_failed">शेयर लिंक बन नहीं सका। इंटरनेट जांचें और फिर प्रयास करें।</string>
+    <string name="report_share_heading">फसल स्वास्थ्य जांच रिपोर्ट</string>
+    <string name="report_share_recommended_actions">मुख्य सुझाव</string>
+    <string name="report_share_full_link_prefix">पूरी रिपोर्ट</string>
 </resources>

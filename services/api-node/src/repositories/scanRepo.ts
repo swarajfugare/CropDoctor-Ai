@@ -1,6 +1,6 @@
 import { throwSupabaseDbError } from "../utils/errors.js";
 import { NodeApiConfig } from "../config/env.js";
-import { createUserSupabaseClient } from "./supabaseClient.js";
+import { createServiceStorageClient, createUserSupabaseClient } from "./supabaseClient.js";
 
 export class DuplicateClientRecordError extends Error {
   constructor() {
@@ -112,6 +112,8 @@ export interface ScanRepository {
     language: string,
     accessToken: string,
   ): Promise<{ disease: DiseaseKnowledgeRecord | null; advisory: AdvisoryContentRecord | null }>;
+  findActiveShareByCodeHash?(codeHash: string): Promise<Record<string, unknown> | null>;
+  isShareJtiRevoked?(jti: string): Promise<boolean>;
 }
 
 const SCAN_COLS =
@@ -273,5 +275,43 @@ export class SupabaseScanRepository implements ScanRepository {
       }
     }
     return { disease: null, advisory: null };
+  }
+
+  async findActiveShareByCodeHash(codeHash: string): Promise<Record<string, unknown> | null> {
+    if (!this.cfg.supabaseUrl || !this.cfg.supabaseServiceRoleKey) return null;
+    try {
+      const sb = createServiceStorageClient(this.cfg);
+      const { data, error } = await sb
+        .from("scan_reports")
+        .select("inference_meta")
+        .is("deleted_at", null)
+        .eq("inference_meta->share_state->>short_code_hash", codeHash)
+        .maybeSingle();
+      if (error || !data) return null;
+      const meta = (data as { inference_meta?: Record<string, unknown> }).inference_meta;
+      const shareState = meta?.share_state;
+      return shareState && typeof shareState === "object"
+        ? (shareState as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async isShareJtiRevoked(jti: string): Promise<boolean> {
+    if (!this.cfg.supabaseUrl || !this.cfg.supabaseServiceRoleKey) return false;
+    try {
+      const sb = createServiceStorageClient(this.cfg);
+      const { data, error } = await sb
+        .from("scan_reports")
+        .select("id")
+        .is("deleted_at", null)
+        .eq("inference_meta->share_state->>revoked_jti", jti)
+        .limit(1)
+        .maybeSingle();
+      return !error && Boolean(data);
+    } catch {
+      return false;
+    }
   }
 }
