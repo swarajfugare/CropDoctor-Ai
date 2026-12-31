@@ -10,19 +10,19 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val GreenPrimary = Color(0xFF1B5E20)
-val GreenPrimaryContainer = Color(0xFFC8E6C9)
-val GreenSecondary = Color(0xFF2E7D32)
-val GreenAccent = Color(0xFF43A047)
-val LeafTint = Color(0xFFE8F5E9)
+val GreenPrimary = Color(0xFF14532D)
+val GreenPrimaryContainer = Color(0xFFD1FAE5)
+val GreenSecondary = Color(0xFF16A34A)
+val GreenAccent = Color(0xFF84CC16)
+val LeafTint = Color(0xFFEAF5EC)
 val EarthWarm = Color(0xFF6D4C41)
 val SurfaceWhite = Color(0xFFFFFFFF)
-val BackgroundSoft = Color(0xFFF5F8F4)
-val OutlineSoft = Color(0xFFD0DDD1)
-val TextPrimary = Color(0xFF142416)
-val TextSecondary = Color(0xFF4A5D4D)
-val WarningAmber = Color(0xFFEF6C00)
-val ErrorRed = Color(0xFFC62828)
+val BackgroundSoft = Color(0xFFF7FAF7)
+val OutlineSoft = Color(0xFFDCE7DE)
+val TextPrimary = Color(0xFF111827)
+val TextSecondary = Color(0xFF4B5563)
+val WarningAmber = Color(0xFFD97706)
+val ErrorRed = Color(0xFFDC2626)
 
 private val CropDoctorColorScheme = lightColorScheme(
     primary = GreenPrimary,

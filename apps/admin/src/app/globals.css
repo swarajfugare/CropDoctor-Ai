@@ -1,12 +1,16 @@
 :root {
-  --bg: #f4f7f3;
+  --bg: #f7faf7;
   --surface: #ffffff;
-  --primary: #1b5e20;
-  --primary-soft: #e8f5e9;
-  --text: #142416;
-  --muted: #4a5d4d;
-  --border: #d5e2d6;
-  --danger: #c62828;
+  --primary: #14532d;
+  --primary-soft: #eaf5ec;
+  --secondary: #16a34a;
+  --accent: #84cc16;
+  --text: #111827;
+  --muted: #4b5563;
+  --border: #dce7de;
+  --danger: #dc2626;
+  --warning: #d97706;
+  --shadow-sm: 0 1px 3px rgba(17, 24, 39, 0.05);
 }
 
 * { box-sizing: border-box; }

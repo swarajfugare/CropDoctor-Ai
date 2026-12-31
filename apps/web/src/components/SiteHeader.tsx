@@ -21,7 +21,12 @@ export function SiteHeader({ locale }: { locale: Locale }) {
     <header className="header">
       <div className="container header-inner">
         <Link className="brand" href={`/${locale}`}>
-          CropDoctor AI
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect width="24" height="24" rx="7" fill="currentColor" />
+            <path d="M17 7C11.5 7 7.5 10.5 7.5 16.5C13.5 16.5 17 12.5 17 7Z" fill="#84cc16" />
+            <path d="M7.5 16.5L13 11" stroke="#14532d" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          <span>CropDoctor AI</span>
         </Link>
 
         <nav className="nav" aria-label="Main navigation">

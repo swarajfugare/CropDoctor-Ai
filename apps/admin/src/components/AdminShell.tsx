@@ -97,7 +97,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         />
       )}
       <aside className={`sidebar${drawerOpen ? " open" : ""}`} aria-label="Primary navigation">
-        <div className="brand">CropDoctor AI Admin</div>
+        <div className="brand" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect width="24" height="24" rx="7" fill="#ffffff" fillOpacity="0.16" />
+            <path d="M17 7C11.5 7 7.5 10.5 7.5 16.5C13.5 16.5 17 12.5 17 7Z" fill="#84cc16" />
+          </svg>
+          <span>CropDoctor AI</span>
+        </div>
         {NAV_ITEMS.map((item) => (
           <Link
             key={item.href}
