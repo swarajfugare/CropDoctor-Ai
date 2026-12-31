@@ -251,4 +251,18 @@
     <string name="farm_calendar_title">Farm Calendar</string>
     <string name="privacy_policy_link">Privacy Policy</string>
     <string name="request_account_deletion">Request Account Deletion</string>
+    <string name="dashboard_greeting_subtitle">Track your crops, weather, and AI leaf screenings.</string>
+    <string name="dashboard_ai_card_title">Check Your Crop Health</string>
+    <string name="dashboard_ai_card_subtitle">Scan a crop leaf and get an AI-assisted disease assessment.</string>
+    <string name="dashboard_scan_cta">Scan Your Crop</string>
+    <string name="dashboard_humidity_label">Humidity</string>
+    <string name="dashboard_wind_label">Wind</string>
+    <string name="dashboard_updated_label">Updated</string>
+    <string name="dashboard_farm_overview">My Farm Overview</string>
+    <string name="dashboard_crop_health_title">Crop Health Overview</string>
+    <string name="dashboard_low_confidence_badge">Low confidence — review recommended</string>
+    <string name="dashboard_ai_screening_badge">AI screening</string>
+    <string name="dashboard_view_details">View details</string>
+    <string name="dashboard_add_crop">Add Crop</string>
+    <string name="dashboard_calendar">Calendar</string>
 </resources>

@@ -238,4 +238,18 @@
     <string name="farm_calendar_title">कृषि कैलेंडर</string>
     <string name="privacy_policy_link">गोपनीयता नीति</string>
     <string name="request_account_deletion">खाता हटाने का अनुरोध</string>
+    <string name="dashboard_greeting_subtitle">अपनी फसलों, मौसम और AI पत्ती जांच पर नजर रखें।</string>
+    <string name="dashboard_ai_card_title">अपनी फसल का स्वास्थ्य जांचें</string>
+    <string name="dashboard_ai_card_subtitle">फसल की पत्ती स्कैन करें और AI-सहायता प्राप्त रोग मूल्यांकन पाएं।</string>
+    <string name="dashboard_scan_cta">फसल स्कैन करें</string>
+    <string name="dashboard_humidity_label">नमी</string>
+    <string name="dashboard_wind_label">हवा</string>
+    <string name="dashboard_updated_label">अपडेट</string>
+    <string name="dashboard_farm_overview">मेरा खेत सारांश</string>
+    <string name="dashboard_crop_health_title">फसल स्वास्थ्य सारांश</string>
+    <string name="dashboard_low_confidence_badge">कम विश्वास — जांच की सलाह</string>
+    <string name="dashboard_ai_screening_badge">AI स्क्रीनिंग</string>
+    <string name="dashboard_view_details">विवरण देखें</string>
+    <string name="dashboard_add_crop">फसल जोड़ें</string>
+    <string name="dashboard_calendar">कैलेंडर</string>
 </resources>

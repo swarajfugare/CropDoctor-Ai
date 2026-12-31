@@ -218,11 +218,18 @@ fun CropDoctorNavRoot(container: AppContainer) {
                         phase5State = phase5State,
                         isOnline = isOnline,
                         healthStatus = healthStatus,
-                        onRetryHealth = { scope.launch { container.serverHealthChecker.checkHealth() } },
+                        onRetryHealth = {
+                            scope.launch {
+                                container.serverHealthChecker.checkHealth()
+                                farmViewModel.loadFarms(session.userId)
+                                phase5ViewModel.loadAll(language = selectedLanguage.code)
+                            }
+                        },
                         onAddFarm = { navController.navigate(MainTab.MyFarm.route) },
                         onOpenMyFarm = { navController.navigate(MainTab.MyFarm.route) },
                         onOpenScan = { navController.navigate(MainTab.Scan.route) },
                         onOpenReports = { navController.navigate(MainTab.Reports.route) },
+                        onOpenProfile = { navController.navigate(MainTab.Profile.route) },
                         onOpenFarmDetail = { farm ->
                             farmViewModel.selectFarm(farm.id)
                             navController.navigate("farm_detail")

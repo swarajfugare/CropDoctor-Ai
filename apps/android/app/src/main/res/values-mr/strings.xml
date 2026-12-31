@@ -238,4 +238,18 @@
     <string name="farm_calendar_title">शेती दिनदर्शिका</string>
     <string name="privacy_policy_link">गोपनीयता धोरण</string>
     <string name="request_account_deletion">खाते हटवण्याची विनंती</string>
+    <string name="dashboard_greeting_subtitle">तुमची पिके, हवामान आणि AI पान तपासणी एकाच ठिकाणी पहा.</string>
+    <string name="dashboard_ai_card_title">तुमच्या पिकाचे आरोग्य तपासा</string>
+    <string name="dashboard_ai_card_subtitle">पिकाचे पान स्कॅन करा आणि AI-आधारित रोग मूल्यांकन मिळवा.</string>
+    <string name="dashboard_scan_cta">पीक स्कॅन करा</string>
+    <string name="dashboard_humidity_label">आर्द्रता</string>
+    <string name="dashboard_wind_label">वारा</string>
+    <string name="dashboard_updated_label">अद्यतन</string>
+    <string name="dashboard_farm_overview">माझ्या शेतीचा आढावा</string>
+    <string name="dashboard_crop_health_title">पीक आरोग्य आढावा</string>
+    <string name="dashboard_low_confidence_badge">कमी विश्वास — तपासणी आवश्यक</string>
+    <string name="dashboard_ai_screening_badge">AI तपासणी</string>
+    <string name="dashboard_view_details">तपशील पहा</string>
+    <string name="dashboard_add_crop">पीक जोडा</string>
+    <string name="dashboard_calendar">दिनदर्शिका</string>
 </resources>
