@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AdminMe, fetchAdminMe, setStoredToken } from "@/lib/adminApi";
+import { ADMIN_DASHBOARD_ROUTE, buildLoginRedirectUrl } from "@/lib/adminRoutes";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard" },
-  { href: "/analytics", label: "Analytics & Exports" },
+  { href: ADMIN_DASHBOARD_ROUTE, label: "Dashboard & Analytics" },
   { href: "/farmers", label: "Farmers" },
   { href: "/farms", label: "Farms" },
   { href: "/plots", label: "Plots" },
@@ -58,14 +58,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {
         if (active) {
+          setStoredToken(null);
           setChecking(false);
-          router.replace("/login");
+          router.replace(buildLoginRedirectUrl(pathname));
         }
       });
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [pathname, router]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -151,7 +152,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <main className="content">
           {breadcrumbs.length > 0 && (
             <nav className="breadcrumbs" aria-label="Breadcrumb">
-              <Link href="/">Dashboard</Link>
+              <Link href={ADMIN_DASHBOARD_ROUTE}>Dashboard</Link>
               {breadcrumbs.map((b) => (
                 <span key={b.href} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                   <span>/</span>

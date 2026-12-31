@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -67,22 +69,13 @@ fun SplashScreen() {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(92.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFF7FAF7)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.cropdoctor_brand_symbol),
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                )
-            }
-            Spacer(modifier = Modifier.height(18.dp))
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge, color = Color.White)
-            Spacer(modifier = Modifier.height(6.dp))
+            Image(
+                painter = painterResource(id = R.drawable.cropdoctor_logo_dark),
+                contentDescription = stringResource(R.string.app_name),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.width(210.dp),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
             Text(stringResource(R.string.app_tagline), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
             Spacer(modifier = Modifier.height(28.dp))
             CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
@@ -106,21 +99,14 @@ fun WelcomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 36.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(92.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xFFF7FAF7)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.cropdoctor_brand_symbol),
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                )
-            }
-            Spacer(modifier = Modifier.height(24.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 28.dp)) {
+            Image(
+                painter = painterResource(id = R.drawable.cropdoctor_logo_primary),
+                contentDescription = stringResource(R.string.app_name),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.width(200.dp),
+            )
+            Spacer(modifier = Modifier.height(20.dp))
             Text(
                 stringResource(R.string.welcome_title),
                 style = MaterialTheme.typography.headlineLarge,
@@ -405,7 +391,8 @@ private fun AuthFormContainer(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.cropdoctor_brand_symbol),
-                contentDescription = null,
+                contentDescription = stringResource(R.string.app_name),
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.size(44.dp),
             )
         }
