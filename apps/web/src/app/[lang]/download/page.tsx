@@ -81,6 +81,7 @@ interface ReleaseMetadata {
 
 function getReleaseMetadata(): ReleaseMetadata | null {
   const candidates = [
+    path.join(process.cwd(), "apps", "web", "public", "downloads"),
     path.join(process.cwd(), "public", "downloads"),
     path.resolve(process.cwd(), "..", "..", "apps", "web", "public", "downloads"),
   ];
