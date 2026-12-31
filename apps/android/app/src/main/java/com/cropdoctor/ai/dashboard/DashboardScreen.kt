@@ -17,7 +17,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -87,7 +90,6 @@ import com.cropdoctor.ai.core.design.GreenPrimary
 import com.cropdoctor.ai.core.design.GreenSecondary
 import com.cropdoctor.ai.core.design.LeafTint
 import com.cropdoctor.ai.core.design.OutlineSoft
-import com.cropdoctor.ai.core.design.StatusPill
 import com.cropdoctor.ai.core.design.SurfaceWhite
 import com.cropdoctor.ai.core.design.TextPrimary
 import com.cropdoctor.ai.core.design.TextSecondary
@@ -96,7 +98,6 @@ import com.cropdoctor.ai.core.network.BackendConnectionState
 import com.cropdoctor.ai.core.network.BackendHealthStatus
 import com.cropdoctor.ai.domain.model.Farm
 import com.cropdoctor.ai.domain.model.ScanReport
-import com.cropdoctor.ai.domain.model.SyncStatus
 import com.cropdoctor.ai.domain.model.WeatherSnapshot
 import com.cropdoctor.ai.farm.FarmUiState
 import com.cropdoctor.ai.reports.Phase5UiState
@@ -245,11 +246,13 @@ fun DashboardScreen(
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold,
                         )
-                        StatusPill(
-                            isOnline = isOnline,
-                            syncStatus = if (farmUiState.pendingSyncCount > 0) SyncStatus.PENDING else SyncStatus.SYNCED,
-                            pendingCount = farmUiState.pendingSyncCount,
-                        )
+                        if (!isOnline) {
+                            Text(
+                                text = stringResource(R.string.error_no_internet_retry),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = WarningAmber,
+                            )
+                        }
                     }
                 }
                 Row(
@@ -373,33 +376,42 @@ fun DashboardScreen(
 
         // SECTION F: QUICK ACTIONS
         item(key = "quick_actions") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.quick_actions),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+            @OptIn(ExperimentalLayoutApi::class)
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val cols = if (maxWidth < 340.dp) 2 else 3
+                val actions = listOf(
+                    Triple(Icons.Rounded.Add, stringResource(R.string.add_farm), onAddFarm),
+                    Triple(Icons.Rounded.Eco, stringResource(R.string.dashboard_add_crop), onOpenMyFarm),
+                    Triple(Icons.Rounded.Book, stringResource(R.string.quick_diary), onOpenReports),
+                    Triple(Icons.Rounded.CalendarMonth, stringResource(R.string.dashboard_calendar), onOpenReports),
+                    Triple(Icons.Rounded.Assessment, stringResource(R.string.quick_reports), onOpenReports),
+                    Triple(Icons.Rounded.CurrencyRupee, stringResource(R.string.quick_expenses), onOpenReports),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    QuickActionTile(Icons.Rounded.Add, stringResource(R.string.add_farm), onAddFarm, Modifier.weight(1f))
-                    QuickActionTile(Icons.Rounded.Eco, stringResource(R.string.dashboard_add_crop), onOpenMyFarm, Modifier.weight(1f))
-                    QuickActionTile(Icons.Rounded.Book, stringResource(R.string.quick_diary), onOpenReports, Modifier.weight(1f))
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    QuickActionTile(Icons.Rounded.CalendarMonth, stringResource(R.string.dashboard_calendar), onOpenReports, Modifier.weight(1f))
-                    QuickActionTile(Icons.Rounded.Assessment, stringResource(R.string.quick_reports), onOpenReports, Modifier.weight(1f))
-                    QuickActionTile(Icons.Rounded.CurrencyRupee, stringResource(R.string.quick_expenses), onOpenReports, Modifier.weight(1f))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.quick_actions),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                    )
+                    actions.chunked(cols).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            rowItems.forEach { (icon, label, action) ->
+                                QuickActionTile(icon, label, action, Modifier.weight(1f))
+                            }
+                            repeat(cols - rowItems.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // SECTION G: CROP HEALTH OVERVIEW & SERVER STATUS
-        if (scanState.scans.isNotEmpty() || healthStatus.state != BackendConnectionState.CONNECTED) {
+        // SECTION G: CROP HEALTH OVERVIEW
+        if (scanState.scans.isNotEmpty()) {
             item(key = "crop_health_overview") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -408,41 +420,15 @@ fun DashboardScreen(
                     border = BorderStroke(1.dp, OutlineSoft),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = stringResource(R.string.dashboard_crop_health_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(
-                                text = stringResource(R.string.dashboard_crop_health_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
-                            )
-                            val (statusText, statusTint) = when (healthStatus.state) {
-                                BackendConnectionState.CONNECTED -> stringResource(R.string.server_connected) to GreenSecondary
-                                BackendConnectionState.CHECKING -> stringResource(R.string.server_checking) to GreenSecondary
-                                BackendConnectionState.NO_INTERNET -> stringResource(R.string.server_no_internet) to WarningAmber
-                                BackendConnectionState.BACKEND_UNREACHABLE -> stringResource(R.string.server_unreachable) to ErrorRed
-                                BackendConnectionState.BACKEND_UNHEALTHY -> stringResource(R.string.server_unhealthy) to ErrorRed
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = statusTint.copy(alpha = 0.12f),
-                                modifier = Modifier.clickable { onRetryHealth() },
-                            ) {
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = statusTint,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                )
-                            }
-                        }
-                        if (scanState.scans.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
                                 Surface(
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(14.dp),
@@ -464,7 +450,6 @@ fun DashboardScreen(
                                     }
                                 }
                             }
-                        }
                     }
                 }
             }

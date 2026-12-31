@@ -297,4 +297,8 @@
     <string name="report_q_prevent">याचा प्रतिबंध कसा करावा?</string>
     <string name="report_q_rescan">पुन्हा स्कॅन कधी करावा?</string>
     <string name="report_revoke_share">शेअर लिंक रद्द करा</string>
+    <string name="error_rate_limited">सध्या खूप विनंत्या होत आहेत. कृपया थोड्या वेळाने प्रयत्न करा.</string>
+    <string name="error_timeout">सर्व्हरकडून प्रतिसाद मिळण्यास विलंब होत आहे. कृपया पुन्हा प्रयत्न करा.</string>
+    <string name="error_server_unavailable">सध्या सेवा उपलब्ध नाही. कृपया पुन्हा प्रयत्न करा.</string>
+    <string name="error_no_internet_retry">इंटरनेट उपलब्ध नाही. कृपया नेटवर्क तपासून पुन्हा प्रयत्न करा.</string>
 </resources>

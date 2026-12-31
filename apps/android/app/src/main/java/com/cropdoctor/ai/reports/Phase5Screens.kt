@@ -350,7 +350,7 @@ fun ReportsHubScreen(
                         ) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(s.predictedIssue.replace("_", " "), style = MaterialTheme.typography.titleMedium)
-                                Text("${s.createdAt.take(10)} • ${s.modelVersion}", style = MaterialTheme.typography.bodyMedium)
+                                Text(listOfNotNull(s.cropName, s.createdAt.take(10)).joinToString(" • "), style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }

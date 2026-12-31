@@ -147,14 +147,17 @@ object ErrorParser {
             val code = throwable.code()
             val retryAfter = throwable.response()?.headers()?.get("Retry-After")?.toIntOrNull()
             val raw = runCatching { throwable.response()?.errorBody()?.string() }.getOrNull()
-            val message = if (code == 429) {
-                extractMessage(raw) ?: if (retryAfter != null) {
+            val parsedMsg = extractMessage(raw)?.takeIf {
+                !it.contains("HTTP ", ignoreCase = true) && !it.contains("Exception", ignoreCase = true)
+            }
+            val message = when {
+                code == 429 -> parsedMsg ?: if (retryAfter != null) {
                     "Too many requests. Please retry in ${retryAfter}s."
                 } else {
-                    "Too many requests. Please slow down and try again."
+                    "Too many requests right now. Please try again in a moment."
                 }
-            } else {
-                extractMessage(raw) ?: "Request failed ($code)"
+                code >= 500 -> "Service is temporarily unavailable. Please try again."
+                else -> parsedMsg ?: "Unable to complete request. Please try again."
             }
             ApiResult.Error(
                 message = message,
@@ -163,11 +166,15 @@ object ErrorParser {
                 retryAfterSeconds = retryAfter,
             )
         }
-        is IOException -> ApiResult.Error(
-            message = "Cannot reach server. Check internet connection and backend URL.",
+        is java.net.SocketTimeoutException -> ApiResult.Error(
+            message = "The server is taking longer than expected. Please try again.",
             isNetworkError = true,
         )
-        else -> ApiResult.Error(message = throwable.message ?: "Unexpected error")
+        is IOException -> ApiResult.Error(
+            message = "Cannot reach server. Check internet connection and try again.",
+            isNetworkError = true,
+        )
+        else -> ApiResult.Error(message = "Something went wrong. Please try again.")
     }
 
     fun extractMessage(rawJson: String?): String? {

@@ -212,7 +212,13 @@ fun CropDoctorNavRoot(container: AppContainer) {
                                         }
                                     },
                                     icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                                    label = { Text(stringResource(tab.labelRes), maxLines = 1) },
+                                    label = {
+                                        Text(
+                                            text = stringResource(tab.labelRes),
+                                            maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        )
+                                    },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = GreenPrimary,
                                         selectedTextColor = GreenPrimary,

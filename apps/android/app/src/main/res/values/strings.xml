@@ -310,4 +310,8 @@
     <string name="report_q_prevent">How can I prevent it?</string>
     <string name="report_q_rescan">When should I scan again?</string>
     <string name="report_revoke_share">Revoke Share Link</string>
+    <string name="error_rate_limited">Too many requests right now. Please try again in a moment.</string>
+    <string name="error_timeout">The server is taking longer than expected. Please try again.</string>
+    <string name="error_server_unavailable">Service is temporarily unavailable. Please try again.</string>
+    <string name="error_no_internet_retry">No internet connection. Please check your network and try again.</string>
 </resources>

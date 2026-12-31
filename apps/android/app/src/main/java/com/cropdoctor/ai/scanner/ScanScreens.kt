@@ -29,6 +29,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -289,11 +290,6 @@ fun ScanScreen(
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
-            StatusPill(
-                isOnline = isOnline,
-                syncStatus = if (pendingCount > 0) SyncStatus.PENDING else SyncStatus.SYNCED,
-                pendingCount = pendingCount,
-            )
         }
 
         // SECTION G: PERMISSION & ERROR STATES
@@ -476,38 +472,71 @@ fun ScanScreen(
                 }
 
                 // SECTION D: CAMERA & GALLERY CONTROLS
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = openCameraOrRequest,
-                        enabled = !uiState.isAnalyzing,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
-                    ) {
-                        Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (uiState.selectedImageUri != null) stringResource(R.string.retake_photo)
-                            else stringResource(R.string.capture_photo),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = openGallery,
-                        enabled = !uiState.isAnalyzing,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, OutlineSoft),
-                    ) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp), tint = GreenPrimary)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.choose_gallery),
-                            color = GreenPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val stackButtons = maxWidth < 340.dp
+                    if (stackButtons) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = openCameraOrRequest,
+                                enabled = !uiState.isAnalyzing,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
+                            ) {
+                                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (uiState.selectedImageUri != null) stringResource(R.string.retake_photo)
+                                    else stringResource(R.string.capture_photo),
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = openGallery,
+                                enabled = !uiState.isAnalyzing,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, OutlineSoft),
+                            ) {
+                                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp), tint = GreenPrimary)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = stringResource(R.string.choose_gallery), color = GreenPrimary)
+                            }
+                        }
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = openCameraOrRequest,
+                                enabled = !uiState.isAnalyzing,
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
+                            ) {
+                                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (uiState.selectedImageUri != null) stringResource(R.string.retake_photo)
+                                    else stringResource(R.string.capture_photo),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = openGallery,
+                                enabled = !uiState.isAnalyzing,
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, OutlineSoft),
+                            ) {
+                                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp), tint = GreenPrimary)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.choose_gallery),
+                                    color = GreenPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -1163,7 +1192,7 @@ fun ScanDetailScreen(
                 }
 
                 Text(
-                    text = "${report.modelVersion} • ${report.reviewStatus} • ${report.createdAt.take(10)}",
+                    text = listOfNotNull(report.cropName, report.createdAt.take(10)).joinToString(" • "),
                     style = MaterialTheme.typography.labelMedium,
                     color = TextSecondary,
                 )

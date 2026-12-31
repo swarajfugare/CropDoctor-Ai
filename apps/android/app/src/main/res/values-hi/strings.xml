@@ -297,4 +297,8 @@
     <string name="report_q_prevent">इसे कैसे रोकें?</string>
     <string name="report_q_rescan">दोबारा स्कैन कब करें?</string>
     <string name="report_revoke_share">शेयर लिंक रद्द करें</string>
+    <string name="error_rate_limited">अभी बहुत अधिक अनुरोध हो रहे हैं। कृपया थोड़ी देर बाद पुनः प्रयास करें।</string>
+    <string name="error_timeout">सर्वर से उत्तर मिलने में समय लग रहा है। कृपया पुनः प्रयास करें।</string>
+    <string name="error_server_unavailable">सेवा अस्थायी रूप से उपलब्ध नहीं है। कृपया पुनः प्रयास करें।</string>
+    <string name="error_no_internet_retry">इंटरनेट उपलब्ध नहीं है। कृपया नेटवर्क जांचें और पुनः प्रयास करें।</string>
 </resources>

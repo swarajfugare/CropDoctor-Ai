@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -202,7 +204,11 @@ fun ProfileScreen(
                         Text(stringResource(R.string.language_setting), style = MaterialTheme.typography.titleMedium)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         FilterChip(
                             selected = selectedLanguage == AppLanguage.ENGLISH,
                             onClick = { onLanguageSelected(AppLanguage.ENGLISH) },
@@ -219,12 +225,6 @@ fun ProfileScreen(
                             label = { Text("मराठी") },
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        "${stringResource(R.string.api_endpoint)}: ${BuildConfig.API_BASE_URL}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
@@ -262,7 +262,11 @@ fun ProfileScreen(
                     ProfileRow(stringResource(R.string.app_version_label), BuildConfig.VERSION_NAME)
                     Spacer(modifier = Modifier.height(10.dp))
                     val ctx = LocalContext.current
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         TextButton(onClick = {
                             val lang = selectedLanguage.code
                             ctx.startActivity(

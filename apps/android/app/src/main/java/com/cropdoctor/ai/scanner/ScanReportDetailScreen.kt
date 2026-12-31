@@ -9,11 +9,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -142,6 +146,8 @@ fun ScanReportDetailScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundSoft)
+            .imePadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -248,7 +254,11 @@ fun ScanReportDetailScreen(
                     Text(text = sci, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = TextSecondary)
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     report.cropName?.takeIf { it.isNotBlank() }?.let {
                         StatusBadgePill(text = it, fgColor = GreenPrimary, bgColor = LeafTint)
                     }
@@ -308,7 +318,11 @@ fun ScanReportDetailScreen(
                         Text(stringResource(R.string.feedback_helpful), style = MaterialTheme.typography.bodyMedium, color = GreenPrimary)
                     }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                         listOf(
                             "helpful" to R.string.feedback_helpful,
                             "inaccurate" to R.string.feedback_inaccurate,
@@ -454,7 +468,11 @@ fun ScanReportDetailScreen(
                     Text(stringResource(R.string.report_ask_ai_title), style = MaterialTheme.typography.titleMedium, color = GreenPrimary)
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     listOf(
                         stringResource(R.string.report_q_why),
                         stringResource(R.string.report_q_prevent),
@@ -530,31 +548,6 @@ fun ScanReportDetailScreen(
                 Icon(Icons.Rounded.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp), tint = WarningAmber)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.report_revoke_share), color = WarningAmber)
-            }
-        }
-
-        // SECTION 4D: OPTIONAL EXPANDABLE TECHNICAL DETAILS
-        PremiumSurfaceCard(
-            modifier = Modifier.animateContentSize(),
-            onClick = { expandTechnical = !expandTechnical },
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Science, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.report_technical_details), style = MaterialTheme.typography.titleMedium, color = TextSecondary)
-                    }
-                    Icon(if (expandTechnical) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = TextSecondary)
-                }
-                if (expandTechnical) {
-                    Text("Scan ID: ${report.id}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-                    Text("Model: ${report.modelVersion}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-                    Text("Review Status: ${report.reviewStatus}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-                    report.confidence?.let {
-                        Text("Raw Confidence: ${"%.4f".format(it)}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-                    }
-                    Text("Timestamp: ${report.createdAt}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-                }
             }
         }
     }
