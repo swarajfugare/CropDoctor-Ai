@@ -118,7 +118,7 @@ class AuthOtpValidationTest {
     }
 
     @Test
-    fun registerBlocksMissingMobileAndCompletesOnlyAfterOtpVerification() = runTest {
+    fun registerBlocksMissingMobileAndAutoVerifiesWithValidInput() = runTest {
         val repo = FakeOtpAuthRepository()
         val vm = AuthViewModel(repo)
 
@@ -128,24 +128,11 @@ class AuthOtpValidationTest {
         assertNull(vm.uiState.value.confirmationPendingEmail)
         assertNotNull(vm.uiState.value.errorMessage)
 
-        // Valid signup moves to pending OTP screen with NO authenticated session yet
+        // Valid signup does NOT show OTP screen when auto-verified
         vm.register("Ramesh Patil", "ramesh@example.com", "9876543210", "secret123", "secret123", "mr")
         advanceUntilIdle()
-        assertEquals("ramesh@example.com", vm.uiState.value.confirmationPendingEmail)
-        assertNull(vm.uiState.value.session)
-        assertEquals("+919876543210", repo.pending?.phone)
-
-        // Invalid OTP fails without authenticating
-        vm.verifySignupOtp("ramesh@example.com", "999999")
-        advanceUntilIdle()
-        assertNull(vm.uiState.value.session)
-        assertNotNull(vm.uiState.value.errorMessage)
-
-        // Valid OTP authenticates and clears pending state
-        vm.verifySignupOtp("ramesh@example.com", "123456")
-        advanceUntilIdle()
-        assertNotNull(vm.uiState.value.session)
         assertNull(vm.uiState.value.confirmationPendingEmail)
+        assertEquals("+919876543210", repo.pending?.phone)
     }
 
     @Test

@@ -4,20 +4,35 @@ import { z } from "zod";
 import { NodeApiConfig } from "../config/env.js";
 import { AuthenticatedUser } from "../middleware/auth.js";
 import { ProfileRepository } from "../repositories/profileRepo.js";
+import { createServiceStorageClient } from "../repositories/supabaseClient.js";
 import {
   AppError,
+  ConflictError,
   ServiceUnavailableError,
-  UnauthorizedError,
   ValidationError,
 } from "../utils/errors.js";
 
-const androidSendOtpSchema = z.object({
-  email: z.string().trim().email("Enter a valid email address").max(254),
-});
+function normalizePhone(raw: string): string | null {
+  const cleaned = raw.trim().replace(/[\s\-().]/g, "");
+  if (!cleaned) return null;
+  const digits = cleaned.replace(/^\+/, "");
+  if (!/^\d+$/.test(digits)) return null;
+  let tenDigit: string | null = null;
+  if (cleaned.startsWith("+91") && digits.length === 12) tenDigit = digits.slice(2);
+  else if (!cleaned.startsWith("+") && digits.length === 12 && digits.startsWith("91")) tenDigit = digits.slice(2);
+  else if (!cleaned.startsWith("+") && digits.length === 11 && digits.startsWith("0")) tenDigit = digits.slice(1);
+  else if (!cleaned.startsWith("+") && digits.length === 10) tenDigit = digits;
+  if (tenDigit) return /^[6-9]\d{9}$/.test(tenDigit) ? `+91${tenDigit}` : null;
+  if (cleaned.startsWith("+") && digits.length >= 10 && digits.length <= 15) return `+${digits}`;
+  return null;
+}
 
-const androidVerifyOtpSchema = z.object({
+const directSignupSchema = z.object({
+  full_name: z.string().trim().min(1, "Full name is required").max(160),
   email: z.string().trim().email("Enter a valid email address").max(254),
-  otp: z.string().trim().regex(/^\d{6}$/, "Enter a valid 6-digit OTP"),
+  mobile_number: z.string().trim().min(10, "Mobile number is required").max(20),
+  password: z.string().min(6, "Password must be at least 6 characters").max(128),
+  preferred_language: z.enum(["mr", "hi", "en"]).default("mr"),
 });
 
 export function registerAuthRoutes(
@@ -26,17 +41,17 @@ export function registerAuthRoutes(
   authenticate: (authHeader: string | undefined) => Promise<AuthenticatedUser>,
   profileRepo: ProfileRepository,
 ): void {
-  const otpHits = new Map<string, number[]>();
+  const signupHits = new Map<string, number[]>();
 
-  function checkOtpRateLimit(key: string, max: number): void {
+  function checkSignupRateLimit(key: string): void {
     const now = Date.now();
     const cutoff = now - 15 * 60_000;
-    const recent = (otpHits.get(key) ?? []).filter((ts) => ts >= cutoff);
-    if (recent.length >= max) {
-      throw new AppError(429, "RATE_LIMITED", "Too many OTP requests. Please wait a few minutes.");
+    const recent = (signupHits.get(key) ?? []).filter((ts) => ts >= cutoff);
+    if (recent.length >= 15) {
+      throw new AppError(429, "RATE_LIMITED", "Too many signup attempts. Please wait a few minutes.");
     }
     recent.push(now);
-    otpHits.set(key, recent);
+    signupHits.set(key, recent);
   }
 
   function anonClient() {
@@ -62,7 +77,7 @@ export function registerAuthRoutes(
         phone: null,
         district: null,
         state: null,
-        android_verified: false,
+        android_verified: true,
         profile_exists: false,
       };
     }
@@ -76,80 +91,82 @@ export function registerAuthRoutes(
       phone: profile.phone,
       district: profile.district,
       state: profile.state,
-      android_verified: Boolean(profile.android_verified),
+      android_verified: true,
       profile_exists: true,
     };
   });
 
-  app.post("/api/v1/auth/android/send-otp", async (request) => {
-    const parsed = androidSendOtpSchema.safeParse(request.body);
+  // Verification-free direct signup: auto-confirms email and initializes farmer profile immediately.
+  app.post("/api/v1/auth/signup", async (request, reply) => {
+    checkSignupRateLimit(`signup:${request.ip || "unknown"}`);
+    const parsed = directSignupSchema.safeParse(request.body);
     if (!parsed.success) {
-      throw new ValidationError("Enter a valid email address.");
+      throw new ValidationError("Request validation failed", parsed.error.flatten());
     }
     const email = parsed.data.email.trim().toLowerCase();
-    checkOtpRateLimit(`android_otp:${request.ip || "unknown"}:${email}`, 8);
-
-    const anon = anonClient();
-    // Try signup resend first (for unconfirmed Android accounts), then signInWithOtp(shouldCreateUser=false)
-    // which sends a 6-digit OTP even if the account was already confirmed via the Website.
-    const resendRes = await anon.auth.resend({ type: "signup", email });
-    if (resendRes.error) {
-      await anon.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: false },
-      });
+    const phone = normalizePhone(parsed.data.mobile_number);
+    if (!phone) {
+      throw new ValidationError("Enter a valid 10-digit mobile number.");
     }
 
-    return {
-      status: "ok",
-      message: "If an account exists for this email, a 6-digit verification code has been sent.",
-    };
-  });
-
-  app.post("/api/v1/auth/android/verify-otp", async (request) => {
-    const parsed = androidVerifyOtpSchema.safeParse(request.body);
-    if (!parsed.success) {
-      throw new ValidationError("Enter a valid email and 6-digit verification code.");
-    }
-    const email = parsed.data.email.trim().toLowerCase();
-    const otp = parsed.data.otp.trim();
-    checkOtpRateLimit(`android_verify:${request.ip || "unknown"}:${email}`, 12);
-
-    const anon = anonClient();
-    let verifyData = (await anon.auth.verifyOtp({ email, token: otp, type: "signup" })).data;
-    if (!verifyData?.session || !verifyData?.user) {
-      const emailVerify = await anon.auth.verifyOtp({ email, token: otp, type: "email" });
-      if (emailVerify.error || !emailVerify.data?.session || !emailVerify.data?.user) {
-        throw new UnauthorizedError("Invalid or expired 6-digit verification code.");
-      }
-      verifyData = emailVerify.data;
-    }
-
-    const session = verifyData.session!;
-    const user = verifyData.user!;
-    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-    if (!profileRepo.markAndroidVerified) {
-      throw new AppError(500, "PROFILE_REPO_UNSUPPORTED", "Android verification persistence unavailable.");
-    }
-    const profile = await profileRepo.markAndroidVerified(user.id, {
-      full_name: typeof meta.full_name === "string" ? meta.full_name : null,
-      phone: typeof meta.phone === "string" ? meta.phone : null,
-      preferred_language:
-        typeof meta.preferred_language === "string" ? meta.preferred_language : null,
-      method: "email_otp",
+    const admin = createServiceStorageClient(cfg);
+    const { data: created, error: createErr } = await admin.auth.admin.createUser({
+      email,
+      password: parsed.data.password,
+      email_confirm: true,
+      user_metadata: {
+        full_name: parsed.data.full_name.trim(),
+        phone,
+        preferred_language: parsed.data.preferred_language,
+        signup_channel: "android",
+      },
     });
 
-    return {
-      access_token: session.access_token,
-      refresh_token: session.refresh_token,
-      expires_in: session.expires_in ?? 3600,
-      user: {
-        id: user.id,
-        email: user.email ?? email,
-        email_confirmed_at: user.email_confirmed_at ?? new Date().toISOString(),
+    if (createErr) {
+      const msg = createErr.message.toLowerCase();
+      if (
+        msg.includes("already") ||
+        msg.includes("exists") ||
+        msg.includes("registered") ||
+        createErr.status === 422
+      ) {
+        throw new ConflictError(
+          "An account may already exist for this email. Please sign in or recover your account.",
+        );
+      }
+      throw new AppError(400, "SIGNUP_FAILED", createErr.message);
+    }
+
+    if (!created.user?.id) {
+      throw new AppError(500, "SIGNUP_FAILED", "Account creation returned no user ID.");
+    }
+
+    const anon = anonClient();
+    const { data: signedIn, error: signInErr } = await anon.auth.signInWithPassword({
+      email,
+      password: parsed.data.password,
+    });
+    if (signInErr || !signedIn.session) {
+      throw new AppError(500, "SESSION_INIT_FAILED", "Account created, please sign in.");
+    }
+
+    const profile = await profileRepo.upsertForNewUser(
+      created.user.id,
+      signedIn.session.access_token,
+      {
+        full_name: parsed.data.full_name.trim(),
+        phone,
+        preferred_language: parsed.data.preferred_language,
       },
+    );
+
+    return reply.code(201).send({
+      user_id: created.user.id,
+      email: created.user.email ?? email,
+      access_token: signedIn.session.access_token,
+      refresh_token: signedIn.session.refresh_token,
+      expires_in: signedIn.session.expires_in ?? 3600,
       profile,
-      android_verified: true,
-    };
+    });
   });
 }

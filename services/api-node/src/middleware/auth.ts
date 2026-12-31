@@ -38,20 +38,13 @@ export function createSupabaseJwtVerifier(cfg: NodeApiConfig): JwtVerifier {
         const { payload } = await jwtVerify(token, secret, options);
         const sub = typeof payload.sub === "string" ? payload.sub : null;
         if (!sub) throw new UnauthorizedError("Token missing subject claim");
-        const userMeta =
-          payload.user_metadata && typeof payload.user_metadata === "object"
-            ? (payload.user_metadata as Record<string, unknown>)
-            : null;
-        if (userMeta && userMeta.email_verified === false) {
-          throw new ForbiddenError("Your email is not verified yet.");
-        }
         return {
           userId: sub,
           email: typeof payload.email === "string" ? payload.email : null,
           accessToken: token,
         };
       } catch (err) {
-        if (err instanceof UnauthorizedError || err instanceof ForbiddenError) throw err;
+        if (err instanceof UnauthorizedError) throw err;
         throw new UnauthorizedError("Invalid or expired authentication token");
       }
     }
@@ -87,12 +80,11 @@ export function createSupabaseJwtVerifier(cfg: NodeApiConfig): JwtVerifier {
     if (!res.ok) {
       throw new UnauthorizedError("Invalid or expired authentication token");
     }
-    let data: { id?: string; email?: string | null; email_confirmed_at?: string | null };
+    let data: { id?: string; email?: string | null };
     try {
       data = (await res.json()) as {
         id?: string;
         email?: string | null;
-        email_confirmed_at?: string | null;
       };
     } catch {
       throw new ServiceUnavailableError(
@@ -102,9 +94,6 @@ export function createSupabaseJwtVerifier(cfg: NodeApiConfig): JwtVerifier {
     }
     if (!data.id) {
       throw new UnauthorizedError("Authentication response missing user ID");
-    }
-    if (!data.email_confirmed_at) {
-      throw new ForbiddenError("Your email is not verified yet.");
     }
     return {
       userId: data.id,

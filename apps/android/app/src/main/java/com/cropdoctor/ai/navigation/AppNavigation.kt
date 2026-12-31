@@ -45,7 +45,6 @@ import com.cropdoctor.ai.authentication.ForgotPasswordScreen
 import com.cropdoctor.ai.authentication.LoginScreen
 import com.cropdoctor.ai.authentication.RegisterScreen
 import com.cropdoctor.ai.authentication.SplashScreen
-import com.cropdoctor.ai.authentication.VerifyEmailOtpScreen
 import com.cropdoctor.ai.authentication.WelcomeScreen
 import com.cropdoctor.ai.core.di.AppContainer
 import com.cropdoctor.ai.dashboard.DashboardScreen
@@ -97,17 +96,6 @@ fun CropDoctorNavRoot(container: AppContainer) {
 
     val session = authState.session
     if (session == null) {
-        val pendingEmail = authState.confirmationPendingEmail
-        if (pendingEmail != null) {
-            VerifyEmailOtpScreen(
-                email = pendingEmail,
-                uiState = authState,
-                onVerifyOtp = { otp -> authViewModel.verifySignupOtp(pendingEmail, otp) },
-                onResendOtp = { authViewModel.resendConfirmation(pendingEmail) },
-                onBackToSignup = { authViewModel.cancelPendingVerification() },
-            )
-            return
-        }
         val navController = rememberNavController()
         NavHost(navController = navController, startDestination = AuthRoute.Welcome.route) {
             composable(AuthRoute.Welcome.route) {

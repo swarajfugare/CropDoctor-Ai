@@ -84,13 +84,10 @@ class AuthViewModel(
                     }
                 }
                 is ApiResult.Error -> {
-                    val notConfirmed = res.message.contains("not confirmed", ignoreCase = true) ||
-                        res.message.contains("email_not_confirmed", ignoreCase = true) ||
-                        res.message.contains("not verified", ignoreCase = true)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            confirmationPendingEmail = if (notConfirmed) cleanEmail else it.confirmationPendingEmail,
+                            confirmationPendingEmail = null,
                             errorMessage = res.message,
                         )
                     }
@@ -151,19 +148,8 @@ class AuthViewModel(
                 )
             ) {
                 is ApiResult.Success -> {
-                    if (res.data) {
-                        _uiState.update {
-                            it.copy(isLoading = false, confirmationPendingEmail = null, infoMessage = null)
-                        }
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                confirmationPendingEmail = cleanEmail,
-                                infoMessage = "6-digit verification code sent to $cleanEmail.",
-                            )
-                        }
-                        startResendCountdown(60)
+                    _uiState.update {
+                        it.copy(isLoading = false, confirmationPendingEmail = null, infoMessage = null)
                     }
                 }
                 is ApiResult.Error -> _uiState.update {

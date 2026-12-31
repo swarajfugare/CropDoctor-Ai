@@ -6,12 +6,11 @@ import { FarmRepository } from "../src/repositories/farmRepo.js";
 
 const SECRET = "test-jwt-secret-must-be-at-least-32-chars-long";
 
-async function signTestJwt(emailVerified: boolean): Promise<string> {
+async function signTestJwt(userId: string): Promise<string> {
   return new SignJWT({
-    sub: "55555555-5555-4555-8555-555555555555",
-    email: "unverified@example.test",
+    sub: userId,
+    email: "farmer@example.test",
     aud: "authenticated",
-    user_metadata: { email_verified: emailVerified },
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer("https://example.supabase.co/auth/v1")
@@ -19,8 +18,8 @@ async function signTestJwt(emailVerified: boolean): Promise<string> {
     .sign(new TextEncoder().encode(SECRET));
 }
 
-describe("Backend email verification enforcement", () => {
-  it("blocks unverified JWT (403) and allows verified JWT (200) on protected APIs", async () => {
+describe("Verification-free API authentication", () => {
+  it("rejects unauthenticated requests (401) and allows valid JWT without OTP blockers (200)", async () => {
     const fakeFarmRepo: FarmRepository = {
       async listByOwner() {
         return [];
@@ -50,20 +49,17 @@ describe("Backend email verification enforcement", () => {
       farmRepo: fakeFarmRepo,
     });
 
-    const unverifiedToken = await signTestJwt(false);
-    const blocked = await app.inject({
-      method: "GET",
-      url: "/api/v1/farms",
-      headers: { authorization: `Bearer ${unverifiedToken}` },
-    });
-    expect(blocked.statusCode).toBe(403);
-    expect(blocked.json().error.message).toContain("not verified");
+    const missingAuth = await app.inject({ method: "GET", url: "/api/v1/farms" });
+    expect(missingAuth.statusCode).toBe(401);
 
-    const verifiedToken = await signTestJwt(true);
+    const token = await signTestJwt("55555555-5555-4555-8555-555555555555");
     const allowed = await app.inject({
       method: "GET",
       url: "/api/v1/farms",
-      headers: { authorization: `Bearer ${verifiedToken}` },
+      headers: {
+        authorization: `Bearer ${token}`,
+        "x-cropdoctor-client": "android",
+      },
     });
     expect(allowed.statusCode).toBe(200);
 

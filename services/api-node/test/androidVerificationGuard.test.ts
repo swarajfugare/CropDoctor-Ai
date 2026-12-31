@@ -4,21 +4,18 @@ import { loadConfig } from "../src/config/env.js";
 import { FarmRepository } from "../src/repositories/farmRepo.js";
 import { ProfileRecord, ProfileRepository } from "../src/repositories/profileRepo.js";
 
-describe("Independent Android OTP verification guard", () => {
-  it("blocks website-confirmed user on Android until android_verified=true while allowing website", async () => {
-    let androidVerified = false;
+describe("Verification-free Android API access", () => {
+  it("allows authenticated Android requests without requiring android_verified OTP", async () => {
     const makeProfile = (userId: string): ProfileRecord => ({
       id: userId,
-      full_name: "Web User",
+      full_name: "Farmer",
       phone: "+919876543210",
       preferred_language: "mr",
       role: "farmer",
       district: null,
       state: null,
       is_active: true,
-      android_verified: androidVerified,
-      android_verified_at: androidVerified ? new Date().toISOString() : null,
-      android_verification_method: androidVerified ? "email_otp" : null,
+      android_verified: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });
@@ -62,23 +59,14 @@ describe("Independent Android OTP verification guard", () => {
       }),
       jwtVerifier: async () => ({
         userId: "77777777-7777-4777-8777-777777777777",
-        email: "webcreated@example.test",
+        email: "farmer@example.test",
         accessToken: "valid-jwt",
       }),
       profileRepo: fakeProfileRepo,
       farmRepo: fakeFarmRepo,
     });
 
-    // 1. Website request (no X-CropDoctor-Client: android) succeeds even when android_verified=false
-    const webRes = await app.inject({
-      method: "GET",
-      url: "/api/v1/farms",
-      headers: { authorization: "Bearer valid-jwt" },
-    });
-    expect(webRes.statusCode).toBe(200);
-
-    // 2. Android request when android_verified=false is blocked with 403 ANDROID_OTP_REQUIRED
-    const androidBlocked = await app.inject({
+    const androidRes = await app.inject({
       method: "GET",
       url: "/api/v1/farms",
       headers: {
@@ -86,20 +74,7 @@ describe("Independent Android OTP verification guard", () => {
         "x-cropdoctor-client": "android",
       },
     });
-    expect(androidBlocked.statusCode).toBe(403);
-    expect(androidBlocked.json().error.code).toBe("ANDROID_OTP_REQUIRED");
-
-    // 3. After Android OTP verification sets android_verified=true, Android request succeeds
-    androidVerified = true;
-    const androidAllowed = await app.inject({
-      method: "GET",
-      url: "/api/v1/farms",
-      headers: {
-        authorization: "Bearer valid-jwt",
-        "x-cropdoctor-client": "android",
-      },
-    });
-    expect(androidAllowed.statusCode).toBe(200);
+    expect(androidRes.statusCode).toBe(200);
 
     await app.close();
   });
