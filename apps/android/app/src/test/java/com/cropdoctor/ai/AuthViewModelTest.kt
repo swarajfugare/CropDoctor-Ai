@@ -38,8 +38,22 @@ class AuthViewModelTest {
             return ApiResult.Success(sess)
         }
 
-        override suspend fun register(fullName: String, email: String, password: String): ApiResult<Boolean> =
-            ApiResult.Success(false)
+        override suspend fun register(
+            fullName: String,
+            email: String,
+            phone: String,
+            password: String,
+            preferredLanguage: String,
+        ): ApiResult<Boolean> = ApiResult.Success(false)
+
+        override suspend fun verifySignupOtp(email: String, otp: String): ApiResult<UserSession> {
+            val sess = UserSession("access", "refresh", "user-1", email, System.currentTimeMillis() / 1000L + 3600)
+            _session.value = sess
+            return ApiResult.Success(sess)
+        }
+
+        override fun getPendingSignup(): com.cropdoctor.ai.data.prefs.SessionPreferences.PendingSignup? = null
+        override fun clearPendingSignup() {}
 
         override suspend fun resendConfirmation(email: String): ApiResult<Unit> = ApiResult.Success(Unit)
 
@@ -95,7 +109,7 @@ class AuthViewModelTest {
     fun passwordMismatchOnRegisterShowsError() = runTest {
         val vm = AuthViewModel(FakeAuthRepo())
         advanceUntilIdle()
-        vm.register("Farmer", "farmer@example.com", "Secret123", "Different123")
+        vm.register("Farmer", "farmer@example.com", "9876543210", "Secret123", "Different123")
         assertEquals("Passwords do not match.", vm.uiState.value.errorMessage)
     }
 }

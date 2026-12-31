@@ -21,6 +21,9 @@ function makeFakeProfileRepo(role: "farmer" | "super_admin"): ProfileRepository 
         updated_at: new Date().toISOString(),
       };
     },
+    async upsertForNewUser() {
+      throw new Error("not implemented");
+    },
     async update() {
       throw new Error("not implemented");
     },

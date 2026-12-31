@@ -331,4 +331,14 @@
     <string name="report_share_heading">Crop Health Screening Report</string>
     <string name="report_share_recommended_actions">Top Recommended Actions</string>
     <string name="report_share_full_link_prefix">Full Report</string>
+    <string name="create_account">Create Account</string>
+    <string name="mobile_number_required">Mobile Number *</string>
+    <string name="mobile_number_hint">10-digit number (+91)</string>
+    <string name="verify_email_title">Verify Your Email</string>
+    <string name="verify_email_subtitle">Enter the verification code sent to your email address.</string>
+    <string name="otp_code_label">Verification Code (OTP)</string>
+    <string name="verify_otp_cta">Verify &amp; Continue</string>
+    <string name="resend_otp_cta">Resend OTP</string>
+    <string name="resend_otp_countdown">Resend OTP in %1$ds</string>
+    <string name="change_email_back">Change email / Back to signup</string>
 </resources>

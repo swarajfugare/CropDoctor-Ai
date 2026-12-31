@@ -48,6 +48,12 @@ interface SupabaseAuthApi {
         @Body body: SupabaseResendRequest,
     ): Response<Unit>
 
+    @POST("auth/v1/verify")
+    suspend fun verifyOtp(
+        @Header("apikey") apiKey: String,
+        @Body body: SupabaseVerifyOtpRequest,
+    ): SupabaseTokenResponse
+
     @PUT("auth/v1/user")
     suspend fun updatePassword(
         @Header("apikey") apiKey: String,

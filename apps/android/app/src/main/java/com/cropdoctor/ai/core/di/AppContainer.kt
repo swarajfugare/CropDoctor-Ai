@@ -11,6 +11,7 @@ import com.cropdoctor.ai.core.network.TokenRefreshAuthenticator
 import com.cropdoctor.ai.data.local.CropDoctorDatabase
 import com.cropdoctor.ai.data.prefs.SessionPreferences
 import com.cropdoctor.ai.data.remote.CropDoctorApi
+import com.cropdoctor.ai.data.remote.ProfileUpdateRequest
 import com.cropdoctor.ai.data.remote.SupabaseAuthApi
 import com.cropdoctor.ai.data.repository.AuthRepository
 import com.cropdoctor.ai.data.repository.FarmRepository
@@ -152,6 +153,17 @@ class AppContainer(private val context: Context) {
                         database.cacheMetadataDao().deleteByOwner(uid)
                     }
                 }
+            },
+            onCompleteProfile = { fullName, phone, language ->
+                cropDoctorApi.updateProfile(
+                    ProfileUpdateRequest(
+                        fullName = fullName,
+                        phone = phone,
+                        preferredLanguage = language,
+                        district = null,
+                        state = null,
+                    ),
+                )
             },
         )
     }

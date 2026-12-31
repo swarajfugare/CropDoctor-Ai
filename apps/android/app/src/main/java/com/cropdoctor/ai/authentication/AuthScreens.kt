@@ -19,8 +19,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -236,25 +242,25 @@ fun LoginScreen(
 @Composable
 fun RegisterScreen(
     uiState: AuthUiState,
-    onRegister: (String, String, String, String) -> Unit,
-    onResendConfirmation: (String) -> Unit = {},
+    onRegister: (String, String, String, String, String) -> Unit,
     onNavigateLogin: () -> Unit,
 ) {
     var fullName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
+    var mobileNumber by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
 
     AuthFormContainer(
-        title = stringResource(R.string.register),
+        title = stringResource(R.string.create_account),
         subtitle = stringResource(R.string.app_tagline),
         uiState = uiState,
     ) {
         OutlinedTextField(
             value = fullName,
             onValueChange = { fullName = it },
-            label = { Text(stringResource(R.string.full_name)) },
+            label = { Text("${stringResource(R.string.full_name)} *") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
@@ -263,8 +269,23 @@ fun RegisterScreen(
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text(stringResource(R.string.email)) },
+            label = { Text("${stringResource(R.string.email)} *") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = mobileNumber,
+            onValueChange = { raw ->
+                val filtered = raw.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' }
+                if (filtered.length <= 16) mobileNumber = filtered
+            },
+            label = { Text(stringResource(R.string.mobile_number_required)) },
+            placeholder = { Text(stringResource(R.string.mobile_number_hint)) },
+            prefix = { Text("+91 ", fontWeight = FontWeight.SemiBold, color = GreenPrimary) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
@@ -273,7 +294,7 @@ fun RegisterScreen(
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text(stringResource(R.string.password)) },
+            label = { Text("${stringResource(R.string.password)} *") },
             singleLine = true,
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
@@ -288,7 +309,7 @@ fun RegisterScreen(
         OutlinedTextField(
             value = confirmPassword,
             onValueChange = { confirmPassword = it },
-            label = { Text(stringResource(R.string.confirm_password)) },
+            label = { Text("${stringResource(R.string.confirm_password)} *") },
             singleLine = true,
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
@@ -296,7 +317,7 @@ fun RegisterScreen(
         )
         Spacer(modifier = Modifier.height(20.dp))
         Button(
-            onClick = { onRegister(fullName, email, password, confirmPassword) },
+            onClick = { onRegister(fullName, email, mobileNumber, password, confirmPassword) },
             enabled = !uiState.isLoading,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
@@ -304,18 +325,7 @@ fun RegisterScreen(
             if (uiState.isLoading) {
                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
             } else {
-                Text(stringResource(R.string.register))
-            }
-        }
-        if (uiState.confirmationPendingEmail != null) {
-            Spacer(modifier = Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = { onResendConfirmation(uiState.confirmationPendingEmail) },
-                enabled = !uiState.isLoading,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                Text(stringResource(R.string.resend_confirmation_email))
+                Text(stringResource(R.string.create_account))
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
@@ -324,6 +334,108 @@ fun RegisterScreen(
             TextButton(onClick = onNavigateLogin) {
                 Text(stringResource(R.string.login))
             }
+        }
+    }
+}
+
+@Composable
+fun VerifyEmailOtpScreen(
+    email: String,
+    uiState: AuthUiState,
+    onVerifyOtp: (String) -> Unit,
+    onResendOtp: () -> Unit,
+    onBackToSignup: () -> Unit,
+) {
+    var otp by rememberSaveable { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
+
+    AuthFormContainer(
+        title = stringResource(R.string.verify_email_title),
+        subtitle = stringResource(R.string.verify_email_subtitle),
+        uiState = uiState,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = GreenAccent.copy(alpha = 0.14f),
+                modifier = Modifier.size(64.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.MarkEmailRead,
+                        contentDescription = null,
+                        tint = GreenPrimary,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = email,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = GreenPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        OutlinedTextField(
+            value = otp,
+            onValueChange = { raw ->
+                val digits = raw.filter { it.isDigit() }.take(8)
+                otp = digits
+            },
+            label = { Text(stringResource(R.string.otp_code_label)) },
+            placeholder = { Text("123456") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
+            shape = RoundedCornerShape(14.dp),
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(
+            onClick = { onVerifyOtp(otp) },
+            enabled = !uiState.isLoading && otp.length >= 6,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            if (uiState.isLoading) {
+                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            } else {
+                Text(stringResource(R.string.verify_otp_cta))
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onResendOtp,
+            enabled = !uiState.isLoading && uiState.resendCountdownSeconds <= 0,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Text(
+                if (uiState.resendCountdownSeconds > 0) {
+                    stringResource(R.string.resend_otp_countdown, uiState.resendCountdownSeconds)
+                } else {
+                    stringResource(R.string.resend_otp_cta)
+                },
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        TextButton(
+            onClick = onBackToSignup,
+            enabled = !uiState.isLoading,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.change_email_back))
         }
     }
 }

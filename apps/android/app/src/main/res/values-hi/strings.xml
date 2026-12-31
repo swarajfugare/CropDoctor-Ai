@@ -318,4 +318,14 @@
     <string name="report_share_heading">फसल स्वास्थ्य जांच रिपोर्ट</string>
     <string name="report_share_recommended_actions">मुख्य सुझाव</string>
     <string name="report_share_full_link_prefix">पूरी रिपोर्ट</string>
+    <string name="create_account">खाता बनाएं</string>
+    <string name="mobile_number_required">मोबाइल नंबर *</string>
+    <string name="mobile_number_hint">10 अंकों का नंबर (+91)</string>
+    <string name="verify_email_title">अपना ईमेल सत्यापित करें</string>
+    <string name="verify_email_subtitle">आपके ईमेल पते पर भेजा गया सत्यापन कोड दर्ज करें।</string>
+    <string name="otp_code_label">सत्यापन कोड (OTP)</string>
+    <string name="verify_otp_cta">सत्यापित करें और आगे बढ़ें</string>
+    <string name="resend_otp_cta">OTP फिर से भेजें</string>
+    <string name="resend_otp_countdown">%1$d सेकंड में फिर से भेजें</string>
+    <string name="change_email_back">ईमेल बदलें / साइन अप पर वापस जाएं</string>
 </resources>

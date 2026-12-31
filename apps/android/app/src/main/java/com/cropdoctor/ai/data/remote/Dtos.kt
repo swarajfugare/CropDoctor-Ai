@@ -28,6 +28,12 @@ data class SupabaseResendRequest(
     val email: String,
 )
 
+data class SupabaseVerifyOtpRequest(
+    val type: String = "signup",
+    val email: String,
+    val token: String,
+)
+
 data class SupabaseUpdatePasswordRequest(
     val password: String,
 )

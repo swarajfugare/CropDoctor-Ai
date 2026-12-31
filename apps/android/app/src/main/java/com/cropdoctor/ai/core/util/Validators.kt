@@ -8,6 +8,38 @@ object Validators {
 
     fun isValidPassword(value: String): Boolean = value.length >= 6
 
+    fun normalizeMobileNumber(raw: String): String? {
+        val cleaned = raw.trim().replace(Regex("[\\s\\-().]"), "")
+        if (cleaned.isEmpty()) return null
+        val digitsOnly = cleaned.removePrefix("+")
+        if (!digitsOnly.all { it.isDigit() }) return null
+
+        // India default (+91): 10 digits starting with 6-9, with optional 0 / 91 / +91 prefix
+        val tenDigit = when {
+            cleaned.startsWith("+91") && digitsOnly.length == 12 -> digitsOnly.substring(2)
+            !cleaned.startsWith("+") && digitsOnly.length == 12 && digitsOnly.startsWith("91") -> digitsOnly.substring(2)
+            !cleaned.startsWith("+") && digitsOnly.length == 11 && digitsOnly.startsWith("0") -> digitsOnly.substring(1)
+            !cleaned.startsWith("+") && digitsOnly.length == 10 -> digitsOnly
+            else -> null
+        }
+        if (tenDigit != null) {
+            return if (tenDigit.firstOrNull() in '6'..'9') "+91$tenDigit" else null
+        }
+
+        // Other international E.164 numbers explicitly prefixed with '+'
+        if (cleaned.startsWith("+") && digitsOnly.length in 10..15) {
+            return "+$digitsOnly"
+        }
+        return null
+    }
+
+    fun isValidMobileNumber(raw: String): Boolean = normalizeMobileNumber(raw) != null
+
+    fun isValidOtp(raw: String): Boolean {
+        val trimmed = raw.trim()
+        return trimmed.length in 6..8 && trimmed.all { it.isDigit() }
+    }
+
     fun isValidNonNegativeDecimal(value: String): Boolean {
         val trimmed = value.trim().replace(',', '.')
         if (trimmed.isEmpty()) return true

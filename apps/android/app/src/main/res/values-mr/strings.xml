@@ -318,4 +318,14 @@
     <string name="report_share_heading">पीक आरोग्य तपासणी अहवाल</string>
     <string name="report_share_recommended_actions">महत्त्वाचे उपाय</string>
     <string name="report_share_full_link_prefix">संपूर्ण अहवाल</string>
+    <string name="create_account">खाते तयार करा</string>
+    <string name="mobile_number_required">मोबाईल नंबर *</string>
+    <string name="mobile_number_hint">१० अंकी नंबर (+९१)</string>
+    <string name="verify_email_title">तुमचा ईमेल पडताळा</string>
+    <string name="verify_email_subtitle">तुमच्या ईमेलवर पाठवलेला पडताळणी कोड टाका.</string>
+    <string name="otp_code_label">पडताळणी कोड (OTP)</string>
+    <string name="verify_otp_cta">पडताळा आणि पुढे जा</string>
+    <string name="resend_otp_cta">OTP पुन्हा पाठवा</string>
+    <string name="resend_otp_countdown">%1$d सेकंदांनंतर पुन्हा पाठवा</string>
+    <string name="change_email_back">ईमेल बदला / साइनअपवर परत या</string>
 </resources>

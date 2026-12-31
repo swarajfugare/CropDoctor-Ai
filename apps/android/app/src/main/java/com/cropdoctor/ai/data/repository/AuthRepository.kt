@@ -3,6 +3,7 @@ package com.cropdoctor.ai.data.repository
 import com.cropdoctor.ai.BuildConfig
 import com.cropdoctor.ai.core.network.ApiResult
 import com.cropdoctor.ai.core.network.ErrorParser
+import com.cropdoctor.ai.core.util.Validators
 import com.cropdoctor.ai.data.prefs.SessionPreferences
 import com.cropdoctor.ai.data.remote.SupabaseAuthApi
 import com.cropdoctor.ai.data.remote.SupabaseRecoverRequest
@@ -12,6 +13,7 @@ import com.cropdoctor.ai.data.remote.SupabaseSignInRequest
 import com.cropdoctor.ai.data.remote.SupabaseSignUpRequest
 import com.cropdoctor.ai.data.remote.SupabaseTokenResponse
 import com.cropdoctor.ai.data.remote.SupabaseUpdatePasswordRequest
+import com.cropdoctor.ai.data.remote.SupabaseVerifyOtpRequest
 import com.cropdoctor.ai.domain.model.UserSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +24,16 @@ interface AuthRepository {
     fun isConfigured(): Boolean
     suspend fun restoreSession(): UserSession?
     suspend fun signIn(email: String, password: String): ApiResult<UserSession>
-    suspend fun register(fullName: String, email: String, password: String): ApiResult<Boolean>
+    suspend fun register(
+        fullName: String,
+        email: String,
+        phone: String,
+        password: String,
+        preferredLanguage: String = "mr",
+    ): ApiResult<Boolean>
+    suspend fun verifySignupOtp(email: String, otp: String): ApiResult<UserSession>
+    fun getPendingSignup(): SessionPreferences.PendingSignup?
+    fun clearPendingSignup()
     suspend fun resendConfirmation(email: String): ApiResult<Unit>
     suspend fun sendPasswordReset(email: String): ApiResult<Unit>
     suspend fun updatePassword(newPassword: String): ApiResult<Unit>
@@ -37,6 +48,7 @@ class SupabaseAuthRepository(
     private val supabaseUrl: String = BuildConfig.SUPABASE_URL,
     private val supabaseAnonKey: String = BuildConfig.SUPABASE_ANON_KEY,
     private val onSessionCleared: () -> Unit = {},
+    private val onCompleteProfile: suspend (fullName: String, phone: String, language: String) -> Unit = { _, _, _ -> },
 ) : AuthRepository {
 
     private val _session = MutableStateFlow(prefs.getSession())
@@ -98,30 +110,95 @@ class SupabaseAuthRepository(
         }
     }
 
-    override suspend fun register(fullName: String, email: String, password: String): ApiResult<Boolean> {
+    override suspend fun register(
+        fullName: String,
+        email: String,
+        phone: String,
+        password: String,
+        preferredLanguage: String,
+    ): ApiResult<Boolean> {
         if (!isConfigured()) {
             return ApiResult.Error("Supabase Auth is not configured in local.properties.")
         }
+        val normalizedPhone = Validators.normalizeMobileNumber(phone)
+            ?: return ApiResult.Error("Enter a valid 10-digit mobile number.")
+        val cleanEmail = email.trim()
+        val cleanName = fullName.trim()
+        val cleanLang = if (preferredLanguage in setOf("en", "hi", "mr")) preferredLanguage else "mr"
+
         return try {
             val resp = authApi.signUp(
                 apiKey = supabaseAnonKey,
                 body = SupabaseSignUpRequest(
-                    email = email.trim(),
+                    email = cleanEmail,
                     password = password,
-                    data = mapOf("full_name" to fullName.trim()),
+                    data = mapOf(
+                        "full_name" to cleanName,
+                        "phone" to normalizedPhone,
+                        "preferred_language" to cleanLang,
+                    ),
                 ),
             )
-            val createdSession = resp.toSession(fallbackEmail = email.trim())
+            val createdSession = resp.toSession(fallbackEmail = cleanEmail)
             if (createdSession != null) {
                 prefs.saveSession(createdSession)
                 _session.value = createdSession
+                runCatching { onCompleteProfile(cleanName, normalizedPhone, cleanLang) }
+                prefs.clearPendingSignup()
                 ApiResult.Success(true) // Signed in immediately
             } else {
-                ApiResult.Success(false) // Email confirmation required
+                prefs.savePendingSignup(
+                    SessionPreferences.PendingSignup(
+                        email = cleanEmail,
+                        fullName = cleanName,
+                        phone = normalizedPhone,
+                        preferredLanguage = cleanLang,
+                    ),
+                )
+                ApiResult.Success(false) // Email OTP verification required
             }
         } catch (t: Throwable) {
             ErrorParser.fromThrowable(t)
         }
+    }
+
+    override suspend fun verifySignupOtp(email: String, otp: String): ApiResult<UserSession> {
+        if (!isConfigured()) {
+            return ApiResult.Error("Supabase Auth is not configured in local.properties.")
+        }
+        val cleanEmail = email.trim()
+        val cleanOtp = otp.trim()
+        return try {
+            val resp = authApi.verifyOtp(
+                apiKey = supabaseAnonKey,
+                body = SupabaseVerifyOtpRequest(
+                    type = "signup",
+                    email = cleanEmail,
+                    token = cleanOtp,
+                ),
+            )
+            val userSession = resp.toSession(fallbackEmail = cleanEmail)
+                ?: return ApiResult.Error("Verification succeeded but session tokens were missing. Please log in.")
+            prefs.saveSession(userSession)
+            _session.value = userSession
+
+            val pending = prefs.getPendingSignup()
+            if (pending != null && pending.email.equals(cleanEmail, ignoreCase = true)) {
+                runCatching {
+                    onCompleteProfile(pending.fullName, pending.phone, pending.preferredLanguage)
+                }
+            }
+            prefs.clearPendingSignup()
+            ApiResult.Success(userSession)
+        } catch (t: Throwable) {
+            ErrorParser.fromThrowable(t)
+        }
+    }
+
+    override fun getPendingSignup(): SessionPreferences.PendingSignup? = prefs.getPendingSignup()
+
+    override fun clearPendingSignup() {
+        prefs.clearPendingSignup()
     }
 
     override suspend fun resendConfirmation(email: String): ApiResult<Unit> {

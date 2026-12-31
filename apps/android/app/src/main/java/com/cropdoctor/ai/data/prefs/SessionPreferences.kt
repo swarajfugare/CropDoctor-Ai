@@ -184,6 +184,46 @@ class SessionPreferences(
         return verified
     }
 
+    data class PendingSignup(
+        val email: String,
+        val fullName: String,
+        val phone: String,
+        val preferredLanguage: String,
+    )
+
+    fun savePendingSignup(pending: PendingSignup) {
+        securePrefs.edit()
+            .putString(KEY_PENDING_EMAIL, cipher.encrypt(pending.email))
+            .putString(KEY_PENDING_NAME, cipher.encrypt(pending.fullName))
+            .putString(KEY_PENDING_PHONE, cipher.encrypt(pending.phone))
+            .putString(KEY_PENDING_LANG, pending.preferredLanguage)
+            .apply()
+    }
+
+    fun getPendingSignup(): PendingSignup? {
+        val encEmail = securePrefs.getString(KEY_PENDING_EMAIL, null) ?: return null
+        val encName = securePrefs.getString(KEY_PENDING_NAME, null) ?: return null
+        val encPhone = securePrefs.getString(KEY_PENDING_PHONE, null) ?: return null
+        val lang = securePrefs.getString(KEY_PENDING_LANG, "mr") ?: "mr"
+        return runCatching {
+            PendingSignup(
+                email = cipher.decrypt(encEmail),
+                fullName = cipher.decrypt(encName),
+                phone = cipher.decrypt(encPhone),
+                preferredLanguage = lang,
+            )
+        }.getOrNull()
+    }
+
+    fun clearPendingSignup() {
+        securePrefs.edit()
+            .remove(KEY_PENDING_EMAIL)
+            .remove(KEY_PENDING_NAME)
+            .remove(KEY_PENDING_PHONE)
+            .remove(KEY_PENDING_LANG)
+            .apply()
+    }
+
     companion object {
         const val SECURE_PREFS_NAME = "cropdoctor_session_secure_prefs"
         const val LEGACY_PREFS_NAME = "cropdoctor_session_prefs"
@@ -192,5 +232,9 @@ class SessionPreferences(
         internal const val KEY_USER_ID = "user_id"
         internal const val KEY_EMAIL = "email"
         internal const val KEY_EXPIRES_AT = "expires_at"
+        internal const val KEY_PENDING_EMAIL = "pending_signup_email"
+        internal const val KEY_PENDING_NAME = "pending_signup_name"
+        internal const val KEY_PENDING_PHONE = "pending_signup_phone"
+        internal const val KEY_PENDING_LANG = "pending_signup_lang"
     }
 }

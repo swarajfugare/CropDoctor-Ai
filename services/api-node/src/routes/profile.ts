@@ -19,14 +19,22 @@ export function registerProfileRoutes(
 
   app.put("/api/v1/profile", async (request) => {
     const user = await authenticate(request.headers.authorization);
-    const existing = await profileRepo.getById(user.userId, user.accessToken);
-    if (!existing) throw new NotFoundError("Profile");
-    if (!existing.is_active) throw new ForbiddenError("Account is inactive or suspended");
-
     const parsed = profileUpdateSchema.safeParse(request.body);
     if (!parsed.success) {
       throw new ValidationError("Request validation failed", parsed.error.flatten());
     }
+
+    const existing = await profileRepo.getById(user.userId, user.accessToken);
+    if (!existing) {
+      if (!parsed.data.full_name || !parsed.data.full_name.trim()) {
+        throw new ValidationError("full_name is required to initialize profile");
+      }
+      return profileRepo.upsertForNewUser(user.userId, user.accessToken, {
+        ...parsed.data,
+        full_name: parsed.data.full_name.trim(),
+      });
+    }
+    if (!existing.is_active) throw new ForbiddenError("Account is inactive or suspended");
     return profileRepo.update(user.userId, user.accessToken, parsed.data);
   });
 }
